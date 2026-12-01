@@ -251,7 +251,9 @@ export const TravelSpend: FC<ExpenseFormProps> = (props: ExpenseFormProps) => {
             defaultValue={props.expense?.exchangeRate}
             validation={{ valueAsNumber: true }}
             onChange={(event) => {
-              const newExchangeRate = event.target.value.replace(/[^0-9.]/g, '')
+              const newExchangeRate = event.target.value
+                .replace(/,/g, '.')
+                .replace(/[^0-9.]/g, '')
               setExchangeRate(Number(newExchangeRate))
               formMethods.setValue('exchangeRate', newExchangeRate)
 
