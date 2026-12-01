@@ -1,10 +1,11 @@
 # Auth hardening plan
 
 Step-by-step plan for making authentication and authorization in EcoExpense safe.
-It is written so a developer who is new to the codebase can implement it in order.
+It is written so a developer who is new to the codebase can implement it in order, **test first**.
 
 - Background findings: `docs/auth-issues.md` (first scan) and section 2 below (second review).
 - Database rules you must follow while doing this: `docs/database-workflow.md`.
+- Testing method: `.claude/skills/tdd/` (read `SKILL.md`, `tests.md`, `mocking.md` before you start).
 - Work on the `development` branch. One PR per phase (Phase 0 may be split further).
 
 ---
@@ -21,6 +22,7 @@ It is written so a developer who is new to the codebase can implement it in orde
 | D6 | Any signed-in user can list organizations (id + name only) so they can request to join one. |
 | D7 | **Superuser** is a platform-operator flag. It grants access to platform admin (organizations, sectors, expense categories, tasks, role management across orgs). It does **not** grant access to any organization's expenses or trips. A superuser who needs that must also be an admin of that organization (D3). |
 | D8 | The API is **deny by default**. Only `sharedTripReport` is public. |
+| D9 | The work is done **test first** (red → green) at the four agreed seams in section 4. |
 
 ### Glossary
 
@@ -57,7 +59,7 @@ From `docs/auth-issues.md` (F1–F8) plus a second review of the service bodies 
 
 ## 3. Target access matrix
 
-This table is the spec. Every test in Phase 4 checks one cell of it.
+This table is the spec. Tests are written from it, one behaviour at a time.
 "Own" = `record.userId === currentUser.dbUserId`. "Org" = record belongs to `currentUser.organizationId`.
 
 | Resource / action | Anonymous | Signed in, no membership / pending | Member | Admin | Superuser flag only |
@@ -72,9 +74,9 @@ This table is the spec. Every test in Phase 4 checks one cell of it.
 | Approve / reject / mark paid | ✗ | ✗ | ✗ | org | ✗ |
 | Confirm money received (`RECEIVED`) | ✗ | ✗ | own | own | ✗ |
 | Create / revoke share link | ✗ | ✗ | own | own | ✗ |
-| `sharedTripReport(token)` | ✓ (closed type, see Phase 3) | ✓ | ✓ | ✓ | ✓ |
+| `sharedTripReport(token)` | ✓ (closed type, see 3.5) | ✓ | ✓ | ✓ | ✓ |
 | Projects, customers, rates: read | ✗ | ✗ | org | org | ✗ |
-| Projects, customers, rates: create/update/delete | ✗ | ✗ | org (current behaviour, see §9) | org | ✗ |
+| Projects, customers, rates: create/update/delete | ✗ | ✗ | org (current behaviour, see §11) | org | ✗ |
 | Own profile (address, bank details) | ✗ | ✗ | own | own | own |
 | Another user's profile fields (name, email) | ✗ | ✗ | ✗ | org | ✓ |
 | Another user's bank fields (IBAN etc.) | ✗ | ✗ | ✗ | org (needed to pay out) | ✗ |
@@ -101,14 +103,144 @@ NOT_REQUESTED ─────────────────▶ PENDING ─
 
 ---
 
-## 4. Phase 0 – Emergency fixes (ship first, small PR)
+## 4. How to implement: test first (read before Phase 0)
+
+### 4.1 The seams (agreed, do not add tests elsewhere)
+
+A seam is the public boundary a test goes through. Tests are written **only** at these four:
+
+| Seam | What you call in the test | What you may mock |
+|---|---|---|
+| **A. Service resolvers** | The exported resolver, e.g. `await deleteReceipt({ id })`, `await User.iban({}, { root })` | `src/lib/storage` (Google Cloud Storage) and `@clerk/express` (Clerk). Nothing else. |
+| **B. `getCurrentUser(decoded, …)`** | `getCurrentUser({ id: 'clerk_x', ...claims }, { token: '', type: 'clerk' }, {})` | Nothing |
+| **C. Schema check** | Reads every `api/src/graphql/*.sdl.ts` and inspects the directives | Nothing |
+| **D. Scripts** | The script's default export, e.g. `await backfillRolesFromClerk({ args: { dryRun: true } })` | `@clerk/express` |
+
+**Not seams (no direct tests):** the helpers in `api/src/lib/authz.ts` (they are covered through seam A),
+relation resolvers in isolation from an access rule, private functions, web components.
+
+**Not under automated test:** the `flightEmissions` HTTP function (0.8) and the web UI. Check these by
+hand as described in each step. If you want automated tests there, agree a new seam first.
+
+Why these seams: every rule in the access matrix is enforced inside a service resolver (A). Identity
+enters the app in exactly one place (B). "Only one public field" is a rule about the whole schema that no
+resolver test can see (C). The scripts change production data once and must be safe to re-run (D).
+
+**Important:** Redwood service tests call the resolver function directly, so the SDL directive
+(`@requireAuth(roles: [...])`) is **not** executed in seam A tests. That is why role requirements written
+in SDL are checked by seam C, and why services check permissions themselves (Phase 2).
+
+### 4.2 Rules of the loop
+
+1. **Red:** write **one** test for **one** behaviour from the step you are on. Run it. It must fail, and
+   fail for the right reason (an assertion, not a typo or import error).
+2. **Green:** write the smallest code change that makes it pass. Do not add checks that no test asks for yet.
+3. Run the whole file again; everything must be green. Commit (`test+fix: <behaviour>`).
+4. Pick the next behaviour. Repeat.
+5. No refactoring inside the loop. Tidy-ups happen in code review after the step is done.
+
+Test names are behaviours from the access matrix, written in domain words:
+`'a member cannot delete another member's receipt'`, not `'deleteReceipt throws'`.
+
+Expected values come from the spec (the matrix, the state machine) or fixed literals from the scenario,
+never recomputed the way the code does it.
+
+Verify results **through the interface**. To check a delete was refused, call the read resolver as the
+owner and see the record is still there; do not query `db` directly. Exception: seam D (scripts), whose
+only output is database state, and the `AuditLog` (no read interface exists).
+
+### 4.3 Running tests
+
+Scenario tests need a disposable database. `TEST_DATABASE_URL` in the root `.env` must point at the Neon
+**`test`** branch (`docs/database-workflow.md`). It is wiped on every run.
+
+```bash
+yarn rw test api --testPathPattern=receipts
+```
+
+```bash
+yarn rw test api --testPathPattern=receipts -t "cannot delete another member"
+```
+
+Use `--watch` while looping on one file.
+
+### 4.4 Step T – the test harness (do this before Phase 0)
+
+There is no behaviour to test yet; this step only builds the fixtures every later test uses.
+
+Create `api/src/lib/authz.scenarios.ts` with two organizations and one user per role:
+
+| Key | Org | Clerk metadata roles (Phase 0) | DB status | DB role / isSuperuser (from Phase 1) |
+|---|---|---|---|---|
+| `adminA` | A | `admin` | ACTIVE | ADMIN / false |
+| `memberA1` | A | `member` | ACTIVE | MEMBER / false |
+| `memberA2` | A | `member` | ACTIVE | MEMBER / false |
+| `pendingA` | A | `member` | INACTIVE (PENDING from Phase 1) | null / false |
+| `adminB` | B | `admin` | ACTIVE | ADMIN / false |
+| `memberB` | B | `member` | ACTIVE | MEMBER / false |
+| `superuser` | B | `member`, `superuser` | ACTIVE | MEMBER / true |
+
+Give `memberA1` one project in org A, one trip in `NOT_REQUESTED` with one expense and one receipt, and one
+trip in `PENDING` with one expense. Give `memberB` one trip with one expense.
+
+Create `api/src/lib/authz.testHelpers.ts` with a helper that signs a scenario user in:
+
+```ts
+// Phase 0 shape. Update it in Phase 2 (2.1) to match the new CurrentUser type.
+export const signInAs = (u, clerkRoles: string[] = []) =>
+  mockCurrentUser({
+    id: u.clerkId,
+    dbUserId: u.id,
+    organizationId: u.organizationId,
+    status: u.status,
+    roles: u.status === 'ACTIVE' ? clerkRoles : [],
+  })
+```
+
+Existing test files (`trips.test.ts`, `expenses.test.ts`, `receipts.test.ts`, `users.test.ts`, …) keep their own
+scenarios. Add the new behaviour tests in the **same** file, in a new `describe('access', …)` block that uses
+`authz.scenarios.ts`. When an old generated test breaks because a guard now refuses it, fix the old test
+(sign in as the right user); never loosen the guard.
+
+Done when: `yarn rw test api` runs green with the new files present.
+
+---
+
+## 5. Phase 0 – Emergency fixes (ship first, small PR)
 
 Goal: close the holes that need no account or enable fraud, **without** changing the data model.
-Roles still come from Clerk in this phase. Keep each change minimal.
+Roles still come from Clerk in this phase. Each sub-step lists its slices in order: write the test (red),
+then make it pass (green) using the code guidance under it.
 
-### 0.1 Remove `@skipAuth` everywhere except `sharedTripReport`
+### 0.1 Only `sharedTripReport` is public — seam C
 
-Change to `@requireAuth` in:
+**Slice 1 – red:** create `api/src/graphql/authCoverage.test.ts`:
+
+```ts
+import fs from 'fs'
+import path from 'path'
+
+const fieldsWith = (predicate) => {
+  const found: string[] = []
+  for (const file of fs.readdirSync(__dirname).filter((f) => f.endsWith('.sdl.ts'))) {
+    const { schema } = require(path.join(__dirname, file))
+    for (const def of schema.definitions) {
+      if (def.kind !== 'ObjectTypeDefinition' && def.kind !== 'ObjectTypeExtension') continue
+      for (const field of def.fields ?? []) {
+        if (predicate(field)) found.push(`${def.name.value}.${field.name.value}`)
+      }
+    }
+  }
+  return found.sort()
+}
+
+test('only the shared trip report is public', () => {
+  const isPublic = (f) => f.directives?.some((d) => d.name.value === 'skipAuth')
+  expect(fieldsWith(isPublic)).toEqual(['Query.sharedTripReport'])
+})
+```
+
+It fails and lists the 11 public fields. **Green:** change `@skipAuth` to `@requireAuth` on:
 
 - `api/src/graphql/expenses.sdl.ts`: `expenses`, `expense`, `createExpense`
 - `api/src/graphql/receipts.sdl.ts`: `receipts`, `receipt`
@@ -116,24 +248,72 @@ Change to `@requireAuth` in:
 - `api/src/graphql/flight.sdl.ts`: `submitFutureFlights`
 - `api/src/graphql/users.sdl.ts`: `updateUserRole`
 
-Check: `grep -rn "@skipAuth" api/src/graphql` must print only `sharedTripReport`.
+### 0.2 Admin and platform fields require a role — seam C
 
-### 0.2 Add role guards in SDL
+**Slice 1 – red:** add to `authCoverage.test.ts`:
 
-| Field | New directive |
-|---|---|
-| `users`, `user` | `@requireAuth(roles: ["superuser"])` |
-| `usersByOrganization`, `updateUserStatus`, `deleteUser` | `@requireAuth(roles: ["admin", "superuser"])` |
-| `updateOrganization`, `deleteOrganization` | `@requireAuth(roles: ["superuser"])` |
-| `createSector`, `updateSector`, `deleteSector` | `@requireAuth(roles: ["superuser"])` |
-| `createExpenseCategory`, `updateExpenseCategory`, `deleteExpenseCategory` | `@requireAuth(roles: ["superuser"])` |
+```ts
+// next to fieldsWith(): return the field definition node for "Type.field"
+const findField = (name: string) => {
+  const [typeName, fieldName] = name.split('.')
+  for (const file of fs.readdirSync(__dirname).filter((f) => f.endsWith('.sdl.ts'))) {
+    const { schema } = require(path.join(__dirname, file))
+    for (const def of schema.definitions) {
+      if (def.name?.value !== typeName) continue
+      const field = def.fields?.find((f) => f.name.value === fieldName)
+      if (field) return field
+    }
+  }
+  throw new Error(`${name} not found in any SDL`)
+}
 
-Leave `createOrganization` as `@requireAuth` (onboarding needs it).
+const rolesOf = (f) => {
+  const d = f.directives?.find((d) => d.name.value === 'requireAuth')
+  const arg = d?.arguments?.find((a) => a.name.value === 'roles')
+  return arg ? arg.value.values.map((v) => v.value).sort() : []
+}
 
-### 0.3 Lock down `updateUserRole` (F1)
+test.each([
+  ['Query.users', ['superuser']],
+  ['Query.user', ['superuser']],
+  ['Query.usersByOrganization', ['admin', 'superuser']],
+  ['Mutation.updateUserStatus', ['admin', 'superuser']],
+  ['Mutation.deleteUser', ['admin', 'superuser']],
+  ['Mutation.updateOrganization', ['superuser']],
+  ['Mutation.deleteOrganization', ['superuser']],
+  ['Mutation.createSector', ['superuser']],
+  ['Mutation.updateSector', ['superuser']],
+  ['Mutation.deleteSector', ['superuser']],
+  ['Mutation.createExpenseCategory', ['superuser']],
+  ['Mutation.updateExpenseCategory', ['superuser']],
+  ['Mutation.deleteExpenseCategory', ['superuser']],
+  ['Query.tasks', ['superuser']],
+])('%s requires roles %j', (name, roles) => {
+  expect(rolesOf(findField(name))).toEqual(roles)
+})
+```
 
-Onboarding calls this from the browser, so we cannot make it superuser-only yet. Instead allow only
-"set up **my own** account, once". In `api/src/services/users/users.ts`:
+**Green:** add the `roles` argument to those fields' `@requireAuth`. Leave `createOrganization` as
+`@requireAuth` (onboarding needs it). `Query.tasks` already passes; that is fine, it guards against regressions.
+
+### 0.3 `updateUserRole` only sets up your own account, once (F1) — seam A
+
+Onboarding calls this from the browser, so it cannot be made superuser-only yet. Mock Clerk at the top of
+`users.test.ts`: `jest.mock('@clerk/express', () => ({ clerkClient: { users: { updateUser: jest.fn() } } }))`.
+
+Slices, in this order (one red → green each):
+
+1. `'a user cannot set another user's role'` — signed in as `memberA2` (no roles), target `memberA1.clerkId` → `ForbiddenError`.
+2. `'a user who already has a role cannot change it'` — `memberA1` with roles `['member']` sets own role to `admin` → `ForbiddenError`.
+3. `'superuser cannot be granted through onboarding'` — fresh user sets own role to `superuser` → `ForbiddenError`.
+4. `'a user cannot become admin of an organization that has other users'` — fresh user in org A asks for `admin` → `ForbiddenError`.
+5. `'a user cannot take a role in an organization they are not in'` — fresh user in org A asks for `member` of org B → `ForbiddenError`.
+6. `'the creator of a new organization becomes its admin'` — fresh user who is the only user in a new org asks for `admin` → succeeds, and Clerk `updateUser` was called with `{ publicMetadata: { roles: 'admin', organizationId } }`.
+7. `'the creator of a new organization is active'` — after slice 6, `getCurrentUser` (seam B) for that user returns `status: 'ACTIVE'` (needs 0.4 slice 3 first; if not done yet, do this slice after 0.4).
+
+"Fresh user" = a `User` row created in the test with no Clerk roles.
+
+Code guidance for green (build it up slice by slice, do not paste it all at once):
 
 ```ts
 import { ForbiddenError } from '@redwoodjs/graphql-server'
@@ -162,7 +342,6 @@ export const updateUserRole: MutationResolvers['updateUserRole'] = async ({
   }
 
   if (role === 'admin') {
-    // Only the creator of a brand-new organization (no other users) may become admin.
     const others = await db.user.count({
       where: { organizationId, NOT: { id: dbUser.id } },
     })
@@ -179,9 +358,17 @@ export const updateUserRole: MutationResolvers['updateUserRole'] = async ({
 }
 ```
 
-### 0.4 Make `INACTIVE` users powerless (N3)
+### 0.4 Only active users get roles; no token claims leak (N3, N7) — seam B
 
-In `api/src/lib/auth.ts` `getCurrentUser`, after loading `dbUser`, drop roles if the user is not active:
+Create `api/src/lib/auth.test.ts` using `authz.scenarios.ts`. Slices:
+
+1. `'an unknown Clerk user has no roles'` — decoded `{ id: 'clerk_unknown', metadata: { roles: ['admin'] } }` → `roles: []`, `dbUserId: null`.
+2. `'a user waiting for approval has no roles'` — `pendingA` with Clerk metadata `roles: ['member']` → `roles: []`.
+3. `'an active member gets their roles and status'` — `memberA1` → `roles: ['member']`, `status: 'ACTIVE'`.
+4. `'organization comes from the database, not the token'` — `memberA1` with `metadata.organizationId` = org B → `organizationId` = org A.
+5. `'token claims are not copied into the current user'` — decoded token with `email`, `sid`, `foo: 'bar'` → result has exactly the keys `id`, `dbUserId`, `organizationId`, `status`, `roles` (`expect(Object.keys(result).sort()).toEqual([...])`).
+
+Code guidance for green:
 
 ```ts
 const metadata = decoded.metadata ?? {}
@@ -190,66 +377,79 @@ const active = dbUser?.status === 'ACTIVE'
 return {
   id: clerkId,
   dbUserId: dbUser?.id ?? null,
-  organizationId: dbUser?.organizationId ?? null, // from DB, not from Clerk
+  organizationId: dbUser?.organizationId ?? null,
   status: dbUser?.status ?? null,
-  roles: active ? metadata.roles ?? [] : [],
+  roles: active ? [].concat(metadata.roles ?? []) : [],
 }
 ```
 
-This also fixes N7 (no more spreading the token). Delete the commented-out block below it.
+Delete the commented-out block below it (not a behaviour; do it in the same commit as slice 5).
 
 > **Before deploying 0.4**: check that every real admin/superuser has an `ACTIVE` row in the
 > production `User` table, otherwise they lose access. Ask the project owner to run
 > `select id, email, status from "User" where status <> 'ACTIVE';` against `main` and confirm
 > the list contains only people who are genuinely waiting for approval.
 
-The web onboarding page should show "Your request to join is waiting for an admin" when
-`currentUser.status === 'INACTIVE'` (read it with `useAuth().currentUser`).
+Manual check (web, not under test): the onboarding page shows "Your request to join is waiting for an
+admin" when `useAuth().currentUser.status === 'INACTIVE'`.
 
-### 0.5 Fix user mutations (N1, N2, F2)
+### 0.5 User mutations (N1, N2, F2) — seam A
 
-In `api/src/services/users/users.ts`:
+Slices:
 
-- `createUser`: ignore client `clerkId` and `status`. Use `clerkId: context.currentUser.id`, `status: 'INACTIVE'`.
-  (0.3 sets the org creator to `ACTIVE`.)
-- `updateUser`: allow only `id === context.currentUser.dbUserId`. Strip `bankAccount`, `iban`, `swiftBic`,
-  `internationalAccountName`, `internationalBankAddress`, `status`, `organizationId`, `clerkId` from `input`
-  (bank details already have `updateMyBankAccount`). `web/src/components/Profile/Address/Address.tsx`
-  only updates the caller's own address, so it keeps working.
-- `updateUserStatus`: make `id` required (`Int!` in SDL). Load the target; refuse unless it is in the
-  caller's `organizationId`, or the caller is `superuser`.
-- `deleteUser`: same org check as `updateUserStatus`.
-- `usersByOrganization`: refuse unless `organizationId === context.currentUser.organizationId` or superuser.
+1. `'a member cannot update another member's profile'` — `memberA2` calls `updateUser({ id: memberA1.id, … })` → `ForbiddenError`.
+2. `'a member cannot change their own bank details through updateUser'` — `memberA1` calls `updateUser` with `iban: 'X'`; then `user` read as superuser (or `updateMyBankAccount` return value) shows the IBAN unchanged. Green: strip `bankAccount`, `iban`, `swiftBic`, `internationalAccountName`, `internationalBankAddress`, `status`, `organizationId`, `clerkId` from `input`.
+3. `'a member can update their own address'` — must still pass (it is what `Address.tsx` does). Write it to protect existing behaviour; it may be green immediately, which is fine for a protecting test.
+4. `'a new user record always belongs to the signed-in Clerk user'` — `createUser` with `clerkId: 'someone_else'` → the created user's `clerkId` equals the caller's `id`.
+5. `'a new user record starts inactive'` — `createUser` with `status: 'ACTIVE'` → returned `status` is `INACTIVE`.
+6. `'an admin cannot activate a user in another organization'` — `adminB` → `updateUserStatus({ id: pendingA.id })` → `ForbiddenError`. Also make `id` required (`Int!`) in the SDL.
+7. `'an admin can activate a pending user in their organization'` — `adminA` → succeeds, status `ACTIVE`.
+8. `'an admin cannot delete a user in another organization'` — `adminB` → `deleteUser({ id: memberA1.id })` → `ForbiddenError`.
+9. `'an admin cannot list another organization's users'` — `adminB` → `usersByOrganization({ organizationId: A })` → `ForbiddenError`.
+10. `'a superuser can list any organization's users'` — passes.
 
-### 0.6 Ownership on trips and expenses (F4, N5, IDOR)
+For the org check, compare the target's `organizationId` with `context.currentUser.organizationId` (from the DB since 0.4).
 
-`trips.ts` already has `assertTripOwner`. Export it and use it:
+### 0.6 Trips and expenses belong to their owner (F4, N5, IDOR) — seam A
 
-| Resolver | Add |
-|---|---|
-| `updateTrip`, `deleteTrip`, `createShareLink`, `revokeShareLink` | `await assertTripOwner(id)` first |
-| `createTrip` | force `userId: context.currentUser.dbUserId` (ignore input) |
-| `trips` | return only the caller's trips (`where: { userId }`) |
-| `updateReimbursementStatus` | owner may only do `NOT_REQUESTED` → `PENDING`, `PENDING` → `NOT_REQUESTED` and `REIMBURSED` → `RECEIVED` on their own trip; `PENDING` → `REIMBURSED` requires the `admin` role **and** the trip owner in the caller's org. Anything else is refused. Full state machine comes in Phase 3. |
-| `expense(id)` | `findFirst({ where: { id, userId: dbUserId } })` |
-| `createExpense` | `assertTripOwner(input.tripId)` before anything else |
-| `updateExpense`, `deleteExpense` | load expense, refuse if `expense.userId !== dbUserId`; also `assertTripOwner(input.tripId)` if `tripId` is being changed |
+`trips.ts` already has `assertTripOwner`. Export it and reuse it. Slices (trips first, then expenses):
 
-### 0.7 Receipts (N4)
+1. `'a member cannot update another member's trip'` — `memberA2` → `updateTrip(memberA1 trip)` → `ForbiddenError`.
+2. `'a member cannot delete another member's trip'`.
+3. `'a member cannot share another member's trip'` — `createShareLink` (check it is already green; keep the test).
+4. `'a new trip always belongs to the signed-in user'` — `createTrip` with `userId: memberA2.id` while signed in as `memberA1` → returned `userId` is `memberA1.id`.
+5. `'the trip list shows only my own trips'` — `memberA2` → `trips()` contains none of `memberA1`'s.
+6. `'a member cannot approve their own reimbursement request'` — `memberA1` → `updateReimbursementStatus({ id: pendingTrip, reimbursementStatus: 'REIMBURSED' })` → returns `false` / throws, and the trip (read as owner) is still `PENDING`.
+7. `'a member can submit and withdraw their own request'` — `NOT_REQUESTED` → `PENDING` → `NOT_REQUESTED` succeeds.
+8. `'a member cannot change the status of another member's trip'`.
+9. `'an admin can mark a pending request in their organization as reimbursed'`.
+10. `'an admin cannot mark a request in another organization as reimbursed'` — `adminB`.
+11. `'a member cannot read another member's expense'` — `memberA2` → `expense({ id })` → `null`.
+12. `'a member cannot add an expense to another member's trip'` — `createExpense({ tripId: memberA1 trip })` as `memberA2` → `ForbiddenError`.
+13. `'a member cannot update another member's expense'`.
+14. `'a member cannot delete another member's expense'`.
+15. `'a member cannot move their expense onto another member's trip'` — `updateExpense` with `tripId` of someone else.
 
-In `api/src/services/receipts/receipts.ts`:
+Allowed owner transitions in this phase: `NOT_REQUESTED → PENDING`, `PENDING → NOT_REQUESTED`,
+`REIMBURSED → RECEIVED`. `PENDING → REIMBURSED` only for an `admin` whose `organizationId` matches the trip
+owner's. Anything else is refused. The full state machine comes in Phase 3.
 
-- `receipts` → only receipts of the caller's expenses: `where: { Expense: { userId: dbUserId } }`.
-- `receipt(id)` → same filter with `findFirst`.
-- `deleteReceipt`: ignore the `url` argument when `id !== 0`. Load the receipt with its expense, check
-  `Expense.userId === dbUserId`, then call `deleteReceiptObject(receipt.url)`. For `id === 0` (a file that
-  was uploaded but never saved) only allow URLs that contain `receipts/pending/`.
-- `createReceipt`, `updateReceipt`: check the target expense belongs to the caller.
+### 0.7 Receipts (N4) — seam A
 
-### 0.8 Functions (N8)
+`receipts.test.ts` already mocks `src/lib/storage`. Slices:
+
+1. `'a member cannot list other members' receipts'` — `memberA2` → `receipts()` contains none of `memberA1`'s.
+2. `'a member cannot read another member's receipt'` — `receipt({ id })` → `null`.
+3. `'a member cannot delete another member's receipt'` — `memberA2` → `deleteReceipt({ id, url })` → `ForbiddenError`; reading as `memberA1` still returns it.
+4. `'deleting another member's receipt leaves the stored file alone'` — same call; the storage mock's `delete` was not called.
+5. `'deleting my receipt removes the file the database points at, not the URL I send'` — `memberA1` → `deleteReceipt({ id, url: 'https://storage.googleapis.com/<bucket>/receipts/someone-elses.pdf' })` → storage `file()` was called with the path from the stored receipt.
+6. `'an unsaved upload can only be discarded from the pending folder'` — `deleteReceipt({ id: 0, url: '…/receipts/abc.pdf' })` → storage not called; with `'…/receipts/pending/abc.pdf'` → called.
+7. `'a member cannot attach a receipt to another member's expense'` — `createReceipt` / `updateReceipt`.
+
+### 0.8 HTTP functions (N8) — manual, not under test
 
 - Delete `api/src/functions/hello.ts`.
-- Protect `api/src/functions/flightEmissions.ts` (it is used by `web/src/components/Expense/ExpenseForm/service.ts`):
+- Protect `api/src/functions/flightEmissions.ts` (used by `web/src/components/Expense/ExpenseForm/service.ts`):
 
 ```ts
 import { authDecoder } from '@redwoodjs/auth-clerk-api'
@@ -271,23 +471,25 @@ export const handler = useRequireAuth({
 })
 ```
 
-  In `service.ts` add the auth headers to the request (`const token = await getToken()` from `useAuth()`,
-  then headers `Authorization: Bearer ${token}` and `auth-provider: clerk`). Also replace
-  `Access-Control-Allow-Origin: *` with the site origin, and stop logging request/response bodies.
+  In `service.ts` add the auth headers (`const token = await getToken()` from `useAuth()`, then
+  `Authorization: Bearer ${token}` and `auth-provider: clerk`). Replace `Access-Control-Allow-Origin: *`
+  with the site origin and stop logging request/response bodies.
+
+Manual check: `curl -X POST <site>/.netlify/functions/flightEmissions -d '{}'` → `401`. Adding a flight
+in the expense form still shows emissions.
 
 ### Phase 0 done when
 
-- [ ] `grep -rn "@skipAuth" api/src/graphql` shows only `sharedTripReport`.
-- [ ] Manual check with the GraphQL playground (signed out): `expense`, `receipts`, `updateUserRole`, `createTrip` all return "not authenticated".
-- [ ] Manual check signed in as a normal member: `updateUser` on another user's id fails; `updateUserStatus` fails; `deleteReceipt` with someone else's URL fails.
-- [ ] Onboarding still works: create a new org (become admin) and request to join an org (stays on the onboarding page with the "waiting" message until approved).
-- [ ] `yarn rw test api` passes (fix tests broken by the new guards using `mockCurrentUser`).
+- [ ] Every slice above has a test that was seen failing first, and is now green.
+- [ ] `yarn rw test api` is green (old generated tests fixed by signing in as the right user, not by loosening guards).
+- [ ] Manual: onboarding still works (create org → admin; join org → "waiting" message until approved).
+- [ ] Manual: 0.8 checks.
 
 ---
 
-## 5. Phase 1 – Membership in the database (D1)
+## 6. Phase 1 – Membership in the database (D1)
 
-### 1.1 Schema changes (`api/db/schema.prisma`)
+### 1.1 Schema changes (`api/db/schema.prisma`) — no tests (structure only)
 
 ```prisma
 enum USER_ROLE {
@@ -351,53 +553,76 @@ ALTER TABLE "User" ALTER COLUMN "status" SET DEFAULT 'PENDING';
 UPDATE "User" SET "status" = 'PENDING' WHERE "status" = 'INACTIVE';
 ```
 
-Run migrations only against the Neon `dev` branch (see `docs/database-workflow.md`).
+Run migrations only against the Neon `dev` branch (see `docs/database-workflow.md`). Update the
+scenario in Step T: `pendingA` becomes `PENDING`, and fill in `role` / `isSuperuser`. Run the whole suite:
+it must stay green (the code still reads roles from Clerk).
 
-### 1.2 Backfill roles from Clerk
+### 1.2 Backfill roles from Clerk — seam D
 
-Create `scripts/backfillRolesFromClerk.ts` (run with `yarn rw exec backfillRolesFromClerk`):
+Script: `scripts/backfillRolesFromClerk.ts`, run with `yarn rw exec backfillRolesFromClerk`.
+Test: `scripts/backfillRolesFromClerk.test.ts` with `@clerk/express` mocked so `clerkClient.users.getUser`
+returns a chosen `publicMetadata` per Clerk id. Seam D tests may read the database to check results.
 
-1. For every `User` with a `clerkId`, call `clerkClient.users.getUser(clerkId)`.
-2. Read `publicMetadata.roles` (string or array) and `publicMetadata.organizationId`.
-3. Set `role = ADMIN` if roles contain `admin`, else `MEMBER` if they contain `member`, else leave `null`.
-   Set `isSuperuser = true` if roles contain `superuser`.
-4. If Clerk `organizationId` differs from the DB `organizationId`, **do not change anything** for that
-   user; print it so a human can decide.
-5. Print a summary: updated / unchanged / mismatched / Clerk users without a DB row.
-6. Support a `--dry-run` flag (`args.dryRun`) that only prints. Always dry-run first.
+Slices:
 
-The script must be idempotent (safe to run twice).
+1. `'a dry run changes nothing'` — Clerk says `memberA1` is `admin`; run with `dryRun: true` → `memberA1.role` unchanged.
+2. `'a Clerk admin becomes an ADMIN'`.
+3. `'a Clerk member becomes a MEMBER'`.
+4. `'a Clerk superuser gets the superuser flag and keeps their organization role'` — roles `['member', 'superuser']` → `MEMBER` + `isSuperuser: true`.
+5. `'roles given as a single string are understood'` — `roles: 'admin'`.
+6. `'a user whose Clerk organization differs from the database is left alone and reported'` — returned summary lists them under `mismatched`; DB unchanged.
+7. `'a user with no Clerk role keeps no role'`.
+8. `'running the backfill twice gives the same result'`.
 
-### 1.3 Superuser bootstrap script
+The script returns its summary (`{ updated, unchanged, mismatched, missingInDb }`) so tests can read it;
+it also prints it.
 
-Create `scripts/makeSuperuser.ts`:
+### 1.3 Superuser bootstrap — seam D
 
-```bash
-yarn rw exec makeSuperuser --email someone@example.com
-```
+Script: `scripts/makeSuperuser.ts`, run with `yarn rw exec makeSuperuser --email someone@example.com`.
 
-It sets `isSuperuser = true` and `status = ACTIVE` for that user, and writes an `AuditLog` row with
-`actorUserId = null`, `action = "user.superuser.grant"`. This is the **only** way to create a superuser
-(no GraphQL mutation can grant it). Document the command in `CLAUDE.md` under Development Commands.
+Slices:
 
-### 1.4 Dual-write during the transition
+1. `'the named user becomes an active superuser'`.
+2. `'an unknown email changes nothing and fails'` — throws; no user changed.
+3. `'granting superuser is recorded in the audit log'` — one `AuditLog` row, `action: 'user.superuser.grant'`, `actorUserId: null`.
 
-Until Phase 2 is deployed, the hotfixed `updateUserRole` (0.3) and `updateUserStatus` must write
-the DB `role`/`status` **as well as** Clerk, so users onboarded between the two deploys are not lost.
+This is the **only** way to create a superuser (no GraphQL mutation can grant it). Document the command
+in `CLAUDE.md` under Development Commands.
+
+### 1.4 Dual-write during the transition — seam A
+
+Until Phase 2 ships, onboarding and approval must also write the DB `role`/`status`, so users onboarded
+between the two deploys are not lost. Slices (in `users.test.ts`):
+
+1. `'the creator of a new organization is stored as ADMIN'` — after `updateUserRole` (0.3 slice 6), `user({ id })` as superuser returns `role: 'ADMIN'`.
+2. `'joining as a member stores a MEMBER role request'` — `updateUserRole` with `member` → `role: 'MEMBER'`, `status: 'PENDING'`.
+3. `'approving a pending user makes them active'` — `updateUserStatus` → `status: 'ACTIVE'`.
 
 ### Phase 1 done when
 
 - [ ] Both migrations applied on `dev`; `yarn rw prisma migrate status` is clean.
+- [ ] All slices green; whole suite green.
 - [ ] Backfill dry-run output reviewed with the project owner; real run done on `dev`.
 - [ ] Deployed; backfill run against `main` by the project owner (dry-run first).
 
 ---
 
-## 6. Phase 2 – Trusted context and authorization helpers
+## 7. Phase 2 – Trusted context and authorization in every service
 
-### 2.1 `getCurrentUser` (`api/src/lib/auth.ts`)
+### 2.1 `getCurrentUser` reads membership from the database — seam B
 
-Replace the whole function. It returns a **fixed shape** read from the DB; it never copies token claims.
+First update `signInAs` in `authz.testHelpers.ts` to the new shape (code below). Then, in `auth.test.ts`:
+
+1. `'roles come from the database, not Clerk'` — `memberA1` with token `metadata.roles: ['admin']` → `roles: ['member']`.
+2. `'an admin gets the admin role'`.
+3. `'a superuser gets the superuser role as well as their organization role'` → `['member', 'superuser']`.
+4. `'a deactivated user has no roles'` — set a user to `INACTIVE` in the scenario.
+5. `'the current user has exactly the documented fields'` — keys are `id, dbUserId, organizationId, role, isSuperuser, status, roles`.
+
+Keep the Phase 0 seam B tests; update their expected shape where the type changed.
+
+Target code:
 
 ```ts
 export type CurrentUser = {
@@ -435,20 +660,39 @@ export const getCurrentUser = async (decoded): Promise<CurrentUser | null> => {
 }
 ```
 
+```ts
+// authz.testHelpers.ts, Phase 2 shape
+export const signInAs = (u) =>
+  mockCurrentUser({
+    id: u.clerkId,
+    dbUserId: u.id,
+    organizationId: u.organizationId,
+    role: u.role,
+    isSuperuser: u.isSuperuser,
+    status: u.status,
+    roles: u.status === 'ACTIVE'
+      ? [u.role?.toLowerCase(), u.isSuperuser && 'superuser'].filter(Boolean)
+      : [],
+  })
+```
+
 The role strings stay `admin` / `member` / `superuser`, so `web/src/Routes.tsx` and `hasRole()` keep working.
 
-### 2.2 Directives
+### 2.2 Directives — seam C and seam A
 
-- `@requireAuth` (no roles) now means **active member**: change `requireAuth()` in `api/src/lib/auth.ts`
-  to also throw `ForbiddenError('Your membership is not active')` when `context.currentUser.status !== 'ACTIVE'`.
-- New directive `@requireSignedIn` for the few fields a user without membership may call. Create
-  `api/src/directives/requireSignedIn/requireSignedIn.ts` (copy `requireAuth.ts`, validator only checks
-  `isAuthenticated()`). Use it **only** on: `organizations` (list for joining), `myMembership`,
-  `onboardCreateOrganization`, `requestToJoinOrganization`, `cancelJoinRequest`.
+- **Seam C slice:** `'only onboarding fields allow signed-in users without membership'` — every field with
+  `@requireSignedIn` is in `['Query.organizations', 'Query.myMembership', 'Mutation.onboardCreateOrganization', 'Mutation.requestToJoinOrganization', 'Mutation.cancelJoinRequest']`.
+  Green: create `api/src/directives/requireSignedIn/requireSignedIn.ts` (copy `requireAuth.ts`; the
+  validator only checks `isAuthenticated()`) and put it on `organizations` (the other fields arrive in 3.3).
+- `@requireAuth` (no roles) now means **active member**: `requireAuth()` in `api/src/lib/auth.ts` throws
+  `ForbiddenError('Your membership is not active')` when `context.currentUser.status !== 'ACTIVE'`. This is
+  enforced by the directive, which seam A cannot see, so services also call `me()` (2.3). The seam A slices
+  in 2.4 (`'a pending user …'`) prove it.
 
-### 2.3 Authorization helpers (`api/src/lib/authz.ts`)
+### 2.3 Authorization helpers (`api/src/lib/authz.ts`) — no direct tests
 
-All services must use these instead of writing their own checks. Keep them small and well tested.
+These helpers exist so every service applies the same rules. They are **not** a seam: they get covered
+by the seam A tests in 2.4. Write each helper only when a 2.4 slice needs it.
 
 ```ts
 import { ForbiddenError } from '@redwoodjs/graphql-server'
@@ -515,61 +759,68 @@ export const audit = (action: string, targetType: string, targetId: string | num
   })
 ```
 
-Note: `readableByMe()` uses the relation name as it appears in `schema.prisma` (`User` on `Trip` and
-`Expense`, `user` on `WorkEntry`). Check the model before using it and adapt.
+`readableByMe()` uses the relation name as it appears in `schema.prisma` (`User` on `Trip` and `Expense`,
+`user` on `WorkEntry`). Check the model before using it and adapt.
 
-### 2.4 Apply the helpers to every service
+### 2.4 Every service applies the access matrix — seam A
 
-Go service by service. For each resolver, use the rule in the "Rule" column. Replace every
-`findUnique({ where: { id } })` on user data with `findFirst({ where: { id, ...scope } })`.
-Never trust `userId` or `organizationId` from `input`: always set them from `me()`.
+Go service by service, in the order of the table (most sensitive first). For each service, write slices
+in this order, skipping any that do not apply:
 
-| Service | Resolver(s) | Rule |
-|---|---|---|
-| `trips` | `trips`, `tripsByUser`, `topTripsByUser` | `writableByMe()` (a user's own list; admin review list is a separate query, see 3.2) |
-| | `trip(id)` | `assertTripReadable` |
-| | `createTrip` | set `userId` from `me()`; check `projectId` is in `me().organizationId` |
-| | `updateTrip`, `deleteTrip` | `assertTripEditable` |
-| | `createShareLink`, `revokeShareLink` | owner only (`writableByMe`) |
-| | `updateReimbursementStatus` | **delete**, replaced by the mutations in 3.1 |
-| `expenses` | `expenses` | `writableByMe()` |
-| | `expense(id)` | `assertExpenseReadable` |
-| | `createExpense` | `assertTripEditable(input.tripId)`; set `userId` from `me()` |
-| | `updateExpense`, `deleteExpense` | `assertExpenseEditable`; if `input.tripId` changes also `assertTripEditable(input.tripId)` |
-| | remove `validateTripStatus` | replaced by `assertTripEditable`, which now treats `REJECTED` as editable and `RECEIVED` as locked |
-| `receipts` | `receipts`, `receipt` | `where: { Expense: readableByMe() }` |
-| | `createReceipt`, `updateReceipt`, `deleteReceipt` | `assertExpenseEditable(expenseId)`; `deleteReceipt` never uses the client URL (see 0.7) |
-| | `createUploadUrl` | `me()` (active members only) |
-| `workEntries` | `workEntries`, `workEntriesByUser` | `readableByMe()` / `writableByMe()` |
-| | `workEntry(id)` | `findFirst` with `readableByMe()` |
-| | `create/update/deleteWorkEntry` | `writableByMe()`; set `userId` from `me()` |
-| `projects` | `projects`, `project(id)`, `projectsByUser` | `where: { organizationId: me().organizationId }` |
-| | `create/update/deleteProject` | create: set `organizationId` from `me()`; update/delete: `findFirst` in own org first |
-| `customers` | all | `organizationId: me().organizationId` (already partly done via `ownOrg()`: also use it in `customer(id)`, `updateCustomer`, `deleteCustomer`) |
-| `rates` | all | org-scoped through `organizationId` or `customer.organizationId`; `ratesByCustomer` must check the customer is in own org |
-| `dashboard` | `dashboard` | replace the manual check with `me()` |
-| `organizations` | `organizations` | `@requireSignedIn`; return only `id`, `name`, `regnr`, `description` for non-superusers (do not resolve `users`) |
-| | `organization(id)` | superuser, or `id === me().organizationId` |
-| | `createOrganization` | superuser only; normal users go through `onboardCreateOrganization` (3.3) |
-| | `update/deleteOrganization` | superuser (done in 0.2); `audit()` the delete |
-| `users` | see 3.4 | |
-| `sectors`, `expenseCategories` | reads: `@requireAuth`; writes: superuser (done in 0.2) | |
-| `flights` | `submitFutureFlights` | `@requireAuth` (done in 0.1) |
+1. **Other organization:** a user from org B cannot read / change org A's record.
+2. **Other member:** `memberA2` cannot read / change `memberA1`'s record.
+3. **Pending user:** `pendingA` is refused (`'Your membership is not active'`).
+4. **Admin reads, never writes:** `adminA` can read `memberA1`'s record, but update/delete is refused.
+5. **Locked trip:** the owner cannot change anything on a `PENDING`, `REIMBURSED` or `RECEIVED` trip, and can on `REJECTED`.
+6. **Input cannot pick the owner:** `userId` / `organizationId` in `input` are ignored.
+7. **The owner can still do it:** one protecting test for the normal case, if none exists yet.
 
-### 2.5 Close the graph (relation resolvers)
+Phase 0 tests already cover some of these; do not duplicate them, just keep them green.
 
-Authorizing the top-level query is not enough: GraphQL lets a client walk from one object to another.
-Fix the edges that cross from one user to another:
+| Service | Resolver(s) | Rule (green) | Slices that must exist |
+|---|---|---|---|
+| `trips` | `trips`, `tripsByUser`, `topTripsByUser` | `writableByMe()` | 2, 3 |
+| | `trip(id)` | `assertTripReadable` | 1, 2, 3, 4 (read) |
+| | `createTrip` | `userId` from `me()`; `projectId` must be in `me().organizationId` | 3, 6, plus `'a member cannot create a trip on another organization's project'` |
+| | `updateTrip`, `deleteTrip` | `assertTripEditable` | 1, 2, 4 (write refused), 5 |
+| | `createShareLink`, `revokeShareLink` | owner only | 4 (`'an admin cannot share a member's trip'`) |
+| | `updateReimbursementStatus` | **delete**, replaced in 3.1 | – |
+| `expenses` | `expenses` | `writableByMe()` | 3 |
+| | `expense(id)` | `assertExpenseReadable` | 1, 4 (read) |
+| | `createExpense` | `assertTripEditable(input.tripId)`; `userId` from `me()` | 5, 6 |
+| | `updateExpense`, `deleteExpense` | `assertExpenseEditable`; if `tripId` changes also `assertTripEditable(input.tripId)` | 1, 4 (write refused), 5 (incl. `REJECTED` editable, `RECEIVED` locked) |
+| | remove `validateTripStatus` | replaced by `assertTripEditable` | – |
+| `receipts` | `receipts`, `receipt` | `where: { Expense: readableByMe() }` | 1, 3, 4 (read) |
+| | `createReceipt`, `updateReceipt`, `deleteReceipt` | `assertExpenseEditable(expenseId)`; never use the client URL | 4 (write refused), 5 |
+| | `createUploadUrl` | `me()` | 3 |
+| `workEntries` | `workEntries`, `workEntriesByUser`, `workEntry(id)` | `readableByMe()` | 1, 2, 3, 4 (read) |
+| | `create/update/deleteWorkEntry` | `writableByMe()`; `userId` from `me()` | 2, 4 (write refused), 6 |
+| `projects` | `projects`, `project(id)`, `projectsByUser` | `organizationId: me().organizationId` | 1, 3 |
+| | `create/update/deleteProject` | create: `organizationId` from `me()`; update/delete: `findFirst` in own org | 1, 6 |
+| `customers` | all | `organizationId: me().organizationId` (use existing `ownOrg()` in `customer(id)`, `updateCustomer`, `deleteCustomer` too) | 1, 3, 6 |
+| `rates` | all | org-scoped via `organizationId` or `customer.organizationId`; `ratesByCustomer` checks the customer is in own org | 1, 3 |
+| `dashboard` | `dashboard` | `me()` | 3 |
+| `organizations` | `organizations` | `@requireSignedIn`; resolves only `id`, `name`, `regnr`, `description` for non-superusers | `'a user without membership can list organizations'`, `'listing organizations does not reveal their members'` |
+| | `organization(id)` | superuser, or `id === me().organizationId` | 1 |
+| | `createOrganization` | superuser only (normal users use 3.3) | `'a member cannot create an organization directly'` |
+| | `update/deleteOrganization` | superuser; `audit()` the delete | `'an admin cannot delete their organization'` |
+| `sectors`, `expenseCategories` | writes | superuser (`me().isSuperuser`) | `'a member cannot change sectors'`, `'an admin cannot change expense categories'` |
 
-| Type.field | Rule |
-|---|---|
-| `Project.trips`, `Project.expenses` | filter with `readableByMe()` (members see only their own) |
-| `Organization.users` | only org admin of that org or superuser; otherwise return `[]` |
-| `User.trips`, `User.expenses` | only if `root.id === me().dbUserId` or `isOrgAdmin(root.organizationId)`; otherwise `[]` |
-| `User.iban`, `bankAccount`, `swiftBic`, `internationalAccountName`, `internationalBankAddress`, `homeAddress`, `homeLatitude`, `homeLongitude` | only self or `isOrgAdmin(root.organizationId)`; otherwise `null` |
-| `Organization.suppliers`, `Expense.supplier` | delete (no `Supplier` model, see 4.3) |
+### 2.5 The graph cannot be walked to other users' data — seam A
 
-Field-level guard example in `api/src/services/users/users.ts`:
+Test the relation resolvers through their exported resolver objects (`User.iban({}, { root })`,
+`Project.trips({}, { root })`, …), each as one access rule. Slices:
+
+1. `'a member cannot see another member's IBAN'` — signed in as `memberA2`, `User.iban({}, { root: memberA1 })` → `null`.
+2. `'an admin can see a member's IBAN in their organization'` (needed to pay out).
+3. `'an admin cannot see the IBAN of a user in another organization'` — `adminB`.
+4. `'a member cannot see another member's home address'`.
+5. `'a project shows a member only their own trips'` — `memberA2`, `Project.trips` on `memberA1`'s project → `[]`.
+6. `'a project shows an admin all trips in it'`.
+7. `'a member cannot list the users of their organization'` — `Organization.users` → `[]`.
+8. `'a member cannot reach another member's trips through the user'` — `User.trips` → `[]`.
+
+Green, field-level guard example in `api/src/services/users/users.ts`:
 
 ```ts
 const canSeePrivate = (root) =>
@@ -577,43 +828,67 @@ const canSeePrivate = (root) =>
 
 export const User: UserRelationResolvers = {
   iban: (_args, { root }) => (canSeePrivate(root) ? root.iban : null),
-  // ...same for the other private fields...
+  // ...same for bankAccount, swiftBic, internationalAccountName, internationalBankAddress,
+  //    homeAddress, homeLatitude, homeLongitude...
   trips: (_args, { root }) =>
     canSeePrivate(root) ? db.user.findUnique({ where: { id: root.id } }).Trip() : [],
 }
 ```
 
+Delete `Organization.suppliers` and `Expense.supplier` here (there is no `Supplier` model; the rest is removed in Phase 4).
+
 ### Phase 2 done when
 
-- [ ] No service file contains `findUnique({ where: { id } })` on `trip`, `expense`, `receipt`, `workEntry`,
-      `project`, `customer`, `rate` or `user` without a scope (`grep -rn "where: { id }" api/src/services`
-      and review each hit).
+- [ ] Every row in the 2.4 table has its listed slices, each seen red first.
+- [ ] `grep -rn "where: { id }" api/src/services` reviewed: every remaining hit is on a non-user-owned
+      model (sector, expense category) or inside a helper that already checked access.
 - [ ] No service reads `userId` or `organizationId` from `input`.
-- [ ] Phase 4 tests for these services pass.
+- [ ] Whole suite green.
 
 ---
 
-## 7. Phase 3 – Server-owned flows
+## 8. Phase 3 – Server-owned flows
 
-### 3.1 Reimbursement review
+### 3.1 Reimbursement review — seam A, then seam C
 
 New SDL in `api/src/graphql/trips.sdl.ts`:
 
 ```graphql
 type Mutation {
-  submitTripForReimbursement(id: Int!): Trip! @requireAuth            # owner: NOT_REQUESTED|REJECTED -> PENDING
-  withdrawReimbursementRequest(id: Int!): Trip! @requireAuth          # owner: PENDING -> NOT_REQUESTED
-  approveReimbursement(id: Int!, transactionId: String): Trip! @requireAuth(roles: ["admin"])  # PENDING -> REIMBURSED
-  rejectReimbursement(id: Int!, reason: String!): Trip! @requireAuth(roles: ["admin"])          # PENDING -> REJECTED
-  confirmReimbursementReceived(id: Int!): Trip! @requireAuth          # owner: REIMBURSED -> RECEIVED
+  submitTripForReimbursement(id: Int!): Trip! @requireAuth
+  withdrawReimbursementRequest(id: Int!): Trip! @requireAuth
+  approveReimbursement(id: Int!, transactionId: String): Trip! @requireAuth(roles: ["admin"])
+  rejectReimbursement(id: Int!, reason: String!): Trip! @requireAuth(roles: ["admin"])
+  confirmReimbursementReceived(id: Int!): Trip! @requireAuth
 }
 
 type Query {
-  tripsForReview(status: ReimbursementStatus): [Trip!]! @requireAuth(roles: ["admin"])  # own org only
+  tripsForReview(status: ReimbursementStatus): [Trip!]! @requireAuth(roles: ["admin"])
 }
 ```
 
-Implement the state machine from §3 in one place:
+Add a seam C row for each `roles: ["admin"]` field (0.2 test table).
+
+Slices, one per arrow in the state machine and one per forbidden case. Write them in this order:
+
+1. `'a member can submit their trip for reimbursement'` — `NOT_REQUESTED` → `PENDING`.
+2. `'a member cannot submit another member's trip'`.
+3. `'a member can withdraw their pending request'` — `PENDING` → `NOT_REQUESTED`.
+4. `'an admin can approve a pending request in their organization'` — → `REIMBURSED`, `approvedDate`, `reviewedAt`, `transactionId` set, `shareToken` cleared.
+5. `'a member cannot approve their own request'` — refused even if the SDL directive were missing (service checks `isOrgAdmin`).
+6. `'an admin cannot approve a request in another organization'`.
+7. `'an admin cannot approve a trip that was never submitted'` — `NOT_REQUESTED` → refused.
+8. `'an admin can reject a pending request with a reason'` — → `REJECTED`, `rejectionReason` stored.
+9. `'a request cannot be rejected without a reason'` — empty / whitespace reason → refused.
+10. `'a rejected trip can be edited by its owner'` — `updateExpense` on it succeeds.
+11. `'resubmitting a rejected trip clears the rejection reason'`.
+12. `'a member can confirm a reimbursed trip was received'` — `REIMBURSED` → `RECEIVED`.
+13. `'a received trip cannot be edited'`.
+14. `'a request cannot be approved twice'` — two `approveReimbursement` calls; the second is refused.
+15. `'the review list shows an admin the pending requests of their organization only'` — `tripsForReview` as `adminA` contains `memberA1`'s pending trip and nothing from org B.
+16. `'every reimbursement decision is recorded in the audit log'` — after approve and after reject, one `AuditLog` row each (`action: 'trip.approve'` / `'trip.reject'`).
+
+Green guidance — implement the state machine from §3 in one place:
 
 ```ts
 const TRANSITIONS = {
@@ -625,34 +900,26 @@ const TRANSITIONS = {
 } as const
 ```
 
-Rules:
-
 - "owner" = `trip.userId === me().dbUserId`. "admin" = `isOrgAdmin(tripOwner.organizationId)`.
-- Use a conditional update so two clicks cannot both succeed:
+- Use a conditional update so two clicks cannot both succeed (slice 14):
   `db.trip.updateMany({ where: { id, reimbursementStatus: { in: from } }, data })`; if `count === 0` throw.
-- `approve` sets `approvedDate`, `reviewedById`, `reviewedAt`, `transactionId`, and clears `shareToken`.
-- `reject` requires a non-empty `reason`, stores it in `rejectionReason`, sets `reviewedById`, `reviewedAt`.
-- `submit` clears `rejectionReason`.
-- Call `audit('trip.approve' | 'trip.reject' | ..., 'Trip', id)` for every transition.
 - Add `rejectionReason`, `reviewedAt` to the `Trip` GraphQL type.
 
-Web changes:
+Web changes (manual check, not under test):
 
-- `ExpenseTable.tsx`, `ExpenseDetails.tsx`: replace `updateReimbursementStatus` calls with
-  `submitTripForReimbursement` / `withdrawReimbursementRequest`.
+- `ExpenseTable.tsx`, `ExpenseDetails.tsx`: use `submitTripForReimbursement` / `withdrawReimbursementRequest`.
 - `ExpenseActions.tsx`, `Expense.tsx`, `ExpenseTable.tsx`: "can edit" becomes
-  `['NOT_REQUESTED', 'REJECTED'].includes(status)` (today `RECEIVED` is wrongly editable).
-- Show `rejectionReason` on the trip page when status is `REJECTED`, with a "Resubmit" button.
-- New admin page "Reimbursement requests" (route inside the `roles={['admin']}` set) using
-  `tripsForReview`, opening the existing trip report view read-only (hide edit/delete buttons when
-  `trip.userId !== currentUser.dbUserId`), with Approve / Reject (reason dialog) buttons.
+  `['NOT_REQUESTED', 'REJECTED'].includes(status)`.
+- Show `rejectionReason` on the trip page when `REJECTED`, with a "Resubmit" button.
+- New admin page "Reimbursement requests" (inside the `roles={['admin']}` route set) using
+  `tripsForReview`, opening the trip report read-only, with Approve / Reject (reason dialog).
+- Hide edit/delete controls when `trip.userId !== currentUser.dbUserId` (3.2).
 
 ### 3.2 Admin read-only view of a member's trip
 
-`trip(id)` already allows admins via `assertTripReadable`. On the web, hide every edit/delete control
-when the viewer is not the owner. The API refuses the edits anyway; the UI change is for usability.
+Covered by 2.4 (slice 4 for trips/expenses). Web: hide edit/delete controls for non-owners (manual check).
 
-### 3.3 Onboarding
+### 3.3 Onboarding — seam A, then seam C
 
 New SDL (`api/src/graphql/onboarding.sdl.ts`):
 
@@ -674,27 +941,33 @@ type Mutation {
 }
 ```
 
-Service rules (`api/src/services/onboarding/onboarding.ts`):
+Mock `@clerk/express` so `clerkClient.users.getUser` returns a fixed name and email. Sign in a brand-new
+Clerk id with no `User` row (`mockCurrentUser({ id: 'clerk_new', dbUserId: null, status: null, roles: [] })`).
 
-- All three refuse if the caller already has a `User` row with `status` `ACTIVE` or `INACTIVE`.
-  A `PENDING` user may cancel and then create/join again.
-- Identity comes from the token only: `clerkId = context.currentUser.id`. Load `email`, `username`,
-  `firstName`, `lastName` with `clerkClient.users.getUser(clerkId)`, never from the client.
-- `onboardCreateOrganization`: in **one** `db.$transaction`, create the organization and the user
-  (`role: ADMIN`, `status: ACTIVE`). Audit `org.create`.
-- `requestToJoinOrganization`: create the user with `role: null`, `status: PENDING`. Audit `user.join_request`.
-- `cancelJoinRequest`: delete the caller's `PENDING` user row.
+Slices:
 
-Web changes:
+1. `'a new user can create an organization and becomes its active admin'` — then `getCurrentUser` (seam B) for `clerk_new` returns `roles: ['admin']`.
+2. `'the new user's name and email come from Clerk, not the browser'` — `myMembership` / `user` shows Clerk's email.
+3. `'a new user can ask to join an organization'` — `myMembership` → `status: 'PENDING'`, `role: null`.
+4. `'a user waiting to join has no roles'` — seam B → `roles: []`.
+5. `'an active member cannot ask to join another organization'`.
+6. `'an active member cannot create another organization'`.
+7. `'a deactivated user cannot ask to join again'`.
+8. `'a user waiting to join can cancel and then join another organization'`.
+9. `'if creating the organization fails, no user is created'` — duplicate `regnr` → error, and `myMembership` is still `null`.
 
-- `web/src/components/Organization/NewOrganization/NewOrganization.tsx` and
-  `web/src/components/OnboardingCell/OnboardingCell.tsx`: replace the `createOrganization` + `createUser`
-  + `updateUserRole` sequence with one call to the new mutation, then `await reauthenticate()` (from
-  `useAuth()`) so `currentUser.roles` refreshes. Remove `user.reload()`.
-- `web/src/pages/OnboardingPage/OnboardingPage.tsx`: remove the `<pre>` blocks that print `userMetadata`.
-  Use `myMembership` to show "waiting for approval" with a "Cancel request" button when `PENDING`.
+Seam C: the `@requireSignedIn` allow-list test from 2.2 now covers the new fields; it goes red until you
+add them to its list, which is the deliberate review moment.
 
-### 3.4 User and membership management
+Web changes (manual check):
+
+- `NewOrganization.tsx`, `OnboardingCell.tsx`: replace `createOrganization` + `createUser` +
+  `updateUserRole` with one call to the new mutation, then `await reauthenticate()` from `useAuth()`.
+  Remove `user.reload()`.
+- `OnboardingPage.tsx`: remove the `<pre>` blocks that print `userMetadata`. Use `myMembership` to show
+  "waiting for approval" with "Cancel request" when `PENDING`.
+
+### 3.4 User and membership management — seam A, then seam C
 
 Replace the old user mutations in `api/src/graphql/users.sdl.ts`:
 
@@ -704,25 +977,37 @@ Replace the old user mutations in `api/src/graphql/users.sdl.ts`:
 | `updateUserStatus` | `approveJoinRequest(userId: Int!, role: USER_ROLE!)` (PENDING → ACTIVE) | org admin, superuser |
 | | `rejectJoinRequest(userId: Int!)` (deletes the PENDING row) | org admin, superuser |
 | | `deactivateMember(userId: Int!)` / `reactivateMember(userId: Int!)` | org admin, superuser |
-| `createUser` | (removed; onboarding creates users) | |
+| `createUser` | removed (onboarding creates users) | |
 | `updateUser` | `updateMyProfile(input: UpdateMyProfileInput!)` (name, addresses, coordinates only) | self |
 | `deleteUser` | keep, superuser only | superuser |
 
-Rules for all of them:
+Update the seam C tests (0.1 / 0.2) for the removed and added fields.
 
-- Use `assertSameOrgUser(userId)`.
-- An admin cannot change their own role or deactivate themselves (prevents an org with no admin).
-- Refuse to demote or deactivate the **last** active admin of an organization.
-- `isSuperuser` can only be changed by `scripts/makeSuperuser.ts`, never via GraphQL.
-- Every one of them writes an `audit()` row.
+Slices:
 
-Web: update `web/src/components/User/Users/Users.tsx`, `UserManagement.tsx`, `User.tsx`,
-`EditUserCell.tsx`, and `web/src/components/Profile/Address/Address.tsx` (→ `updateMyProfile`).
+1. `'an admin can approve a join request in their organization'` — then seam B: the user gets `roles: ['member']`.
+2. `'an admin cannot approve a join request for another organization'`.
+3. `'a member cannot approve join requests'`.
+4. `'an admin can reject a join request'` — `myMembership` for that user is `null` afterwards.
+5. `'an admin can promote a member to admin'`.
+6. `'an admin cannot change their own role'`.
+7. `'the last active admin of an organization cannot be demoted'` — e.g. `superuser` tries to demote `adminA` while they are the only admin.
+8. `'the last active admin of an organization cannot be deactivated'`.
+9. `'a deactivated member is refused everywhere'` — after `deactivateMember`, seam B gives `roles: []` and `expenses()` as that user is refused.
+10. `'a superuser can manage members of any organization'`.
+11. `'a member can update their own address'` / `'updateMyProfile cannot change bank details or status'`.
+12. `'every membership change is recorded in the audit log'`.
 
-### 3.5 Public shared report (closed type)
+`isSuperuser` can only be changed by `scripts/makeSuperuser.ts`; no mutation takes it as input (seam C:
+assert no input type has an `isSuperuser` field).
 
-`sharedTripReport` must not return a `Trip`, because a `Trip` links to the rest of the graph.
-Create a dedicated type with exactly the fields `web/src/components/SharedTripReportCell/SharedTripReportCell.tsx`
+Web (manual check): `Users.tsx`, `UserManagement.tsx`, `User.tsx`, `EditUserCell.tsx`, `Address.tsx`
+(→ `updateMyProfile`).
+
+### 3.5 Public shared report returns a closed type — seam A
+
+`sharedTripReport` must not return a `Trip`, because a `Trip` links to the rest of the graph. Create a
+dedicated type with exactly the fields `web/src/components/SharedTripReportCell/SharedTripReportCell.tsx`
 uses today, and no relations:
 
 ```graphql
@@ -773,125 +1058,61 @@ type Query {
 }
 ```
 
-The service builds this object by hand from one Prisma query with `select`. Update the web cell to the
-new field names. Keep the current lifetime of the link (it works until `REIMBURSED` clears the token or the
-owner revokes it).
+Slices (signed out: `mockCurrentUser(null)`):
+
+1. `'anyone with the link can see the report, the owner's payment details and the expenses'` — fixed literal values from the scenario.
+2. `'the shared report contains only the documented fields'` — `Object.keys(report).sort()` and `Object.keys(report.owner).sort()` equal the lists in the type above (this is what stops graph walking).
+3. `'an unknown link shows nothing'` → `null`.
+4. `'a revoked link shows nothing'`.
+5. `'a link stops working once the trip is reimbursed'`.
+
+Green: build the object by hand from one Prisma query with `select`. Update the web cell to the new field
+names (manual check: open a shared link signed out).
+
+### Phase 3 done when
+
+- [ ] All slices green, each seen red first; seam C lists updated deliberately.
+- [ ] Manual: submit → reject → edit → resubmit → approve → confirm received, in the browser.
+- [ ] Manual: new user creates an org; second user requests to join, waits, gets approved by the admin.
 
 ---
 
-## 8. Phase 4 – Tests and cleanup
+## 9. Phase 4 – Cleanup (after all behaviour is in place)
 
-### 4.1 Scenario for authorization tests
-
-Create `api/src/lib/authz.scenarios.ts` with two organizations and one user per role:
-
-| Key | Org | role | status | isSuperuser |
-|---|---|---|---|---|
-| `adminA` | A | ADMIN | ACTIVE | false |
-| `memberA1` | A | MEMBER | ACTIVE | false |
-| `memberA2` | A | MEMBER | ACTIVE | false |
-| `pendingA` | A | null | PENDING | false |
-| `adminB` | B | ADMIN | ACTIVE | false |
-| `memberB` | B | MEMBER | ACTIVE | false |
-| `superuser` | B | MEMBER | ACTIVE | true |
-
-Give `memberA1` one trip in `NOT_REQUESTED` with one expense and receipt, and one trip in `PENDING`.
-Import this scenario in each service's test file. Helper:
-
-```ts
-export const as = (u) =>
-  mockCurrentUser({
-    id: u.clerkId,
-    dbUserId: u.id,
-    organizationId: u.organizationId,
-    role: u.role,
-    isSuperuser: u.isSuperuser,
-    status: u.status,
-    roles: u.status === 'ACTIVE'
-      ? [u.role?.toLowerCase(), u.isSuperuser && 'superuser'].filter(Boolean)
-      : [],
-  })
-```
-
-### 4.2 Tests to write
-
-For **every** resolver touched in Phases 0–3, at least:
-
-1. the allowed caller succeeds,
-2. a caller from the other organization gets `ForbiddenError`,
-3. a member trying another member's record in the same org gets `ForbiddenError`,
-4. a `PENDING` user gets `ForbiddenError`.
-
-Plus these specific tests:
-
-- Admin can read `memberA1`'s trip and expense; admin `updateExpense` / `deleteExpense` / `updateTrip` on it fails.
-- Owner cannot edit an expense on a `PENDING`, `REIMBURSED` or `RECEIVED` trip; can edit on `REJECTED`.
-- Every illegal state transition fails (e.g. member `approveReimbursement`, admin approving a `NOT_REQUESTED` trip, `adminB` approving an org A trip).
-- `rejectReimbursement` with an empty reason fails.
-- `deleteReceipt` with another user's receipt fails and does **not** call storage (mock `deleteReceiptObject`).
-- `setMemberRole`: admin cannot demote themselves; last admin cannot be demoted; `adminB` cannot change `memberA1`.
-- `requestToJoinOrganization` by an `ACTIVE` user fails.
-- `getCurrentUser` unit tests: unknown Clerk id → `roles: []`; `PENDING` → `roles: []`; superuser → includes `superuser`; extra claims in the token never appear in the result.
-- Relation guards: as `memberA2`, querying `memberA1`'s `iban` through `Organization.users` or `Project.trips` returns `null` / `[]`.
-
-### 4.3 Guard test: no new public fields
-
-`api/src/graphql/authCoverage.test.ts`:
-
-```ts
-import fs from 'fs'
-import path from 'path'
-
-const ALLOWED_PUBLIC = ['Query.sharedTripReport']
-
-test('only allow-listed fields use @skipAuth', () => {
-  const dir = path.join(__dirname)
-  const publicFields: string[] = []
-  for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.sdl.ts'))) {
-    const { schema } = require(path.join(dir, file))
-    for (const def of schema.definitions) {
-      if (def.kind !== 'ObjectTypeDefinition' && def.kind !== 'ObjectTypeExtension') continue
-      for (const field of def.fields ?? []) {
-        if (field.directives?.some((d) => d.name.value === 'skipAuth')) {
-          publicFields.push(`${def.name.value}.${field.name.value}`)
-        }
-      }
-    }
-  }
-  expect(publicFields.sort()).toEqual(ALLOWED_PUBLIC)
-})
-```
-
-If this test fails, someone added a public field. Adding it to the list must be a deliberate, reviewed change.
-
-### 4.4 Cleanup
+No new behaviour, so no new tests. The whole suite must stay green after each item.
 
 - Delete `api/src/graphql/roles.sdl.ts` (the `Role` table was dropped).
-- Delete `api/src/graphql/suppliers.sdl.ts`, `api/src/services/suppliers/` and every `Supplier` reference
-  (`Organization.suppliers`, `Expense.supplier`): there is no `Supplier` model. Run `yarn rw type-check` after.
-- Delete `api/src/services/.keep`'s code (keep an empty `.keep` if the folder needs it, it doesn't).
-- Remove `console.log` of `currentUser` in `api/src/services/projects/projects.ts`.
-- Set `loggerConfig.options.data` to `false` in `api/src/functions/graphql.ts` so mutation inputs (bank details) are not logged in production.
-- After Phase 2 has been live for a week: in the Clerk dashboard remove the `metadata` claim from the
-  session token template, and clear `roles`/`organizationId` from every user's `publicMetadata`
-  (one-off script, dry-run first). The app no longer reads them.
-- Update `CLAUDE.md` "Accessing authentication" to point at `src/lib/authz.ts` and this document.
+- Delete `api/src/graphql/suppliers.sdl.ts`, `api/src/services/suppliers/` and every remaining `Supplier`
+  reference: there is no `Supplier` model. Run `yarn rw type-check` after.
+- Remove the code from `api/src/services/.keep`.
+- Remove the `console.log` of `currentUser` in `api/src/services/projects/projects.ts`.
+- Set `loggerConfig.options.data` to `false` in `api/src/functions/graphql.ts` so mutation inputs (bank
+  details) are not logged in production.
+- One week after Phase 2 is live: in the Clerk dashboard remove the `metadata` claim from the session token
+  template, and clear `roles` / `organizationId` from every user's `publicMetadata` (one-off script,
+  dry-run first). The app no longer reads them.
+- Update `CLAUDE.md` "Accessing authentication" to point at `src/lib/authz.ts`, the seams in section 4 and
+  this document.
 - Record decision D1 as an ADR in `docs/adr/0001-membership-in-database.md`.
 
 ---
 
-## 9. Rollout order
+## 10. Rollout order
 
 Each step is a separate deploy. Do not combine steps 2 and 4.
 
 | Step | What | Who runs what |
 |---|---|---|
+| 0 | Step T (test harness). No deploy needed. | Dev |
 | 1 | Phase 0 PR (emergency fixes). Run the pre-check in 0.4 first. | Dev: PR. Owner: SQL check on `main`, merge. |
 | 2 | Phase 1 PR (migrations, scripts, dual-write). | Dev: PR. Netlify applies migrations on deploy. |
 | 3 | Backfill on production. | Owner: `yarn rw exec backfillRolesFromClerk --dryRun` against `main`, review, then real run. Run `makeSuperuser` for the operator(s). |
 | 4 | Phase 2 PR (DB-based `getCurrentUser`, helpers, service scoping). Re-run the backfill right before merging to catch users onboarded since step 3. | Dev: PR. Owner: backfill again, merge. |
-| 5 | Phase 3 PRs (reimbursement review, onboarding, user management, shared report). Can be split into several PRs. | Dev |
+| 5 | Phase 3 PRs (reimbursement review, onboarding, user management, shared report). Can be split. | Dev |
 | 6 | Phase 4 cleanup, and the Clerk metadata removal one week after step 4. | Dev + owner (Clerk dashboard) |
+
+Every PR description lists the slices it adds (test names). A reviewer checks that each behaviour change
+in the diff has a matching test.
 
 **Rollback:** every migration is additive, so rolling back code to the previous deploy is safe. Never
 roll back a migration on `main`; ask the project owner (Neon point-in-time restore, see
@@ -899,7 +1120,7 @@ roll back a migration on `main`; ask the project owner (Neon point-in-time resto
 
 ---
 
-## 10. Out of scope / follow-ups
+## 11. Out of scope / follow-ups
 
 - **Receipt files are public-read** in GCS (`docs/gcs-bucket-setup.md`). Anyone with a URL can open a
   receipt. Follow-up: make the bucket private and serve short-lived signed read URLs from an
@@ -908,9 +1129,11 @@ roll back a migration on `main`; ask the project owner (Neon point-in-time resto
   may have one admin) and recorded in `AuditLog`. Revisit if needed.
 - **Who may create/edit projects, customers and rates** inside an org: kept as today (any active member),
   only scoped to the org. Decide later whether to restrict writes to admins.
-- **CI:** there is none (`docs/database-workflow.md`). The tests in Phase 4 only protect the app if
-  someone runs them. Adding a GitHub Actions workflow with `TEST_DATABASE_URL` pointing at the Neon
-  `test` branch is recommended.
+- **CI:** there is none (`docs/database-workflow.md`). The tests only protect the app if someone runs them.
+  Adding a GitHub Actions workflow with `TEST_DATABASE_URL` pointing at the Neon `test` branch is
+  strongly recommended, ideally before Phase 2.
+- **Automated tests for HTTP functions and the web UI** (`flightEmissions`, onboarding pages, review page):
+  not covered by the agreed seams. Agree a new seam first if wanted.
 - Expiry for share links (e.g. a `shareTokenCreatedAt` column and a 30-day limit).
 - Rate limiting on the GraphQL endpoint and on `sharedTripReport` (token guessing is not realistic with
   UUIDs, but cost-heavy resolvers like `submitFutureFlights` could be abused by a signed-in user).
