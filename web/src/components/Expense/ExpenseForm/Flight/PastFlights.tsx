@@ -548,7 +548,9 @@ export const PastFlights: FC<ExpenseFormProps> = (props: ExpenseFormProps) => {
               valueAsNumber: true,
             }}
             onChange={(event) => {
-              const newExchangeRate = event.target.value.replace(/[^0-9.]/g, '')
+              const newExchangeRate = event.target.value
+                .replace(/,/g, '.')
+                .replace(/[^0-9.]/g, '')
               // if (isNaN(newExchangeRate)) return
               setExchangeRate(Number(newExchangeRate))
               formMethods.setValue('exchangeRate', newExchangeRate)
