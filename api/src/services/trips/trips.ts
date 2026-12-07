@@ -9,7 +9,7 @@ import { db } from 'src/lib/db'
 import { ForbiddenError } from '@redwoodjs/graphql-server'
 
 export const trips: QueryResolvers['trips'] = () => {
-  return db.trip.findMany()
+  return db.trip.findMany({ where: { userId: context.currentUser.dbUserId } })
 }
 
 export const trip: QueryResolvers['trip'] = async ({ id }) => {

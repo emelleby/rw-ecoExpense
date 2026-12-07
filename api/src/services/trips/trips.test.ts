@@ -25,9 +25,11 @@ import type { StandardScenario } from './trips.scenarios'
 
 describe('trips', () => {
   scenario('returns all trips', async (scenario: StandardScenario) => {
+    mockCurrentUser({ dbUserId: scenario.trip.one.userId })
+
     const result = await trips()
 
-    expect(result.length).toEqual(Object.keys(scenario.trip).length)
+    expect(result.map((t) => t.id)).toEqual([scenario.trip.one.id])
   })
 
   scenario('returns a single trip', async (scenario: StandardScenario) => {
@@ -269,6 +271,12 @@ describe('access', () => {
       approvedDate: null,
       transactionId: null,
     })
+  })
+
+  scenario('authz', 'the trip list shows only my own trips', async (s) => {
+    signInAs(s.user.memberA2, ['member'])
+
+    expect(await trips()).toEqual([])
   })
 
   // <slices>
