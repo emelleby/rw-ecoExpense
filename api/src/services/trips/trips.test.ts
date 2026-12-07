@@ -207,5 +207,13 @@ describe('access', () => {
     ).rejects.toThrow(ForbiddenError)
   })
 
+  scenario('authz', "a member cannot share another member's trip", async (s) => {
+    signInAs(s.user.memberA2, ['member'])
+
+    await expect(
+      createShareLink({ tripId: s.trip.draftA1.id })
+    ).rejects.toThrow(ForbiddenError)
+  })
+
   // <slices>
 })
