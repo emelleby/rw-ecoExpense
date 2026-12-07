@@ -9,10 +9,12 @@ jest.mock('src/lib/storage', () => ({
   bucketName: 'ecoexpense-receipts',
 }))
 
-import { SyntaxError } from '@redwoodjs/graphql-server'
+import { ForbiddenError, SyntaxError } from '@redwoodjs/graphql-server'
 
 import { db } from 'src/lib/db'
 import { storage } from 'src/lib/storage'
+
+import { signInAs } from '../../lib/authz.testHelpers'
 
 import {
   receipts,
@@ -20,6 +22,7 @@ import {
   createReceipt,
   createUploadUrl,
   deleteReceipt,
+  updateReceipt,
   finalizePendingReceipt,
 } from './receipts'
 import type { StandardScenario } from './receipts.scenarios'
@@ -36,17 +39,27 @@ const mockFile = {
   delete: jest.fn(),
   copy: jest.fn(),
 }
+const file = jest.fn((_path: string) => mockFile)
+
+const signInAsOwner = async (receipt: { expenseId: number }) => {
+  const expense = await db.expense.findUnique({
+    where: { id: receipt.expenseId },
+  })
+  mockCurrentUser({ dbUserId: expense.userId })
+}
 
 describe('receipts', () => {
   beforeEach(() => {
     jest.clearAllMocks()
-    mockBucket.mockReturnValue({ file: () => mockFile })
+    mockBucket.mockReturnValue({ file })
   })
 
   scenario('returns all receipts', async (scenario: StandardScenario) => {
+    await signInAsOwner(scenario.receipt.one)
+
     const result = await receipts()
 
-    expect(result.length).toEqual(Object.keys(scenario.receipt).length)
+    expect(result.map((r) => r.id)).toEqual([scenario.receipt.one.id])
   })
 
   scenario('returns a single receipt', async (scenario: StandardScenario) => {
@@ -80,7 +93,7 @@ describe('receipts', () => {
 describe('createUploadUrl', () => {
   beforeEach(() => {
     jest.clearAllMocks()
-    mockBucket.mockReturnValue({ file: () => mockFile })
+    mockBucket.mockReturnValue({ file })
   })
 
   it('returns a signed upload URL and public URL for an image', async () => {
@@ -130,7 +143,7 @@ describe('createUploadUrl', () => {
 describe('finalizePendingReceipt', () => {
   beforeEach(() => {
     jest.clearAllMocks()
-    mockBucket.mockReturnValue({ file: () => mockFile })
+    mockBucket.mockReturnValue({ file })
     mockFile.copy.mockResolvedValue([{}])
     mockFile.delete.mockResolvedValue([{}])
   })
@@ -196,7 +209,7 @@ describe('finalizePendingReceipt', () => {
 describe('deleteReceipt', () => {
   beforeEach(() => {
     jest.clearAllMocks()
-    mockBucket.mockReturnValue({ file: () => mockFile })
+    mockBucket.mockReturnValue({ file })
   })
 
   scenario(
@@ -287,4 +300,19 @@ describe('deleteReceipt', () => {
     expect(mockFile.delete).not.toHaveBeenCalled()
     expect(result.success).toEqual(true)
   })
+})
+
+describe('access', () => {
+  beforeEach(() => {
+    jest.clearAllMocks()
+    mockBucket.mockReturnValue({ file })
+  })
+
+  scenario('authz', "a member cannot list other members' receipts", async (s) => {
+    signInAs(s.user.memberA2, ['member'])
+
+    expect(await receipts()).toEqual([])
+  })
+
+  // <slices>
 })

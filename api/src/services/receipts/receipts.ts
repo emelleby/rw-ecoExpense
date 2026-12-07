@@ -15,7 +15,9 @@ import { storage, bucketName } from 'src/lib/storage'
 const UPLOAD_URL_EXPIRY_MS = 15 * 60 * 1000
 
 export const receipts: QueryResolvers['receipts'] = () => {
-  return db.receipt.findMany()
+  return db.receipt.findMany({
+    where: { Expense: { userId: context.currentUser.dbUserId } },
+  })
 }
 
 export const receipt: QueryResolvers['receipt'] = ({ id }) => {
