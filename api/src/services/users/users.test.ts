@@ -253,5 +253,20 @@ describe('access', () => {
     expect(result.clerkId).toEqual('clerk_new')
   })
 
+  scenario('authz', 'a new user record starts inactive', async (s) => {
+    mockCurrentUser({ id: 'clerk_new', roles: [] })
+
+    const result = await createUser({
+      input: {
+        username: 'new',
+        email: 'new@example.com',
+        status: 'ACTIVE',
+        organizationId: s.organization.A.id,
+      },
+    })
+
+    expect(result.status).toEqual('INACTIVE')
+  })
+
   // <slices>
 })

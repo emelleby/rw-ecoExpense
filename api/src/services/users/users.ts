@@ -112,7 +112,11 @@ export const updateUserRole: MutationResolvers['updateUserRole'] = async ({
 
 export const createUser: MutationResolvers['createUser'] = ({ input }) => {
   return db.user.create({
-    data: { ...input, clerkId: context.currentUser.id as string },
+    data: {
+      ...input,
+      clerkId: context.currentUser.id as string,
+      status: 'INACTIVE',
+    },
   })
 }
 
