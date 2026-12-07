@@ -276,5 +276,13 @@ describe('access', () => {
     ).rejects.toThrow(ForbiddenError)
   })
 
+  scenario('authz', 'an admin can activate a pending user in their organization', async (s) => {
+    signInAs(s.user.adminA, ['admin'])
+
+    const result = await updateUserStatus({ id: s.user.pendingA.id })
+
+    expect(result.status).toEqual('ACTIVE')
+  })
+
   // <slices>
 })
