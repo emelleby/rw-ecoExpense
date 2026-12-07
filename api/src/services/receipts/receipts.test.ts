@@ -337,5 +337,15 @@ describe('access', () => {
     expect(await receipt({ id: s.receipt.draftA1.id })).not.toEqual(null)
   })
 
+  scenario('authz', "deleting another member's receipt leaves the stored file alone", async (s) => {
+    signInAs(s.user.memberA2, ['member'])
+
+    await expect(
+      deleteReceipt({ id: s.receipt.draftA1.id, url: 'https://storage.googleapis.com/ecoexpense-receipts/receipts/a1.pdf' })
+    ).rejects.toThrow(ForbiddenError)
+
+    expect(mockFile.delete).not.toHaveBeenCalled()
+  })
+
   // <slices>
 })
