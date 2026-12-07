@@ -30,37 +30,26 @@ export const getCurrentUser = async (
   }
 
   // Here we are trying to get the user from the database.
-  const { id: clerkId, ..._rest } = decoded
+  const { id: clerkId } = decoded
 
   // Get DB user if exists
   const dbUser = await db.user.findUnique({
     where: { clerkId },
   })
 
+  // Clerk stores one role as a string, several as an array; only active users get any
+  const roles = (
+    dbUser?.status === 'ACTIVE'
+      ? [].concat(decoded.metadata?.roles ?? [])
+      : []
+  ) as string | string[]
+
   return {
     id: clerkId,
-    dbUserId: dbUser?.id,
-    ...decoded.metadata,
-    ..._rest,
-
-    // const { id, ..._rest } = decoded
-
-    // Fetch the user from Clerk
-    // const { user } = useUser()
-    // console.log('user', user)
-
-    // Be careful to only return information that should be accessible on the web side.
-    // return {
-    //   id,
-    //   roles: user.publicMetadata?.roles || [],
-    //   ...user.publicMetadata,
-    // }
-
-    // Be careful to only return information that should be accessible on the web side.
-    // return {
-    //   id,
-    //   roles: decoded.metadata?.roles || [],
-    //   ...decoded.metadata,
+    dbUserId: dbUser?.id ?? null,
+    organizationId: dbUser?.organizationId ?? null,
+    status: dbUser?.status ?? null,
+    roles,
   }
 }
 

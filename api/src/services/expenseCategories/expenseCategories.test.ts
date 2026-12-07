@@ -40,7 +40,7 @@ describe('expenseCategories', () => {
 
   scenario('creates a expenseCategory', async () => {
     const result = await createExpenseCategory({
-      input: { name: 'String3819123' },
+      input: { name: 'String3819123', norName: 'Nor3819123' },
     })
 
     expect(result.name).toEqual('String3819123')

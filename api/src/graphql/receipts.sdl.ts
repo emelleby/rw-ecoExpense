@@ -11,8 +11,8 @@ export const schema = gql`
   }
 
   type Query {
-    receipts: [Receipt!]! @skipAuth
-    receipt(id: Int!): Receipt @skipAuth
+    receipts: [Receipt!]! @requireAuth
+    receipt(id: Int!): Receipt @requireAuth
   }
   type DeleteReceiptResult {
     id: Int

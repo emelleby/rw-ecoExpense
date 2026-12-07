@@ -20,6 +20,7 @@ import {
   deleteReceiptObject,
   finalizePendingReceipt,
 } from 'src/services/receipts/receipts'
+import { assertTripOwner } from 'src/services/trips/trips'
 
 const validateTripStatus = async (
   tripId: number
@@ -110,7 +111,7 @@ export const expenses: QueryResolvers['expenses'] = () => {
 
 export const expense: QueryResolvers['expense'] = ({ id }) => {
   return db.expense.findUnique({
-    where: { id },
+    where: { id, userId: context.currentUser.dbUserId as number },
     include: {
       Receipt: true,
       Trip: true, // Include the Trip relation
@@ -124,6 +125,7 @@ export const createExpense: MutationResolvers['createExpense'] = async ({
   const currentUser = context.currentUser
 
   const { receipt, ...expenseData } = input
+  await assertTripOwner(expenseData.tripId)
 
   // Move freshly uploaded receipts out of the pending prefix (orphan
   // cleanup) and store the permanent URL
@@ -177,12 +179,15 @@ export const updateExpense: MutationResolvers['updateExpense'] = async ({
     throw new Error('Expense not found')
   }
 
+  await assertTripOwner(expense.tripId)
+
   const validationError = await validateTripStatus(expense.tripId)
   if (validationError) {
     return validationError
   }
 
   const { receipt, ...expenseData } = input
+  if (expenseData.tripId) await assertTripOwner(expenseData.tripId)
 
   const receiptData = receipt
     ? { ...receipt, url: await finalizePendingReceipt(receipt.url) }
@@ -230,6 +235,8 @@ export const deleteExpense: MutationResolvers['deleteExpense'] = async ({
   if (!expense) {
     throw new Error('Expense not found')
   }
+
+  await assertTripOwner(expense.tripId)
 
   const validationError = await validateTripStatus(expense.tripId)
   if (validationError) {

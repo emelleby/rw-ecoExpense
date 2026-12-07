@@ -7,14 +7,14 @@ export const standard = defineScenario<Prisma.SectorCreateArgs>({
       data: {
         name: 'String1015646',
         factor: 1951989.2228932579,
-        currency: 'String',
+        currency: 'NOK',
       },
     },
     two: {
       data: {
         name: 'String5791446',
         factor: 6037428.062799637,
-        currency: 'String',
+        currency: 'NOK',
       },
     },
   },

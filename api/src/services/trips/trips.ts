@@ -5,11 +5,12 @@ import type {
 } from 'types/graphql'
 
 import { getConversionRate } from 'src/lib/currency'
+import { hasRole } from 'src/lib/auth'
 import { db } from 'src/lib/db'
 import { ForbiddenError } from '@redwoodjs/graphql-server'
 
 export const trips: QueryResolvers['trips'] = () => {
-  return db.trip.findMany()
+  return db.trip.findMany({ where: { userId: context.currentUser.dbUserId } })
 }
 
 export const trip: QueryResolvers['trip'] = async ({ id }) => {
@@ -52,7 +53,11 @@ export const sharedTripReport: QueryResolvers['sharedTripReport'] = ({
 
 export const createTrip: MutationResolvers['createTrip'] = ({ input }) => {
   return db.trip.create({
-    data: input,
+    data: {
+      ...input,
+      userId: context.currentUser.dbUserId as number,
+      reimbursementStatus: 'NOT_REQUESTED',
+    },
   })
 }
 
@@ -156,13 +161,24 @@ export const updateTrip: MutationResolvers['updateTrip'] = async ({
   id,
   input,
 }) => {
+  await assertTripOwner(id)
+
   const existing = await db.trip.findUnique({
     where: { id },
     select: { secondaryCurrency: true },
   })
 
+  // Owner and approval fields only change through their own flows
+  const {
+    userId: _userId,
+    reimbursementStatus: _reimbursementStatus,
+    approvedDate: _approvedDate,
+    transactionId: _transactionId,
+    ...changes
+  } = input
+
   const updated = await db.trip.update({
-    data: input,
+    data: changes,
     where: { id },
   })
 
@@ -176,7 +192,7 @@ export const updateTrip: MutationResolvers['updateTrip'] = async ({
   return updated
 }
 
-const assertTripOwner = async (tripId: number) => {
+export const assertTripOwner = async (tripId: number) => {
   const trip = await db.trip.findUnique({ where: { id: tripId } })
 
   if (!trip || trip.userId !== context.currentUser.dbUserId) {
@@ -211,6 +227,33 @@ export const revokeShareLink: MutationResolvers['revokeShareLink'] = async ({
 
 export const updateReimbursementStatus: MutationResolvers['updateReimbursementStatus'] =
   async ({ reimbursementStatus, id }) => {
+    if (reimbursementStatus === 'REIMBURSED' && !hasRole('admin')) {
+      throw new ForbiddenError('Only an admin can mark a trip as reimbursed')
+    }
+    if (reimbursementStatus === 'REIMBURSED') {
+      const target = await db.trip.findUnique({
+        where: { id },
+        select: { User: { select: { organizationId: true } } },
+      })
+      if (target?.User.organizationId !== context.currentUser.organizationId) {
+        throw new ForbiddenError('This trip is not in your organization')
+      }
+    } else {
+      await assertTripOwner(id)
+    }
+
+    // Allowed steps in Phase 0: target status -> status it must come from
+    const from = {
+      PENDING: 'NOT_REQUESTED',
+      NOT_REQUESTED: 'PENDING',
+      REIMBURSED: 'PENDING',
+      RECEIVED: 'REIMBURSED',
+    } as const
+    const current = await db.trip.findUnique({ where: { id } })
+    if (current?.reimbursementStatus !== from[reimbursementStatus]) {
+      throw new ForbiddenError('That status change is not allowed')
+    }
+
     try {
       await db.trip.updateMany({
         data: {
@@ -227,7 +270,9 @@ export const updateReimbursementStatus: MutationResolvers['updateReimbursementSt
     }
   }
 
-export const deleteTrip: MutationResolvers['deleteTrip'] = ({ id }) => {
+export const deleteTrip: MutationResolvers['deleteTrip'] = async ({ id }) => {
+  await assertTripOwner(id)
+
   return db.trip.delete({
     where: { id },
   })

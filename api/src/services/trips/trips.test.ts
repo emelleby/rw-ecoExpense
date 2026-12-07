@@ -2,6 +2,10 @@ import type { Trip } from '@prisma/client'
 
 import { ForbiddenError } from '@redwoodjs/graphql-server'
 
+import { db } from 'src/lib/db'
+
+import { signInAs } from '../../lib/authz.testHelpers'
+
 import {
   trips,
   trip,
@@ -23,9 +27,11 @@ import type { StandardScenario } from './trips.scenarios'
 
 describe('trips', () => {
   scenario('returns all trips', async (scenario: StandardScenario) => {
+    mockCurrentUser({ dbUserId: scenario.trip.one.userId })
+
     const result = await trips()
 
-    expect(result.length).toEqual(Object.keys(scenario.trip).length)
+    expect(result.map((t) => t.id)).toEqual([scenario.trip.one.id])
   })
 
   scenario('returns a single trip', async (scenario: StandardScenario) => {
@@ -37,6 +43,8 @@ describe('trips', () => {
   })
 
   scenario('creates a trip', async (scenario: StandardScenario) => {
+    mockCurrentUser({ dbUserId: scenario.trip.two.userId })
+
     const result = await createTrip({
       input: {
         name: 'String',
@@ -66,6 +74,8 @@ describe('trips', () => {
   })
 
   scenario('updates trip isPrivate', async (scenario: StandardScenario) => {
+    mockCurrentUser({ dbUserId: scenario.trip.one.userId })
+
     const result = await updateTrip({
       id: scenario.trip.one.id,
       input: { isPrivate: true },
@@ -158,6 +168,13 @@ describe('trips', () => {
       })) as Trip
       expect(afterPending.shareToken).toEqual('pre-existing-share-token')
 
+      const owner = await db.user.findUnique({
+        where: { id: scenario.trip.three.userId },
+      })
+      mockCurrentUser({
+        organizationId: owner.organizationId,
+        roles: ['admin'],
+      })
       const reimbursed = await updateReimbursementStatus({
         id: scenario.trip.three.id,
         reimbursementStatus: 'REIMBURSED',
@@ -165,6 +182,7 @@ describe('trips', () => {
 
       expect(reimbursed).toEqual(true)
 
+      mockCurrentUser({ dbUserId: scenario.trip.three.userId })
       const afterReimbursed = (await trip({
         id: scenario.trip.three.id,
       })) as Trip
@@ -184,4 +202,193 @@ describe('trips', () => {
   scenario('returns null for an unknown share token', async () => {
     expect(await sharedTripReport({ token: 'no-such-token' })).toEqual(null)
   })
+})
+
+describe('access', () => {
+  scenario('authz', "a member cannot update another member's trip", async (s) => {
+    signInAs(s.user.memberA2, ['member'])
+
+    await expect(
+      updateTrip({ id: s.trip.draftA1.id, input: { name: 'Hacked' } })
+    ).rejects.toThrow(ForbiddenError)
+  })
+
+  scenario('authz', "a member cannot delete another member's trip", async (s) => {
+    signInAs(s.user.memberA2, ['member'])
+
+    await expect(
+      deleteTrip({ id: s.trip.draftB.id })
+    ).rejects.toThrow(ForbiddenError)
+  })
+
+  scenario('authz', "a member cannot share another member's trip", async (s) => {
+    signInAs(s.user.memberA2, ['member'])
+
+    await expect(
+      createShareLink({ tripId: s.trip.draftA1.id })
+    ).rejects.toThrow(ForbiddenError)
+  })
+
+  scenario('authz', 'a new trip always belongs to the signed-in user', async (s) => {
+    signInAs(s.user.memberA1, ['member'])
+
+    const result = await createTrip({
+      input: {
+        name: 'New',
+        startDate: '2024-11-19T00:00:00.000Z',
+        endDate: '2024-11-20T00:00:00.000Z',
+        userId: s.user.memberA2.id,
+        projectId: s.project.A.id,
+      },
+    })
+
+    expect(result.userId).toEqual(s.user.memberA1.id)
+  })
+
+  scenario('authz', 'a new trip cannot start out as reimbursed', async (s) => {
+    signInAs(s.user.memberA1, ['member'])
+
+    const result = await createTrip({
+      input: {
+        name: 'New',
+        startDate: '2024-11-19T00:00:00.000Z',
+        endDate: '2024-11-20T00:00:00.000Z',
+        userId: s.user.memberA1.id,
+        projectId: s.project.A.id,
+        reimbursementStatus: 'REIMBURSED',
+      },
+    })
+
+    expect(result.reimbursementStatus).toEqual('NOT_REQUESTED')
+  })
+
+  scenario('authz', 'updating a trip cannot change its owner or approval', async (s) => {
+    signInAs(s.user.memberA1, ['member'])
+
+    const result = await updateTrip({
+      id: s.trip.draftA1.id,
+      input: {
+        userId: s.user.memberA2.id,
+        reimbursementStatus: 'REIMBURSED',
+        approvedDate: '2024-11-21T00:00:00.000Z',
+        transactionId: 'TX-1',
+      },
+    })
+
+    expect(result).toMatchObject({
+      userId: s.user.memberA1.id,
+      reimbursementStatus: 'NOT_REQUESTED',
+      approvedDate: null,
+      transactionId: null,
+    })
+  })
+
+  scenario('authz', 'the trip list shows only my own trips', async (s) => {
+    signInAs(s.user.memberA2, ['member'])
+
+    expect(await trips()).toEqual([])
+  })
+
+  scenario('authz', 'a member cannot approve their own reimbursement request', async (s) => {
+    signInAs(s.user.memberA1, ['member'])
+
+    await expect(
+      updateReimbursementStatus({
+        id: s.trip.pendingA1.id,
+        reimbursementStatus: 'REIMBURSED',
+      })
+    ).rejects.toThrow(ForbiddenError)
+
+    signInAs(s.user.memberA1, ['member'])
+    const unchanged = await trip({ id: s.trip.pendingA1.id })
+    expect(unchanged.reimbursementStatus).toEqual('PENDING')
+  })
+
+  scenario('authz', 'a member can submit and withdraw their own request', async (s) => {
+    signInAs(s.user.memberA1, ['member'])
+
+    await updateReimbursementStatus({
+        id: s.trip.draftA1.id,
+        reimbursementStatus: 'PENDING',
+      })
+    expect((await trip({ id: s.trip.draftA1.id })).reimbursementStatus).toEqual(
+      'PENDING'
+    )
+
+    await updateReimbursementStatus({
+        id: s.trip.draftA1.id,
+        reimbursementStatus: 'NOT_REQUESTED',
+      })
+    expect((await trip({ id: s.trip.draftA1.id })).reimbursementStatus).toEqual(
+      'NOT_REQUESTED'
+    )
+  })
+
+  scenario('authz', "a member cannot change the status of another member's trip", async (s) => {
+    signInAs(s.user.memberA2, ['member'])
+
+    await expect(
+      updateReimbursementStatus({
+        id: s.trip.pendingA1.id,
+        reimbursementStatus: 'NOT_REQUESTED',
+      })
+    ).rejects.toThrow(ForbiddenError)
+
+    signInAs(s.user.memberA1, ['member'])
+    const unchanged = await trip({ id: s.trip.pendingA1.id })
+    expect(unchanged.reimbursementStatus).toEqual('PENDING')
+  })
+
+  scenario('authz', 'an admin can mark a pending request in their organization as reimbursed', async (s) => {
+    signInAs(s.user.adminA, ['admin'])
+
+    await updateReimbursementStatus({
+        id: s.trip.pendingA1.id,
+        reimbursementStatus: 'REIMBURSED',
+      })
+
+    signInAs(s.user.memberA1, ['member'])
+    const result = await trip({ id: s.trip.pendingA1.id })
+    expect(result.reimbursementStatus).toEqual('REIMBURSED')
+  })
+
+  scenario('authz', 'an admin cannot mark a request in another organization as reimbursed', async (s) => {
+    signInAs(s.user.adminB, ['admin'])
+
+    await expect(
+      updateReimbursementStatus({
+        id: s.trip.pendingA1.id,
+        reimbursementStatus: 'REIMBURSED',
+      })
+    ).rejects.toThrow(ForbiddenError)
+
+    signInAs(s.user.memberA1, ['member'])
+    const unchanged = await trip({ id: s.trip.pendingA1.id })
+    expect(unchanged.reimbursementStatus).toEqual('PENDING')
+  })
+
+  scenario('authz', 'a request can only move along the allowed steps', async (s) => {
+    signInAs(s.user.memberA1, ['member'])
+
+    await expect(
+      updateReimbursementStatus({
+        id: s.trip.draftA1.id,
+        reimbursementStatus: 'RECEIVED',
+      })
+    ).rejects.toThrow(ForbiddenError)
+
+    signInAs(s.user.adminA, ['admin'])
+    await expect(
+      updateReimbursementStatus({
+        id: s.trip.draftA1.id,
+        reimbursementStatus: 'REIMBURSED',
+      })
+    ).rejects.toThrow(ForbiddenError)
+
+    signInAs(s.user.memberA1, ['member'])
+    const unchanged = await trip({ id: s.trip.draftA1.id })
+    expect(unchanged.reimbursementStatus).toEqual('NOT_REQUESTED')
+  })
+
+  // <slices>
 })

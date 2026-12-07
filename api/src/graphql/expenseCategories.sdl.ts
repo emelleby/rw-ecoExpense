@@ -21,11 +21,11 @@ export const schema = gql`
 
   type Mutation {
     createExpenseCategory(input: CreateExpenseCategoryInput!): ExpenseCategory!
-      @requireAuth
+      @requireAuth(roles: ["superuser"])
     updateExpenseCategory(
       id: Int!
       input: UpdateExpenseCategoryInput!
-    ): ExpenseCategory! @requireAuth
-    deleteExpenseCategory(id: Int!): ExpenseCategory! @requireAuth
+    ): ExpenseCategory! @requireAuth(roles: ["superuser"])
+    deleteExpenseCategory(id: Int!): ExpenseCategory! @requireAuth(roles: ["superuser"])
   }
 `

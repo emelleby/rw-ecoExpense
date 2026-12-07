@@ -17,7 +17,9 @@ import type { StandardScenario } from './projects.scenarios'
 
 describe('projects', () => {
   scenario('returns all projects', async (scenario: StandardScenario) => {
-    const result = await projects()
+    mockCurrentUser({ organizationId: scenario.project.one.organizationId })
+
+    const result = await projects({})
 
     expect(result.length).toEqual(Object.keys(scenario.project).length)
   })
@@ -28,7 +30,12 @@ describe('projects', () => {
     expect(result).toEqual(scenario.project.one)
   })
 
-  scenario('creates a project', async () => {
+  scenario('creates a project', async (scenario) => {
+    mockCurrentUser({
+      dbUserId: scenario.user.one.id,
+      organizationId: scenario.user.one.organizationId,
+    })
+
     const result = await createProject({
       input: { name: 'String' },
     })

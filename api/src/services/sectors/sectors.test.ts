@@ -32,14 +32,14 @@ describe('sectors', () => {
     const result = await createSector({
       input: {
         name: 'String4318309',
-        factor: 1654860.8944093646,
-        currency: 'String',
+        factor: 1654.5,
+        currency: 'NOK',
       },
     })
 
     expect(result.name).toEqual('String4318309')
-    expect(result.factor).toEqual(new Prisma.Decimal(1654860.8944093646))
-    expect(result.currency).toEqual('String')
+    expect(result.factor).toEqual(new Prisma.Decimal(1654.5))
+    expect(result.currency).toEqual('NOK')
   })
 
   scenario('updates a sector', async (scenario: StandardScenario) => {
