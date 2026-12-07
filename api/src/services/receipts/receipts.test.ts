@@ -22,7 +22,6 @@ import {
   createReceipt,
   createUploadUrl,
   deleteReceipt,
-  updateReceipt,
   finalizePendingReceipt,
 } from './receipts'
 import type { StandardScenario } from './receipts.scenarios'
@@ -399,6 +398,17 @@ describe('access', () => {
         }),
       })
     ).rejects.toThrow(ForbiddenError)
+  })
+
+  scenario('authz', 'a disguised URL cannot discard a saved file', async (s) => {
+    signInAs(s.user.memberA2, ['member'])
+
+    await deleteReceipt({
+      id: 0,
+      url: 'https://storage.googleapis.com/ecoexpense-receipts/receipts/victim.pdf?https://storage.googleapis.com/ecoexpense-receipts/receipts/pending/',
+    })
+
+    expect(mockFile.delete).not.toHaveBeenCalled()
   })
 
   // <slices>
