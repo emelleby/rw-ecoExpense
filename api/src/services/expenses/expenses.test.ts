@@ -1,5 +1,9 @@
 import { Prisma } from '@prisma/client'
 
+import { ForbiddenError } from '@redwoodjs/graphql-server'
+
+import { signInAs } from '../../lib/authz.testHelpers'
+
 import {
   expenses,
   expense,
@@ -111,4 +115,14 @@ describe('expenses', () => {
       }
     )
   })
+})
+
+describe('access', () => {
+  scenario('authz', "a member cannot read another member's expense", async (s) => {
+    signInAs(s.user.memberA2, ['member'])
+
+    expect(await expense({ id: s.expense.draftA1.id })).toEqual(null)
+  })
+
+  // <slices>
 })

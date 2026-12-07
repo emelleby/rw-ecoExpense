@@ -110,7 +110,7 @@ export const expenses: QueryResolvers['expenses'] = () => {
 
 export const expense: QueryResolvers['expense'] = ({ id }) => {
   return db.expense.findUnique({
-    where: { id },
+    where: { id, userId: context.currentUser.dbUserId as number },
     include: {
       Receipt: true,
       Trip: true, // Include the Trip relation
