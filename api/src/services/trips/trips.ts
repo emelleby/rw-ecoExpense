@@ -230,6 +230,7 @@ export const updateReimbursementStatus: MutationResolvers['updateReimbursementSt
     if (reimbursementStatus === 'REIMBURSED' && !hasRole('admin')) {
       throw new ForbiddenError('Only an admin can mark a trip as reimbursed')
     }
+    if (reimbursementStatus !== 'REIMBURSED') await assertTripOwner(id)
 
     try {
       await db.trip.updateMany({

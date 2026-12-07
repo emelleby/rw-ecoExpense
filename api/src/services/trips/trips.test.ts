@@ -324,5 +324,20 @@ describe('access', () => {
     )
   })
 
+  scenario('authz', "a member cannot change the status of another member's trip", async (s) => {
+    signInAs(s.user.memberA2, ['member'])
+
+    await expect(
+      updateReimbursementStatus({
+        id: s.trip.pendingA1.id,
+        reimbursementStatus: 'NOT_REQUESTED',
+      })
+    ).rejects.toThrow(ForbiddenError)
+
+    signInAs(s.user.memberA1, ['member'])
+    const unchanged = await trip({ id: s.trip.pendingA1.id })
+    expect(unchanged.reimbursementStatus).toEqual('PENDING')
+  })
+
   // <slices>
 })
