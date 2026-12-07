@@ -48,6 +48,9 @@ yarn install
 # Setup database
 yarn rw prisma migrate dev
 yarn rw exec seed  # Seed database with sample data
+
+# Grant platform superuser (the only way to create one)
+yarn rw exec makeSuperuser --email someone@example.com
 ```
 
 **Development:**

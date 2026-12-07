@@ -85,7 +85,7 @@ const UsersList = ({
 
   const activeUsers = users.filter((user) => user.status === 'ACTIVE')
 
-  const inactiveUsers = users.filter((user) => user.status === 'INACTIVE')
+  const inactiveUsers = users.filter((user) => user.status === 'PENDING')
 
   return (
     <div>

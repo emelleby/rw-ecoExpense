@@ -14,7 +14,8 @@ It is written so a developer who is new to the codebase can implement it in orde
 |---|---|
 | Step T (test harness) | Done |
 | Phase 0 | Code and tests done, committed locally on `development`. **Not pushed or deployed.** Manual browser checks and the production SQL check (0.4) remain. |
-| Phases 1–4 | Not started |
+| Phase 1 | Code and tests done on branch `auth-phase-1`. **Migrations not applied to `dev`; not pushed.** |
+| Phases 2–4 | Not started |
 
 ---
 
@@ -592,6 +593,10 @@ Run migrations only against the Neon `dev` branch (see `docs/database-workflow.m
 scenario in Step T: `pendingA` becomes `PENDING`, and fill in `role` / `isSuperuser`. Run the whole suite:
 it must stay green (the code still reads roles from Clerk).
 
+The same PR must also teach the code the new status, or pending users break the app: add `PENDING` to
+the `USER_STATUS` SDL enum, make `createUser` write it, and check for it in `OnboardingPage`,
+`OnboardingCell` and `Users.tsx`. `REJECTED` stays out of the SDL until Phase 3.
+
 ### 1.2 Backfill roles from Clerk — seam D
 
 Script: `scripts/backfillRolesFromClerk.ts`, run with `yarn rw exec backfillRolesFromClerk`.
@@ -634,10 +639,19 @@ between the two deploys are not lost. Slices (in `users.test.ts`):
 2. `'joining as a member stores a MEMBER role request'` — `updateUserRole` with `member` → `role: 'MEMBER'`, `status: 'PENDING'`.
 3. `'approving a pending user makes them active'` — `updateUserStatus` → `status: 'ACTIVE'`.
 
+### Changes made while implementing Phase 1
+
+- **1.2:** the script lists Clerk users (`getUserList`) instead of calling `getUser` per database row,
+  otherwise it cannot report `missingInDb`. It never clears a role or superuser flag that the database
+  already has, so re-running it after `makeSuperuser` is safe.
+- `api/jest.config.js` also searches `scripts/`, so the seam D tests run with `yarn rw test api`.
+- Run the backfill with the `CLERK_SECRET_KEY` of the same environment as `DATABASE_URL`: for `main`,
+  the production Clerk key.
+
 ### Phase 1 done when
 
 - [ ] Both migrations applied on `dev`; `yarn rw prisma migrate status` is clean.
-- [ ] All slices green; whole suite green.
+- [x] All slices green; whole suite green (156/156).
 - [ ] Backfill dry-run output reviewed with the project owner; real run done on `dev`.
 - [ ] Deployed; backfill run against `main` by the project owner (dry-run first).
 

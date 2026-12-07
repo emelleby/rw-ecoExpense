@@ -26,6 +26,7 @@ export const schema = gql`
   }
 
   enum USER_STATUS {
+    PENDING
     ACTIVE
     INACTIVE
   }
