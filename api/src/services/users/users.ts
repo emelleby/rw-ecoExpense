@@ -170,7 +170,9 @@ export const updateMyBankAccount: MutationResolvers['updateMyBankAccount'] =
     })
   }
 
-export const deleteUser: MutationResolvers['deleteUser'] = ({ id }) => {
+export const deleteUser: MutationResolvers['deleteUser'] = async ({ id }) => {
+  await assertCanManage(id)
+
   return db.user.delete({
     where: { id },
   })

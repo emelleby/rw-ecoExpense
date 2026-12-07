@@ -284,5 +284,13 @@ describe('access', () => {
     expect(result.status).toEqual('ACTIVE')
   })
 
+  scenario('authz', 'an admin cannot delete a user in another organization', async (s) => {
+    signInAs(s.user.adminB, ['admin'])
+
+    await expect(
+      deleteUser({ id: s.user.memberA1.id })
+    ).rejects.toThrow(ForbiddenError)
+  })
+
   // <slices>
 })
