@@ -93,3 +93,5 @@ export const standard = defineScenario<Prisma.ExpenseCreateArgs>({
 })
 
 export type StandardScenario = ScenarioData<Expense, 'expense'>
+
+export { authz } from '../../lib/authz.scenarios'
