@@ -39,6 +39,8 @@ describe('trips', () => {
   })
 
   scenario('creates a trip', async (scenario: StandardScenario) => {
+    mockCurrentUser({ dbUserId: scenario.trip.two.userId })
+
     const result = await createTrip({
       input: {
         name: 'String',
@@ -213,6 +215,22 @@ describe('access', () => {
     await expect(
       createShareLink({ tripId: s.trip.draftA1.id })
     ).rejects.toThrow(ForbiddenError)
+  })
+
+  scenario('authz', 'a new trip always belongs to the signed-in user', async (s) => {
+    signInAs(s.user.memberA1, ['member'])
+
+    const result = await createTrip({
+      input: {
+        name: 'New',
+        startDate: '2024-11-19T00:00:00.000Z',
+        endDate: '2024-11-20T00:00:00.000Z',
+        userId: s.user.memberA2.id,
+        projectId: s.project.A.id,
+      },
+    })
+
+    expect(result.userId).toEqual(s.user.memberA1.id)
   })
 
   // <slices>
