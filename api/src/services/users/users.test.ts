@@ -292,5 +292,13 @@ describe('access', () => {
     ).rejects.toThrow(ForbiddenError)
   })
 
+  scenario('authz', "an admin cannot list another organization's users", async (s) => {
+    signInAs(s.user.adminB, ['admin'])
+
+    expect(() =>
+      usersByOrganization({ organizationId: s.organization.A.id })
+    ).toThrow(ForbiddenError)
+  })
+
   // <slices>
 })

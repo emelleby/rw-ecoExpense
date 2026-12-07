@@ -34,6 +34,13 @@ export const users: QueryResolvers['users'] = () => {
 export const usersByOrganization: QueryResolvers['usersByOrganization'] = ({
   organizationId,
 }) => {
+  if (
+    !hasRole('superuser') &&
+    organizationId !== context.currentUser.organizationId
+  ) {
+    throw new ForbiddenError("You don't have access to this organization")
+  }
+
   return db.user.findMany({
     where: { organizationId },
   })
