@@ -205,5 +205,16 @@ describe('access', () => {
     expect(result.iban).toEqual('IBAN-memberA1')
   })
 
+  scenario('authz', 'a member can update their own address', async (s) => {
+    signInAs(s.user.memberA1, ['member'])
+
+    const result = await updateUser({
+      id: s.user.memberA1.id,
+      input: { homeAddress: 'New Street 1' },
+    })
+
+    expect(result.homeAddress).toEqual('New Street 1')
+  })
+
   // <slices>
 })
