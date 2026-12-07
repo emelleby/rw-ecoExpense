@@ -2,6 +2,8 @@ import type { Trip } from '@prisma/client'
 
 import { ForbiddenError } from '@redwoodjs/graphql-server'
 
+import { db } from 'src/lib/db'
+
 import { signInAs } from '../../lib/authz.testHelpers'
 
 import {
@@ -166,6 +168,13 @@ describe('trips', () => {
       })) as Trip
       expect(afterPending.shareToken).toEqual('pre-existing-share-token')
 
+      const owner = await db.user.findUnique({
+        where: { id: scenario.trip.three.userId },
+      })
+      mockCurrentUser({
+        organizationId: owner.organizationId,
+        roles: ['admin'],
+      })
       const reimbursed = await updateReimbursementStatus({
         id: scenario.trip.three.id,
         reimbursementStatus: 'REIMBURSED',
@@ -173,6 +182,7 @@ describe('trips', () => {
 
       expect(reimbursed).toEqual(true)
 
+      mockCurrentUser({ dbUserId: scenario.trip.three.userId })
       const afterReimbursed = (await trip({
         id: scenario.trip.three.id,
       })) as Trip
@@ -277,6 +287,21 @@ describe('access', () => {
     signInAs(s.user.memberA2, ['member'])
 
     expect(await trips()).toEqual([])
+  })
+
+  scenario('authz', 'a member cannot approve their own reimbursement request', async (s) => {
+    signInAs(s.user.memberA1, ['member'])
+
+    await expect(
+      updateReimbursementStatus({
+        id: s.trip.pendingA1.id,
+        reimbursementStatus: 'REIMBURSED',
+      })
+    ).rejects.toThrow(ForbiddenError)
+
+    signInAs(s.user.memberA1, ['member'])
+    const unchanged = await trip({ id: s.trip.pendingA1.id })
+    expect(unchanged.reimbursementStatus).toEqual('PENDING')
   })
 
   // <slices>

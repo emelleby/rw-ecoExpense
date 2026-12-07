@@ -5,6 +5,7 @@ import type {
 } from 'types/graphql'
 
 import { getConversionRate } from 'src/lib/currency'
+import { hasRole } from 'src/lib/auth'
 import { db } from 'src/lib/db'
 import { ForbiddenError } from '@redwoodjs/graphql-server'
 
@@ -226,6 +227,10 @@ export const revokeShareLink: MutationResolvers['revokeShareLink'] = async ({
 
 export const updateReimbursementStatus: MutationResolvers['updateReimbursementStatus'] =
   async ({ reimbursementStatus, id }) => {
+    if (reimbursementStatus === 'REIMBURSED' && !hasRole('admin')) {
+      throw new ForbiddenError('Only an admin can mark a trip as reimbursed')
+    }
+
     try {
       await db.trip.updateMany({
         data: {
