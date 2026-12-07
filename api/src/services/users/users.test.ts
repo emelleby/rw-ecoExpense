@@ -300,5 +300,20 @@ describe('access', () => {
     ).toThrow(ForbiddenError)
   })
 
+  scenario('authz', "a superuser can list any organization's users", async (s) => {
+    signInAs(s.user.superuser, ['member', 'superuser'])
+
+    const result = await usersByOrganization({
+      organizationId: s.organization.A.id,
+    })
+
+    expect(result.map((u) => u.username).sort()).toEqual([
+      'adminA',
+      'memberA1',
+      'memberA2',
+      'pendingA',
+    ])
+  })
+
   // <slices>
 })
