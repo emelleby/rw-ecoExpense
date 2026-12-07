@@ -199,5 +199,13 @@ describe('access', () => {
     ).rejects.toThrow(ForbiddenError)
   })
 
+  scenario('authz', "a member cannot delete another member's trip", async (s) => {
+    signInAs(s.user.memberA2, ['member'])
+
+    await expect(
+      deleteTrip({ id: s.trip.draftB.id })
+    ).rejects.toThrow(ForbiddenError)
+  })
+
   // <slices>
 })

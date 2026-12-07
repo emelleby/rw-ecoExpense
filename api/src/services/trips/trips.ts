@@ -229,7 +229,9 @@ export const updateReimbursementStatus: MutationResolvers['updateReimbursementSt
     }
   }
 
-export const deleteTrip: MutationResolvers['deleteTrip'] = ({ id }) => {
+export const deleteTrip: MutationResolvers['deleteTrip'] = async ({ id }) => {
+  await assertTripOwner(id)
+
   return db.trip.delete({
     where: { id },
   })
