@@ -39,28 +39,10 @@ export const getCurrentUser = async (
 
   return {
     id: clerkId,
-    dbUserId: dbUser?.id,
+    dbUserId: dbUser?.id ?? null,
     ...decoded.metadata,
     ..._rest,
-
-    // const { id, ..._rest } = decoded
-
-    // Fetch the user from Clerk
-    // const { user } = useUser()
-    // console.log('user', user)
-
-    // Be careful to only return information that should be accessible on the web side.
-    // return {
-    //   id,
-    //   roles: user.publicMetadata?.roles || [],
-    //   ...user.publicMetadata,
-    // }
-
-    // Be careful to only return information that should be accessible on the web side.
-    // return {
-    //   id,
-    //   roles: decoded.metadata?.roles || [],
-    //   ...decoded.metadata,
+    ...(!dbUser && { roles: [] }),
   }
 }
 

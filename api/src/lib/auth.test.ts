@@ -1,0 +1,20 @@
+import { getCurrentUser } from './auth'
+
+const currentUserFor = (clerkId: string, claims: object = {}) =>
+  getCurrentUser(
+    { id: clerkId, ...claims },
+    { token: '', type: 'clerk' },
+    {} as never
+  )
+
+describe('getCurrentUser', () => {
+  scenario('authz', 'an unknown Clerk user has no roles', async () => {
+    const result = await currentUserFor('clerk_unknown', {
+      metadata: { roles: ['admin'] },
+    })
+
+    expect(result).toMatchObject({ roles: [], dbUserId: null })
+  })
+
+  // <slices>
+})
