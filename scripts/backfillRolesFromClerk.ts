@@ -27,11 +27,16 @@ export default async ({ args }: { args: { dryRun?: boolean } }) => {
     missingInDb: [] as string[],
   }
 
-  for (const { id, publicMetadata } of await allClerkUsers()) {
+  for (const clerkUser of await allClerkUsers()) {
+    const { id, publicMetadata } = clerkUser
     const roles = [publicMetadata.roles ?? []].flat()
     const user = await db.user.findUnique({ where: { clerkId: id } })
     if (!user) {
-      if (roles.length) summary.missingInDb.push(id)
+      if (roles.length) {
+        summary.missingInDb.push(id)
+        const email = clerkUser.emailAddresses?.[0]?.emailAddress
+        console.log('missing in database:', id, email, roles.join(','))
+      }
       continue
     }
 
@@ -56,6 +61,10 @@ export default async ({ args }: { args: { dryRun?: boolean } }) => {
     }
 
     summary.updated.push(user.email)
+    console.log(
+      `${user.email}: ${role}${isSuperuser ? ' + superuser' : ''}`,
+      `(org ${user.organizationId}, ${user.status})`
+    )
     if (!args.dryRun) {
       await db.user.update({
         where: { id: user.id },
