@@ -37,15 +37,19 @@ export const getCurrentUser = async (
     where: { clerkId },
   })
 
+  // Clerk stores one role as a string, several as an array; only active users get any
+  const roles = (
+    dbUser?.status === 'ACTIVE'
+      ? [].concat(decoded.metadata?.roles ?? [])
+      : []
+  ) as string | string[]
+
   return {
     id: clerkId,
     dbUserId: dbUser?.id ?? null,
     organizationId: dbUser?.organizationId ?? null,
     status: dbUser?.status ?? null,
-    roles:
-      dbUser?.status === 'ACTIVE'
-        ? [].concat(decoded.metadata?.roles ?? [])
-        : [],
+    roles,
   }
 }
 

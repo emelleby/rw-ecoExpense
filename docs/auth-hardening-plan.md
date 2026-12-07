@@ -275,7 +275,6 @@ const rolesOf = (f) => {
 
 test.each([
   ['Query.users', ['superuser']],
-  ['Query.user', ['superuser']],
   ['Query.usersByOrganization', ['admin', 'superuser']],
   ['Mutation.updateUserStatus', ['admin', 'superuser']],
   ['Mutation.deleteUser', ['admin', 'superuser']],
@@ -477,6 +476,21 @@ export const handler = useRequireAuth({
 
 Manual check: `curl -X POST <site>/.netlify/functions/flightEmissions -d '{}'` → `401`. Adding a flight
 in the expense form still shows emissions.
+
+### Changes made while implementing Phase 0
+
+- **0.2:** `Query.user` does not require `superuser`: the profile page loads your own record through it.
+  The service allows yourself, an admin of the same organization, or a superuser.
+- **0.6:** `createTrip` / `updateTrip` also ignore `reimbursementStatus`, `approvedDate`, `transactionId`
+  and (on update) `userId`, otherwise a member could approve their own trip. Status moves outside the
+  allowed steps are refused.
+- **0.7:** the pending-folder check uses the object path, not "URL contains", for both
+  `deleteReceipt` and `finalizePendingReceipt`.
+- **0.8:** `flightEmissions` requires an active role (as in §3), uses `clerkAuthDecoder`, and sends no CORS
+  headers (the only caller is same-origin).
+- **Still open:** receipt URLs sent in `createExpense` / `updateExpense` are stored as given. A user who
+  knows another receipt's URL can attach it to their own expense, then delete it, which removes the file.
+  Fix in Phase 2 (`receipts`).
 
 ### Phase 0 done when
 
