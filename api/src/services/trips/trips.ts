@@ -156,6 +156,8 @@ export const updateTrip: MutationResolvers['updateTrip'] = async ({
   id,
   input,
 }) => {
+  await assertTripOwner(id)
+
   const existing = await db.trip.findUnique({
     where: { id },
     select: { secondaryCurrency: true },
@@ -176,7 +178,7 @@ export const updateTrip: MutationResolvers['updateTrip'] = async ({
   return updated
 }
 
-const assertTripOwner = async (tripId: number) => {
+export const assertTripOwner = async (tripId: number) => {
   const trip = await db.trip.findUnique({ where: { id: tripId } })
 
   if (!trip || trip.userId !== context.currentUser.dbUserId) {

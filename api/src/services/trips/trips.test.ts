@@ -2,6 +2,8 @@ import type { Trip } from '@prisma/client'
 
 import { ForbiddenError } from '@redwoodjs/graphql-server'
 
+import { signInAs } from '../../lib/authz.testHelpers'
+
 import {
   trips,
   trip,
@@ -66,6 +68,8 @@ describe('trips', () => {
   })
 
   scenario('updates trip isPrivate', async (scenario: StandardScenario) => {
+    mockCurrentUser({ dbUserId: scenario.trip.one.userId })
+
     const result = await updateTrip({
       id: scenario.trip.one.id,
       input: { isPrivate: true },
@@ -184,4 +188,16 @@ describe('trips', () => {
   scenario('returns null for an unknown share token', async () => {
     expect(await sharedTripReport({ token: 'no-such-token' })).toEqual(null)
   })
+})
+
+describe('access', () => {
+  scenario('authz', "a member cannot update another member's trip", async (s) => {
+    signInAs(s.user.memberA2, ['member'])
+
+    await expect(
+      updateTrip({ id: s.trip.draftA1.id, input: { name: 'Hacked' } })
+    ).rejects.toThrow(ForbiddenError)
+  })
+
+  // <slices>
 })
