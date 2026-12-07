@@ -156,5 +156,16 @@ describe('access', () => {
     ).rejects.toThrow(ForbiddenError)
   })
 
+  scenario('authz', "a member cannot move their expense onto another member's trip", async (s) => {
+    signInAs(s.user.memberA1, ['member'])
+
+    await expect(
+      updateExpense({
+        id: s.expense.draftA1.id,
+        input: { tripId: s.trip.draftB.id },
+      })
+    ).rejects.toThrow(ForbiddenError)
+  })
+
   // <slices>
 })

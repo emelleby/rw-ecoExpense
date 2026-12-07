@@ -187,6 +187,7 @@ export const updateExpense: MutationResolvers['updateExpense'] = async ({
   }
 
   const { receipt, ...expenseData } = input
+  if (expenseData.tripId) await assertTripOwner(expenseData.tripId)
 
   const receiptData = receipt
     ? { ...receipt, url: await finalizePendingReceipt(receipt.url) }
