@@ -6,7 +6,7 @@ import type {
 } from 'types/graphql'
 import { v4 as uuidv4 } from 'uuid'
 
-import { SyntaxError } from '@redwoodjs/graphql-server'
+import { ForbiddenError, SyntaxError } from '@redwoodjs/graphql-server'
 
 import { db } from 'src/lib/db'
 import { logger } from 'src/lib/logger'
@@ -24,6 +24,19 @@ export const receipt: QueryResolvers['receipt'] = ({ id }) => {
   return db.receipt.findUnique({
     where: { id, Expense: { userId: context.currentUser.dbUserId } },
   })
+}
+
+const assertExpenseOwner = async (expenseId: number) => {
+  const expense = await db.expense.findUnique({ where: { id: expenseId } })
+
+  if (!expense || expense.userId !== context.currentUser.dbUserId) {
+    throw new ForbiddenError('You do not own this expense')
+  }
+}
+
+const assertReceiptOwner = async (id: number) => {
+  const receipt = await db.receipt.findUnique({ where: { id } })
+  await assertExpenseOwner(receipt?.expenseId ?? 0)
 }
 
 export const createReceipt: MutationResolvers['createReceipt'] = ({
@@ -161,6 +174,8 @@ export const deleteReceipt: MutationResolvers['deleteReceipt'] = async ({
   id,
   url,
 }) => {
+  if (id !== 0) await assertReceiptOwner(id)
+
   await deleteReceiptObject(url)
   // Legacy Filestack URLs (dead account) are skipped: files are gone anyway.
 
