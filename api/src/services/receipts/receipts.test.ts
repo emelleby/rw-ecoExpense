@@ -307,7 +307,7 @@ describe('deleteReceipt', () => {
 
       const result = await deleteReceipt({
         id: 0,
-        url: 'https://storage.googleapis.com/ecoexpense-receipts/receipts/unsaved.jpg',
+        url: 'https://storage.googleapis.com/ecoexpense-receipts/receipts/pending/unsaved.jpg',
       })
 
       expect(mockFile.delete).toHaveBeenCalledWith({ ignoreNotFound: true })
@@ -373,6 +373,16 @@ describe('access', () => {
 
     expect(file).toHaveBeenCalledWith('receipts/a1.pdf')
     expect(file).not.toHaveBeenCalledWith('receipts/someone-elses.pdf')
+  })
+
+  scenario('authz', 'an unsaved upload can only be discarded from the pending folder', async (s) => {
+    signInAs(s.user.memberA1, ['member'])
+
+    await deleteReceipt({ id: 0, url: 'https://storage.googleapis.com/ecoexpense-receipts/receipts/abc.pdf' })
+    expect(mockFile.delete).not.toHaveBeenCalled()
+
+    await deleteReceipt({ id: 0, url: 'https://storage.googleapis.com/ecoexpense-receipts/receipts/pending/abc.pdf' })
+    expect(file).toHaveBeenCalledWith('receipts/pending/abc.pdf')
   })
 
   // <slices>

@@ -177,7 +177,9 @@ export const deleteReceipt: MutationResolvers['deleteReceipt'] = async ({
 }) => {
   // Legacy Filestack URLs (dead account) are skipped: files are gone anyway.
   if (id === 0) {
-    await deleteReceiptObject(url)
+    if (url.includes(`${gcsUrlPrefix()}receipts/pending/`)) {
+      await deleteReceiptObject(url)
+    }
     return { success: true }
   }
 
