@@ -179,6 +179,8 @@ export const updateExpense: MutationResolvers['updateExpense'] = async ({
     throw new Error('Expense not found')
   }
 
+  await assertTripOwner(expense.tripId)
+
   const validationError = await validateTripStatus(expense.tripId)
   if (validationError) {
     return validationError
