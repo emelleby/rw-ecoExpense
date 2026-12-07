@@ -51,6 +51,10 @@ export const updateUserRole: MutationResolvers['updateUserRole'] = async ({
     throw new ForbiddenError('Your account already has a role')
   }
 
+  if (role !== 'member' && role !== 'admin') {
+    throw new ForbiddenError('Invalid role')
+  }
+
   // Update Clerk user metadata
   await clerkClient.users.updateUser(id, {
     publicMetadata: {

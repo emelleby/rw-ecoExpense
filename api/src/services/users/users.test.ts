@@ -114,5 +114,17 @@ describe('access', () => {
     ).rejects.toThrow(ForbiddenError)
   })
 
+  scenario('authz', 'superuser cannot be granted through onboarding', async (s) => {
+    const fresh = await freshUser('fresh', s.organization.A.id)
+
+    await expect(
+      updateUserRole({
+        id: fresh.clerkId,
+        role: 'superuser',
+        organizationId: s.organization.A.id,
+      })
+    ).rejects.toThrow(ForbiddenError)
+  })
+
   // <slices>
 })
