@@ -42,6 +42,6 @@ export const schema = gql`
   }
 
   type Mutation {
-    submitFutureFlights(input: [Flights]!): [FlightEmissionResult]! @skipAuth
+    submitFutureFlights(input: [Flights]!): [FlightEmissionResult]! @requireAuth
   }
 `

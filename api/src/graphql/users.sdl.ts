@@ -93,6 +93,6 @@ export const schema = gql`
     updateMyBankAccount(input: UpdateBankAccountInput!): User! @requireAuth
     updateUserStatus(id: Int): User! @requireAuth
     updateUserRole(id: String!, role: String!, organizationId: Int!): User!
-      @skipAuth
+      @requireAuth
   }
 `

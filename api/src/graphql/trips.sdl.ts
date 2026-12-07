@@ -62,9 +62,9 @@ export const schema = gql`
   }
 
   type Mutation {
-    createTrip(input: CreateTripInput!): Trip! @skipAuth
-    updateTrip(id: Int!, input: UpdateTripInput!): Trip! @skipAuth
-    deleteTrip(id: Int!): Trip! @skipAuth
+    createTrip(input: CreateTripInput!): Trip! @requireAuth
+    updateTrip(id: Int!, input: UpdateTripInput!): Trip! @requireAuth
+    deleteTrip(id: Int!): Trip! @requireAuth
     updateReimbursementStatus(
       reimbursementStatus: ReimbursementStatus!
       id: Int!
