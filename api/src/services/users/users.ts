@@ -50,6 +50,8 @@ export const user: QueryResolvers['user'] = async ({ id }) => {
 export const updateUserStatus: MutationResolvers['updateUserStatus'] = async ({
   id,
 }) => {
+  await assertCanManage(id)
+
   const user = await db.user.update({
     data: { status: 'ACTIVE' },
     where: { id },

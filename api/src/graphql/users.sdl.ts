@@ -91,7 +91,7 @@ export const schema = gql`
     updateUser(id: Int!, input: UpdateUserInput!): User! @requireAuth
     deleteUser(id: Int!): User! @requireAuth(roles: ["admin", "superuser"])
     updateMyBankAccount(input: UpdateBankAccountInput!): User! @requireAuth
-    updateUserStatus(id: Int): User! @requireAuth(roles: ["admin", "superuser"])
+    updateUserStatus(id: Int!): User! @requireAuth(roles: ["admin", "superuser"])
     updateUserRole(id: String!, role: String!, organizationId: Int!): User!
       @requireAuth
   }

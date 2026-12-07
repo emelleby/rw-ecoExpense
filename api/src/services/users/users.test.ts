@@ -268,5 +268,13 @@ describe('access', () => {
     expect(result.status).toEqual('INACTIVE')
   })
 
+  scenario('authz', 'an admin cannot activate a user in another organization', async (s) => {
+    signInAs(s.user.adminB, ['admin'])
+
+    await expect(
+      updateUserStatus({ id: s.user.pendingA.id })
+    ).rejects.toThrow(ForbiddenError)
+  })
+
   // <slices>
 })
