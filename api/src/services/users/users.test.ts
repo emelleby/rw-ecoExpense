@@ -253,7 +253,7 @@ describe('access', () => {
     expect(result.clerkId).toEqual('clerk_new')
   })
 
-  scenario('authz', 'a new user record starts inactive', async (s) => {
+  scenario('authz', 'a new user record waits for approval', async (s) => {
     mockCurrentUser({ id: 'clerk_new', roles: [] })
 
     const result = await createUser({
@@ -265,7 +265,7 @@ describe('access', () => {
       },
     })
 
-    expect(result.status).toEqual('INACTIVE')
+    expect(result.status).toEqual('PENDING')
   })
 
   scenario('authz', 'an admin cannot activate a user in another organization', async (s) => {

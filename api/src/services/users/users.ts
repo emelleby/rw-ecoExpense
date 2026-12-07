@@ -124,7 +124,7 @@ export const createUser: MutationResolvers['createUser'] = ({ input }) => {
     data: {
       ...input,
       clerkId: context.currentUser.id as string,
-      status: 'INACTIVE',
+      status: 'PENDING',
     },
   })
 }

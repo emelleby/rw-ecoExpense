@@ -1,12 +1,20 @@
 // Two organizations and one user per role. See docs/auth-hardening-plan.md §4.4.
 // Redwood loads the .scenarios file named after the test file, so test files
 // use this by re-exporting `authz` from their own scenarios file.
-const user = (key: string, org: 'A' | 'B', status = 'ACTIVE') => (scenario) => ({
+const user = (
+  key: string,
+  org: 'A' | 'B',
+  status = 'ACTIVE',
+  role: 'ADMIN' | 'MEMBER' | null = 'MEMBER',
+  isSuperuser = false
+) => (scenario) => ({
   data: {
+    role,
+    isSuperuser,
     clerkId: `clerk_${key}`,
     username: key,
     email: `${key}@example.com`,
-    status: status as 'ACTIVE' | 'INACTIVE',
+    status: status as 'ACTIVE' | 'PENDING',
     organizationId: scenario.organization[org].id,
     homeAddress: `${key} home`,
     iban: `IBAN-${key}`,
@@ -41,13 +49,13 @@ export const authz = defineScenario({
     B: { data: { regnr: '100000002', name: 'Org B' } },
   },
   user: {
-    adminA: user('adminA', 'A'),
+    adminA: user('adminA', 'A', 'ACTIVE', 'ADMIN'),
     memberA1: user('memberA1', 'A'),
     memberA2: user('memberA2', 'A'),
-    pendingA: user('pendingA', 'A', 'INACTIVE'),
-    adminB: user('adminB', 'B'),
+    pendingA: user('pendingA', 'A', 'PENDING', null),
+    adminB: user('adminB', 'B', 'ACTIVE', 'ADMIN'),
     memberB: user('memberB', 'B'),
-    superuser: user('superuser', 'B'),
+    superuser: user('superuser', 'B', 'ACTIVE', 'MEMBER', true),
   },
   project: {
     A: (scenario) => ({
