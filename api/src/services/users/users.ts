@@ -5,6 +5,8 @@ import type {
   UserRelationResolvers,
 } from 'types/graphql'
 
+import { ForbiddenError } from '@redwoodjs/graphql-server'
+
 import { db } from 'src/lib/db'
 
 export const users: QueryResolvers['users'] = () => {
@@ -41,6 +43,10 @@ export const updateUserRole: MutationResolvers['updateUserRole'] = async ({
   role,
   organizationId,
 }) => {
+  if (id !== context.currentUser.id) {
+    throw new ForbiddenError('You can only set up your own account')
+  }
+
   // Update Clerk user metadata
   await clerkClient.users.updateUser(id, {
     publicMetadata: {

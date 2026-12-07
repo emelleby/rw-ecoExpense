@@ -1,6 +1,20 @@
+import { clerkClient } from '@clerk/express'
 import type { User } from '@prisma/client'
 
-import { users, user, createUser, updateUser, deleteUser } from './users'
+import { ForbiddenError } from '@redwoodjs/graphql-server'
+
+import { db } from 'src/lib/db'
+
+import { signInAs } from '../../lib/authz.testHelpers'
+
+import {
+  users,
+  user,
+  createUser,
+  updateUser,
+  deleteUser,
+  updateUserRole,
+} from './users'
 import type { StandardScenario } from './users.scenarios'
 
 // Generated boilerplate tests do not account for all circumstances
@@ -8,6 +22,27 @@ import type { StandardScenario } from './users.scenarios'
 //           Please refer to the RedwoodJS Testing Docs:
 //       https://redwoodjs.com/docs/testing#testing-services
 // https://redwoodjs.com/docs/testing#jest-expect-type-considerations
+
+jest.mock('@clerk/express', () => ({
+  clerkClient: { users: { updateUser: jest.fn() } },
+}))
+
+// A user who has a database row but no role yet
+const freshUser = async (key: string, organizationId: number) => {
+  const created = await db.user.create({
+    data: {
+      clerkId: `clerk_${key}`,
+      username: key,
+      email: `${key}@example.com`,
+      organizationId,
+    },
+  })
+  signInAs(created)
+  return created
+}
+
+const newOrganization = () =>
+  db.organization.create({ data: { regnr: '100000009', name: 'New Org' } })
 
 describe('users', () => {
   scenario('returns all users', async (scenario: StandardScenario) => {
@@ -52,4 +87,20 @@ describe('users', () => {
 
     expect(result).toEqual(null)
   })
+})
+
+describe('access', () => {
+  scenario('authz', "a user cannot set another user's role", async (s) => {
+    signInAs(s.user.memberA2)
+
+    await expect(
+      updateUserRole({
+        id: s.user.memberA1.clerkId,
+        role: 'member',
+        organizationId: s.organization.A.id,
+      })
+    ).rejects.toThrow(ForbiddenError)
+  })
+
+  // <slices>
 })
