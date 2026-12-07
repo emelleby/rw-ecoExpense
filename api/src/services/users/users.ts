@@ -7,7 +7,25 @@ import type {
 
 import { ForbiddenError } from '@redwoodjs/graphql-server'
 
+import { hasRole } from 'src/lib/auth'
 import { db } from 'src/lib/db'
+
+// Superusers manage anyone; admins manage users in their own organization.
+const assertCanManage = async (userId: number) => {
+  if (hasRole('superuser')) return
+
+  const target = await db.user.findUnique({ where: { id: userId } })
+  if (
+    !hasRole('admin') ||
+    target?.organizationId !== context.currentUser.organizationId
+  ) {
+    throw new ForbiddenError("You don't have access to this user")
+  }
+}
+
+const assertSelfOrCanManage = async (userId: number) => {
+  if (userId !== context.currentUser.dbUserId) await assertCanManage(userId)
+}
 
 export const users: QueryResolvers['users'] = () => {
   return db.user.findMany()
@@ -96,7 +114,12 @@ export const createUser: MutationResolvers['createUser'] = ({ input }) => {
   })
 }
 
-export const updateUser: MutationResolvers['updateUser'] = ({ id, input }) => {
+export const updateUser: MutationResolvers['updateUser'] = async ({
+  id,
+  input,
+}) => {
+  await assertSelfOrCanManage(id)
+
   return db.user.update({
     data: input,
     where: { id },

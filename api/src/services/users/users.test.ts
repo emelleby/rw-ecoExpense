@@ -15,6 +15,8 @@ import {
   updateUser,
   deleteUser,
   updateUserRole,
+  updateUserStatus,
+  usersByOrganization,
 } from './users'
 import type { StandardScenario } from './users.scenarios'
 
@@ -73,6 +75,7 @@ describe('users', () => {
   })
 
   scenario('updates a user', async (scenario: StandardScenario) => {
+    mockCurrentUser({ dbUserId: scenario.user.one.id })
     const original = (await user({ id: scenario.user.one.id })) as User
     const result = await updateUser({
       id: original.id,
@@ -183,6 +186,14 @@ describe('access', () => {
       {} as never
     )
     expect(signedIn.status).toEqual('ACTIVE')
+  })
+
+  scenario('authz', "a member cannot update another member's profile", async (s) => {
+    signInAs(s.user.memberA2, ['member'])
+
+    await expect(
+      updateUser({ id: s.user.memberA1.id, input: { firstName: 'Hacked' } })
+    ).rejects.toThrow(ForbiddenError)
   })
 
   // <slices>
