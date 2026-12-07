@@ -63,6 +63,8 @@ describe('users', () => {
   })
 
   scenario('creates a user', async (scenario: StandardScenario) => {
+    mockCurrentUser({ id: 'clerk_created' })
+
     const result = await createUser({
       input: {
         username: 'String1853756',
@@ -233,6 +235,22 @@ describe('access', () => {
     const result = await user({ id: s.user.memberA1.id })
 
     expect(result.email).toEqual('memberA1@example.com')
+  })
+
+  scenario('authz', 'a new user record always belongs to the signed-in Clerk user', async (s) => {
+    mockCurrentUser({ id: 'clerk_new', roles: [] })
+
+    const result = await createUser({
+      input: {
+        clerkId: 'someone_else',
+        username: 'new',
+        email: 'new@example.com',
+        status: 'INACTIVE',
+        organizationId: s.organization.A.id,
+      },
+    })
+
+    expect(result.clerkId).toEqual('clerk_new')
   })
 
   // <slices>
