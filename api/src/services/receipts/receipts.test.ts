@@ -75,6 +75,7 @@ describe('receipts', () => {
   })
 
   scenario('creates a receipt', async (scenario: StandardScenario) => {
+    await signInAsOwner(scenario.receipt.one)
     // Receipt.one occupies its expense (one-to-one); free it first
     await db.receipt.delete({ where: { id: scenario.receipt.one.id } })
 
@@ -383,6 +384,21 @@ describe('access', () => {
 
     await deleteReceipt({ id: 0, url: 'https://storage.googleapis.com/ecoexpense-receipts/receipts/pending/abc.pdf' })
     expect(file).toHaveBeenCalledWith('receipts/pending/abc.pdf')
+  })
+
+  scenario('authz', "a member cannot attach a receipt to another member's expense", async (s) => {
+    signInAs(s.user.memberA2, ['member'])
+
+    await expect(
+      createReceipt({
+        input: receiptInput({
+          url: 'x',
+          fileName: 'x',
+          fileType: 'x',
+          expenseId: s.expense.pendingA1.id,
+        }),
+      })
+    ).rejects.toThrow(ForbiddenError)
   })
 
   // <slices>

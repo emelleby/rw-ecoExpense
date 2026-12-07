@@ -40,9 +40,11 @@ const assertReceiptOwner = async (id: number) => {
   return receipt
 }
 
-export const createReceipt: MutationResolvers['createReceipt'] = ({
+export const createReceipt: MutationResolvers['createReceipt'] = async ({
   input,
 }) => {
+  await assertExpenseOwner((input as { expenseId?: number }).expenseId ?? 0)
+
   return db.receipt.create({
     data: input as Prisma.ReceiptUncheckedCreateInput,
   })
