@@ -78,7 +78,8 @@ export async function getCurrencyConversionRate(
 }
 
 export const calculateEmissions = async (
-  data: EmissionsRequest
+  data: EmissionsRequest,
+  token: string
 ): Promise<EmissionsResponse> => {
   try {
     // Filter out empty strings from route array
@@ -86,8 +87,6 @@ export const calculateEmissions = async (
       ...data,
       route: data.route.filter(Boolean),
     }
-    console.log('Sending data to API:', cleanedData)
-
     // Call our serverless function proxy
     const response = await axios.post(
       `/.netlify/functions/flightEmissions`,
@@ -96,6 +95,8 @@ export const calculateEmissions = async (
         headers: {
           'Content-Type': 'application/json',
           Accept: 'application/json',
+          Authorization: `Bearer ${token}`,
+          'auth-provider': 'clerk',
         },
       }
     )

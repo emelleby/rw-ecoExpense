@@ -20,7 +20,7 @@ const UserRole = () => {
 }
 
 const OnboardingPage = () => {
-  const { isAuthenticated, hasRole, userMetadata } = useAuth()
+  const { isAuthenticated, hasRole, userMetadata, currentUser } = useAuth()
 
   if (!isAuthenticated) {
     return <Redirect to={routes.login()} />
@@ -41,7 +41,13 @@ const OnboardingPage = () => {
         <div className="mt-8 w-full max-w-md rounded-lg p-6">
           <h2 className="text-yellow-100">Current User Role:</h2>
           <UserRole />
-          <OnboardingCell />
+          {currentUser?.status === 'INACTIVE' ? (
+            <p className="mt-4">
+              Your request to join is waiting for an admin.
+            </p>
+          ) : (
+            <OnboardingCell />
+          )}
         </div>
         <div className="mt-8 w-full max-w-lg rounded-lg p-6">
           <h2 className="text-yellow-100">Current userMetadata Information</h2>
