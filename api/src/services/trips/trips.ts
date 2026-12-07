@@ -167,8 +167,17 @@ export const updateTrip: MutationResolvers['updateTrip'] = async ({
     select: { secondaryCurrency: true },
   })
 
+  // Owner and approval fields only change through their own flows
+  const {
+    userId: _userId,
+    reimbursementStatus: _reimbursementStatus,
+    approvedDate: _approvedDate,
+    transactionId: _transactionId,
+    ...changes
+  } = input
+
   const updated = await db.trip.update({
-    data: input,
+    data: changes,
     where: { id },
   })
 

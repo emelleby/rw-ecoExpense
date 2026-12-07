@@ -250,5 +250,26 @@ describe('access', () => {
     expect(result.reimbursementStatus).toEqual('NOT_REQUESTED')
   })
 
+  scenario('authz', 'updating a trip cannot change its owner or approval', async (s) => {
+    signInAs(s.user.memberA1, ['member'])
+
+    const result = await updateTrip({
+      id: s.trip.draftA1.id,
+      input: {
+        userId: s.user.memberA2.id,
+        reimbursementStatus: 'REIMBURSED',
+        approvedDate: '2024-11-21T00:00:00.000Z',
+        transactionId: 'TX-1',
+      },
+    })
+
+    expect(result).toMatchObject({
+      userId: s.user.memberA1.id,
+      reimbursementStatus: 'NOT_REQUESTED',
+      approvedDate: null,
+      transactionId: null,
+    })
+  })
+
   // <slices>
 })
