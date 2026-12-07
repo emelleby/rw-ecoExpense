@@ -304,5 +304,25 @@ describe('access', () => {
     expect(unchanged.reimbursementStatus).toEqual('PENDING')
   })
 
+  scenario('authz', 'a member can submit and withdraw their own request', async (s) => {
+    signInAs(s.user.memberA1, ['member'])
+
+    await updateReimbursementStatus({
+        id: s.trip.draftA1.id,
+        reimbursementStatus: 'PENDING',
+      })
+    expect((await trip({ id: s.trip.draftA1.id })).reimbursementStatus).toEqual(
+      'PENDING'
+    )
+
+    await updateReimbursementStatus({
+        id: s.trip.draftA1.id,
+        reimbursementStatus: 'NOT_REQUESTED',
+      })
+    expect((await trip({ id: s.trip.draftA1.id })).reimbursementStatus).toEqual(
+      'NOT_REQUESTED'
+    )
+  })
+
   // <slices>
 })
