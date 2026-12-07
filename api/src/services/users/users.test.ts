@@ -150,5 +150,21 @@ describe('access', () => {
     ).rejects.toThrow(ForbiddenError)
   })
 
+  scenario('authz', 'the creator of a new organization becomes its admin', async () => {
+    const org = await newOrganization()
+    const creator = await freshUser('creator', org.id)
+
+    const result = await updateUserRole({
+      id: creator.clerkId,
+      role: 'admin',
+      organizationId: org.id,
+    })
+
+    expect(result.id).toEqual(creator.id)
+    expect(clerkClient.users.updateUser).toHaveBeenCalledWith('clerk_creator', {
+      publicMetadata: { roles: 'admin', organizationId: org.id },
+    })
+  })
+
   // <slices>
 })
