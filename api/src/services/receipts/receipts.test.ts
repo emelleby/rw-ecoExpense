@@ -41,6 +41,10 @@ const mockFile = {
 }
 const file = jest.fn((_path: string) => mockFile)
 
+// deleteReceipt removes what the database points at, so tests choose it here
+const storedAs = (receipt: { id: number }, url: string) =>
+  db.receipt.update({ where: { id: receipt.id }, data: { url } })
+
 const signInAsOwner = async (receipt: { expenseId: number }) => {
   const expense = await db.expense.findUnique({
     where: { id: receipt.expenseId },
@@ -218,6 +222,10 @@ describe('deleteReceipt', () => {
     'deletes the storage object and the DB row for a GCS receipt',
     async (scenario: StandardScenario) => {
       await signInAsOwner(scenario.receipt.one)
+      await storedAs(
+        scenario.receipt.one,
+        'https://storage.googleapis.com/ecoexpense-receipts/receipts/abc.jpg'
+      )
       mockFile.delete.mockResolvedValueOnce([{}])
 
       const result = await deleteReceipt({
@@ -239,6 +247,10 @@ describe('deleteReceipt', () => {
     'strips query strings from the URL before deleting the object',
     async (scenario: StandardScenario) => {
       await signInAsOwner(scenario.receipt.one)
+      await storedAs(
+        scenario.receipt.one,
+        'https://storage.googleapis.com/ecoexpense-receipts/receipts/abc.jpg?X-Goog-Signature=sig'
+      )
       mockFile.delete.mockResolvedValueOnce([{}])
 
       await deleteReceipt({
@@ -255,6 +267,10 @@ describe('deleteReceipt', () => {
     'still deletes the DB row when the storage object cannot be deleted',
     async (scenario: StandardScenario) => {
       await signInAsOwner(scenario.receipt.one)
+      await storedAs(
+        scenario.receipt.one,
+        'https://storage.googleapis.com/ecoexpense-receipts/receipts/abc.jpg'
+      )
       mockFile.delete.mockRejectedValueOnce(new Error('storage down'))
 
       const result = await deleteReceipt({
@@ -345,6 +361,18 @@ describe('access', () => {
     ).rejects.toThrow(ForbiddenError)
 
     expect(mockFile.delete).not.toHaveBeenCalled()
+  })
+
+  scenario('authz', 'deleting my receipt removes the file the database points at, not the URL I send', async (s) => {
+    signInAs(s.user.memberA1, ['member'])
+
+    await deleteReceipt({
+      id: s.receipt.draftA1.id,
+      url: 'https://storage.googleapis.com/ecoexpense-receipts/receipts/someone-elses.pdf',
+    })
+
+    expect(file).toHaveBeenCalledWith('receipts/a1.pdf')
+    expect(file).not.toHaveBeenCalledWith('receipts/someone-elses.pdf')
   })
 
   // <slices>

@@ -37,6 +37,7 @@ const assertExpenseOwner = async (expenseId: number) => {
 const assertReceiptOwner = async (id: number) => {
   const receipt = await db.receipt.findUnique({ where: { id } })
   await assertExpenseOwner(receipt?.expenseId ?? 0)
+  return receipt
 }
 
 export const createReceipt: MutationResolvers['createReceipt'] = ({
@@ -174,14 +175,14 @@ export const deleteReceipt: MutationResolvers['deleteReceipt'] = async ({
   id,
   url,
 }) => {
-  if (id !== 0) await assertReceiptOwner(id)
-
-  await deleteReceiptObject(url)
   // Legacy Filestack URLs (dead account) are skipped: files are gone anyway.
-
   if (id === 0) {
+    await deleteReceiptObject(url)
     return { success: true }
   }
+
+  const stored = await assertReceiptOwner(id)
+  await deleteReceiptObject(stored.url)
 
   const receipt = await db.receipt.delete({ where: { id } })
   return { id: receipt.id, success: true }
