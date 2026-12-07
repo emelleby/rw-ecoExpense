@@ -96,3 +96,5 @@ export const standard = defineScenario<Prisma.ReceiptCreateArgs>({
 })
 
 export type StandardScenario = ScenarioData<Receipt, 'receipt'>
+
+export { authz } from '../../lib/authz.scenarios'

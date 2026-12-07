@@ -32,7 +32,7 @@ export const schema = gql`
     updateOrganization(
       id: Int!
       input: UpdateOrganizationInput!
-    ): Organization! @requireAuth
-    deleteOrganization(id: Int!): Organization! @requireAuth
+    ): Organization! @requireAuth(roles: ["superuser"])
+    deleteOrganization(id: Int!): Organization! @requireAuth(roles: ["superuser"])
   }
 `

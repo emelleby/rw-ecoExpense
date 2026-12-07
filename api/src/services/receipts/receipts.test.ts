@@ -9,10 +9,12 @@ jest.mock('src/lib/storage', () => ({
   bucketName: 'ecoexpense-receipts',
 }))
 
-import { SyntaxError } from '@redwoodjs/graphql-server'
+import { ForbiddenError, SyntaxError } from '@redwoodjs/graphql-server'
 
 import { db } from 'src/lib/db'
 import { storage } from 'src/lib/storage'
+
+import { signInAs } from '../../lib/authz.testHelpers'
 
 import {
   receipts,
@@ -36,26 +38,43 @@ const mockFile = {
   delete: jest.fn(),
   copy: jest.fn(),
 }
+const file = jest.fn((_path: string) => mockFile)
+
+// deleteReceipt removes what the database points at, so tests choose it here
+const storedAs = (receipt: { id: number }, url: string) =>
+  db.receipt.update({ where: { id: receipt.id }, data: { url } })
+
+const signInAsOwner = async (receipt: { expenseId: number }) => {
+  const expense = await db.expense.findUnique({
+    where: { id: receipt.expenseId },
+  })
+  mockCurrentUser({ dbUserId: expense.userId })
+}
 
 describe('receipts', () => {
   beforeEach(() => {
     jest.clearAllMocks()
-    mockBucket.mockReturnValue({ file: () => mockFile })
+    mockBucket.mockReturnValue({ file })
   })
 
   scenario('returns all receipts', async (scenario: StandardScenario) => {
+    await signInAsOwner(scenario.receipt.one)
+
     const result = await receipts()
 
-    expect(result.length).toEqual(Object.keys(scenario.receipt).length)
+    expect(result.map((r) => r.id)).toEqual([scenario.receipt.one.id])
   })
 
   scenario('returns a single receipt', async (scenario: StandardScenario) => {
+    await signInAsOwner(scenario.receipt.one)
+
     const result = await receipt({ id: scenario.receipt.one.id })
 
     expect(result).toEqual(scenario.receipt.one)
   })
 
   scenario('creates a receipt', async (scenario: StandardScenario) => {
+    await signInAsOwner(scenario.receipt.one)
     // Receipt.one occupies its expense (one-to-one); free it first
     await db.receipt.delete({ where: { id: scenario.receipt.one.id } })
 
@@ -80,7 +99,7 @@ describe('receipts', () => {
 describe('createUploadUrl', () => {
   beforeEach(() => {
     jest.clearAllMocks()
-    mockBucket.mockReturnValue({ file: () => mockFile })
+    mockBucket.mockReturnValue({ file })
   })
 
   it('returns a signed upload URL and public URL for an image', async () => {
@@ -130,7 +149,7 @@ describe('createUploadUrl', () => {
 describe('finalizePendingReceipt', () => {
   beforeEach(() => {
     jest.clearAllMocks()
-    mockBucket.mockReturnValue({ file: () => mockFile })
+    mockBucket.mockReturnValue({ file })
     mockFile.copy.mockResolvedValue([{}])
     mockFile.delete.mockResolvedValue([{}])
   })
@@ -196,12 +215,17 @@ describe('finalizePendingReceipt', () => {
 describe('deleteReceipt', () => {
   beforeEach(() => {
     jest.clearAllMocks()
-    mockBucket.mockReturnValue({ file: () => mockFile })
+    mockBucket.mockReturnValue({ file })
   })
 
   scenario(
     'deletes the storage object and the DB row for a GCS receipt',
     async (scenario: StandardScenario) => {
+      await signInAsOwner(scenario.receipt.one)
+      await storedAs(
+        scenario.receipt.one,
+        'https://storage.googleapis.com/ecoexpense-receipts/receipts/abc.jpg'
+      )
       mockFile.delete.mockResolvedValueOnce([{}])
 
       const result = await deleteReceipt({
@@ -222,6 +246,11 @@ describe('deleteReceipt', () => {
   scenario(
     'strips query strings from the URL before deleting the object',
     async (scenario: StandardScenario) => {
+      await signInAsOwner(scenario.receipt.one)
+      await storedAs(
+        scenario.receipt.one,
+        'https://storage.googleapis.com/ecoexpense-receipts/receipts/abc.jpg?X-Goog-Signature=sig'
+      )
       mockFile.delete.mockResolvedValueOnce([{}])
 
       await deleteReceipt({
@@ -237,6 +266,11 @@ describe('deleteReceipt', () => {
   scenario(
     'still deletes the DB row when the storage object cannot be deleted',
     async (scenario: StandardScenario) => {
+      await signInAsOwner(scenario.receipt.one)
+      await storedAs(
+        scenario.receipt.one,
+        'https://storage.googleapis.com/ecoexpense-receipts/receipts/abc.jpg'
+      )
       mockFile.delete.mockRejectedValueOnce(new Error('storage down'))
 
       const result = await deleteReceipt({
@@ -253,6 +287,7 @@ describe('deleteReceipt', () => {
   scenario(
     'skips storage deletion for legacy Filestack URLs',
     async (scenario: StandardScenario) => {
+      await signInAsOwner(scenario.receipt.one)
       const result = await deleteReceipt({
         id: scenario.receipt.one.id,
         url: 'https://cdn.filestackcontent.com/AbCdEf123',
@@ -272,7 +307,7 @@ describe('deleteReceipt', () => {
 
       const result = await deleteReceipt({
         id: 0,
-        url: 'https://storage.googleapis.com/ecoexpense-receipts/receipts/unsaved.jpg',
+        url: 'https://storage.googleapis.com/ecoexpense-receipts/receipts/pending/unsaved.jpg',
       })
 
       expect(mockFile.delete).toHaveBeenCalledWith({ ignoreNotFound: true })
@@ -287,4 +322,102 @@ describe('deleteReceipt', () => {
     expect(mockFile.delete).not.toHaveBeenCalled()
     expect(result.success).toEqual(true)
   })
+})
+
+describe('access', () => {
+  beforeEach(() => {
+    jest.clearAllMocks()
+    mockBucket.mockReturnValue({ file })
+  })
+
+  scenario('authz', "a member cannot list other members' receipts", async (s) => {
+    signInAs(s.user.memberA2, ['member'])
+
+    expect(await receipts()).toEqual([])
+  })
+
+  scenario('authz', "a member cannot read another member's receipt", async (s) => {
+    signInAs(s.user.memberA2, ['member'])
+
+    expect(await receipt({ id: s.receipt.draftA1.id })).toEqual(null)
+  })
+
+  scenario('authz', "a member cannot delete another member's receipt", async (s) => {
+    signInAs(s.user.memberA2, ['member'])
+
+    await expect(
+      deleteReceipt({ id: s.receipt.draftA1.id, url: 'https://storage.googleapis.com/ecoexpense-receipts/receipts/a1.pdf' })
+    ).rejects.toThrow(ForbiddenError)
+
+    signInAs(s.user.memberA1, ['member'])
+    expect(await receipt({ id: s.receipt.draftA1.id })).not.toEqual(null)
+  })
+
+  scenario('authz', "deleting another member's receipt leaves the stored file alone", async (s) => {
+    signInAs(s.user.memberA2, ['member'])
+
+    await expect(
+      deleteReceipt({ id: s.receipt.draftA1.id, url: 'https://storage.googleapis.com/ecoexpense-receipts/receipts/a1.pdf' })
+    ).rejects.toThrow(ForbiddenError)
+
+    expect(mockFile.delete).not.toHaveBeenCalled()
+  })
+
+  scenario('authz', 'deleting my receipt removes the file the database points at, not the URL I send', async (s) => {
+    signInAs(s.user.memberA1, ['member'])
+
+    await deleteReceipt({
+      id: s.receipt.draftA1.id,
+      url: 'https://storage.googleapis.com/ecoexpense-receipts/receipts/someone-elses.pdf',
+    })
+
+    expect(file).toHaveBeenCalledWith('receipts/a1.pdf')
+    expect(file).not.toHaveBeenCalledWith('receipts/someone-elses.pdf')
+  })
+
+  scenario('authz', 'an unsaved upload can only be discarded from the pending folder', async (s) => {
+    signInAs(s.user.memberA1, ['member'])
+
+    await deleteReceipt({ id: 0, url: 'https://storage.googleapis.com/ecoexpense-receipts/receipts/abc.pdf' })
+    expect(mockFile.delete).not.toHaveBeenCalled()
+
+    await deleteReceipt({ id: 0, url: 'https://storage.googleapis.com/ecoexpense-receipts/receipts/pending/abc.pdf' })
+    expect(file).toHaveBeenCalledWith('receipts/pending/abc.pdf')
+  })
+
+  scenario('authz', "a member cannot attach a receipt to another member's expense", async (s) => {
+    signInAs(s.user.memberA2, ['member'])
+
+    await expect(
+      createReceipt({
+        input: receiptInput({
+          url: 'x',
+          fileName: 'x',
+          fileType: 'x',
+          expenseId: s.expense.pendingA1.id,
+        }),
+      })
+    ).rejects.toThrow(ForbiddenError)
+  })
+
+  scenario('authz', 'a disguised URL cannot discard a saved file', async (s) => {
+    signInAs(s.user.memberA2, ['member'])
+
+    await deleteReceipt({
+      id: 0,
+      url: 'https://storage.googleapis.com/ecoexpense-receipts/receipts/victim.pdf?https://storage.googleapis.com/ecoexpense-receipts/receipts/pending/',
+    })
+
+    expect(mockFile.delete).not.toHaveBeenCalled()
+  })
+
+  scenario('authz', 'saving a disguised URL leaves the saved file alone', async (s) => {
+    await finalizePendingReceipt(
+      'https://storage.googleapis.com/ecoexpense-receipts/receipts/victim.pdf?https://storage.googleapis.com/ecoexpense-receipts/receipts/pending/'
+    )
+
+    expect(mockFile.delete).not.toHaveBeenCalled()
+  })
+
+  // <slices>
 })

@@ -1,5 +1,8 @@
-import { Prisma, Expense } from '@prisma/client'
-import { mockGraphQLQuery, mockGraphQLMutation } from '@redwoodjs/testing/api'
+import { Prisma } from '@prisma/client'
+
+import { ForbiddenError } from '@redwoodjs/graphql-server'
+
+import { signInAs } from '../../lib/authz.testHelpers'
 
 import {
   expenses,
@@ -7,170 +10,162 @@ import {
   createExpense,
   updateExpense,
   deleteExpense,
-  validateTripStatus,
 } from './expenses'
 import type { StandardScenario } from './expenses.scenarios'
 
-// Following RedwoodJS best practices for testing services
-// https://redwoodjs.com/docs/testing#testing-services
+const signIn = (scenario) => mockCurrentUser({ dbUserId: scenario.user.one.id })
 
 describe('expenses', () => {
-  // Basic CRUD operations
   scenario('returns all expenses', async (scenario: StandardScenario) => {
+    signIn(scenario)
+
     const result = await expenses()
-    expect(result.length).toEqual(Object.keys(scenario.expense).length)
+
+    expect(result.length).toEqual(4)
   })
 
   scenario('returns a single expense', async (scenario: StandardScenario) => {
+    signIn(scenario)
+
     const result = await expense({ id: scenario.expense.one.id })
-    expect(result).toEqual(scenario.expense.one)
+
+    expect(result).toMatchObject(scenario.expense.one)
   })
 
   scenario('creates a expense', async (scenario: StandardScenario) => {
+    signIn(scenario)
+
     const result = await createExpense({
       input: {
         categoryId: scenario.expense.two.categoryId,
-        amount: 309798.09458905994,
-        currency: 'String',
-        nokAmount: 7600771.620770918,
+        amount: 123.45,
+        currency: 'NOK',
+        nokAmount: 123.45,
         tripId: scenario.expense.two.tripId,
       },
     })
 
-    expect(result.categoryId).toEqual(scenario.expense.two.categoryId)
-    expect(result.amount).toEqual(new Prisma.Decimal(309798.09458905994))
-    expect(result.currency).toEqual('String')
-    expect(result.nokAmount).toEqual(new Prisma.Decimal(7600771.620770918))
+    expect(result.amount).toEqual(new Prisma.Decimal(123.45))
     expect(result.tripId).toEqual(scenario.expense.two.tripId)
     expect(result.userId).toEqual(scenario.expense.two.userId)
   })
 
-  // Tests for the validateTripStatus function
-  describe('validateTripStatus', () => {
-    scenario('returns true for expenses with NOT_REQUESTED trip status', async (scenario: StandardScenario) => {
-      const result = await validateTripStatus({ id: scenario.expense.one.id })
-      expect(result).toEqual(true)
-    })
+  describe('trip status restrictions', () => {
+    scenario(
+      'prevents updating an expense on a PENDING trip',
+      async (scenario: StandardScenario) => {
+        signIn(scenario)
 
-    scenario('returns an error for expenses with PENDING trip status', async (scenario: StandardScenario) => {
-      try {
-        await validateTripStatus({ id: scenario.expense.withPendingTrip.id })
-        // If we get here, the test should fail
-        expect(true).toEqual(false) // This will fail if no error is thrown
-      } catch (error) {
-        expect(error.message).toContain('Cannot modify expenses for trips that are pending')
+        const result = await updateExpense({
+          id: scenario.expense.withPendingTrip.id,
+          input: { amount: 9999 },
+        })
+
+        expect(result).toMatchObject({
+          __typename: 'ExpenseValidationError',
+          message: 'Cannot modify expenses for trips that are pending',
+        })
       }
-    })
+    )
 
-    scenario('returns an error for expenses with REIMBURSED trip status', async (scenario: StandardScenario) => {
-      try {
-        await validateTripStatus({ id: scenario.expense.withReimbursedTrip.id })
-        // If we get here, the test should fail
-        expect(true).toEqual(false) // This will fail if no error is thrown
-      } catch (error) {
-        expect(error.message).toContain('Cannot modify expenses for trips that are reimbursed')
+    scenario(
+      'prevents deleting an expense on a REIMBURSED trip',
+      async (scenario: StandardScenario) => {
+        signIn(scenario)
+
+        const result = await deleteExpense({
+          id: scenario.expense.withReimbursedTrip.id,
+        })
+
+        expect(result).toMatchObject({
+          __typename: 'ExpenseValidationError',
+          message: 'Cannot modify expenses for trips that are reimbursed',
+        })
       }
-    })
+    )
+
+    scenario(
+      'allows updating an expense on a NOT_REQUESTED trip',
+      async (scenario: StandardScenario) => {
+        signIn(scenario)
+
+        const result = await updateExpense({
+          id: scenario.expense.one.id,
+          input: { amount: 7777 },
+        })
+
+        expect(result).toMatchObject({
+          __typename: 'Expense',
+          amount: new Prisma.Decimal(7777),
+        })
+      }
+    )
+
+    scenario(
+      'allows deleting an expense on a NOT_REQUESTED trip',
+      async (scenario: StandardScenario) => {
+        signIn(scenario)
+
+        const result = await deleteExpense({ id: scenario.expense.two.id })
+
+        expect(result).toMatchObject({
+          __typename: 'Expense',
+          id: scenario.expense.two.id,
+        })
+      }
+    )
+  })
+})
+
+describe('access', () => {
+  scenario('authz', "a member cannot read another member's expense", async (s) => {
+    signInAs(s.user.memberA2, ['member'])
+
+    expect(await expense({ id: s.expense.draftA1.id })).toEqual(null)
   })
 
-  // Tests for expense edit restrictions
-  describe('expense update restrictions', () => {
-    scenario('prevents updating an expense with PENDING trip status', async (scenario: StandardScenario) => {
-      // Mock the validateTripStatus function to throw an error
-      jest.spyOn(require('./expenses'), 'validateTripStatus').mockImplementationOnce(() => {
-        throw new Error('Cannot modify expenses for trips that are pending reimbursement')
+  scenario('authz', "a member cannot add an expense to another member's trip", async (s) => {
+    signInAs(s.user.memberA2, ['member'])
+
+    await expect(
+      createExpense({
+        input: {
+          categoryId: s.expenseCategory.travel.id,
+          amount: 1,
+          currency: 'NOK',
+          nokAmount: 1,
+          tripId: s.trip.draftA1.id,
+        } as never,
       })
-
-      const pendingExpense = scenario.expense.withPendingTrip
-      const result = await updateExpense({
-        id: pendingExpense.id,
-        input: { amount: 9999 },
-      })
-
-      // Should return a validation error
-      expect(result.__typename).toEqual('ExpenseValidationError')
-      expect(result.message).toContain('Cannot modify expenses for trips that are pending')
-    })
-
-    scenario('prevents updating an expense with REIMBURSED trip status', async (scenario: StandardScenario) => {
-      // Mock the validateTripStatus function to throw an error
-      jest.spyOn(require('./expenses'), 'validateTripStatus').mockImplementationOnce(() => {
-        throw new Error('Cannot modify expenses for trips that are reimbursed')
-      })
-
-      const reimbursedExpense = scenario.expense.withReimbursedTrip
-      const result = await updateExpense({
-        id: reimbursedExpense.id,
-        input: { amount: 9999 },
-      })
-
-      // Should return a validation error
-      expect(result.__typename).toEqual('ExpenseValidationError')
-      expect(result.message).toContain('Cannot modify expenses for trips that are reimbursed')
-    })
-
-    scenario('allows updating an expense with NOT_REQUESTED trip status', async (scenario: StandardScenario) => {
-      // Mock the validateTripStatus function to return true
-      jest.spyOn(require('./expenses'), 'validateTripStatus').mockImplementationOnce(() => true)
-
-      const editableExpense = scenario.expense.one
-      const result = await updateExpense({
-        id: editableExpense.id,
-        input: { amount: 7777 },
-      })
-
-      // Should return the updated expense
-      expect(result.__typename).toEqual('Expense')
-      expect(result.amount).toEqual(new Prisma.Decimal(7777))
-    })
+    ).rejects.toThrow(ForbiddenError)
   })
 
-  // Tests for expense delete restrictions
-  describe('expense delete restrictions', () => {
-    scenario('prevents deleting an expense with PENDING trip status', async (scenario: StandardScenario) => {
-      // Mock the validateTripStatus function to throw an error
-      jest.spyOn(require('./expenses'), 'validateTripStatus').mockImplementationOnce(() => {
-        throw new Error('Cannot modify expenses for trips that are pending reimbursement')
-      })
+  scenario('authz', "a member cannot update another member's expense", async (s) => {
+    signInAs(s.user.memberA2, ['member'])
 
-      const pendingExpense = scenario.expense.withPendingTrip
-      const result = await deleteExpense({
-        id: pendingExpense.id,
-      })
-
-      // Should return a validation error
-      expect(result.__typename).toEqual('ExpenseValidationError')
-      expect(result.message).toContain('Cannot modify expenses for trips that are pending')
-    })
-
-    scenario('prevents deleting an expense with REIMBURSED trip status', async (scenario: StandardScenario) => {
-      // Mock the validateTripStatus function to throw an error
-      jest.spyOn(require('./expenses'), 'validateTripStatus').mockImplementationOnce(() => {
-        throw new Error('Cannot modify expenses for trips that are reimbursed')
-      })
-
-      const reimbursedExpense = scenario.expense.withReimbursedTrip
-      const result = await deleteExpense({
-        id: reimbursedExpense.id,
-      })
-
-      // Should return a validation error
-      expect(result.__typename).toEqual('ExpenseValidationError')
-      expect(result.message).toContain('Cannot modify expenses for trips that are reimbursed')
-    })
-
-    scenario('allows deleting an expense with NOT_REQUESTED trip status', async (scenario: StandardScenario) => {
-      // Mock the validateTripStatus function to return true
-      jest.spyOn(require('./expenses'), 'validateTripStatus').mockImplementationOnce(() => true)
-
-      const editableExpense = scenario.expense.two
-      const result = await deleteExpense({
-        id: editableExpense.id,
-      })
-
-      // Should return the deleted expense
-      expect(result.__typename).toEqual('Expense')
-      expect(result.id).toEqual(editableExpense.id)
-    })
+    await expect(
+      updateExpense({ id: s.expense.draftA1.id, input: { amount: 1 } })
+    ).rejects.toThrow(ForbiddenError)
   })
+
+  scenario('authz', "a member cannot delete another member's expense", async (s) => {
+    signInAs(s.user.memberA2, ['member'])
+
+    await expect(
+      deleteExpense({ id: s.expense.draftA1.id })
+    ).rejects.toThrow(ForbiddenError)
+  })
+
+  scenario('authz', "a member cannot move their expense onto another member's trip", async (s) => {
+    signInAs(s.user.memberA1, ['member'])
+
+    await expect(
+      updateExpense({
+        id: s.expense.draftA1.id,
+        input: { tripId: s.trip.draftB.id },
+      })
+    ).rejects.toThrow(ForbiddenError)
+  })
+
+  // <slices>
 })

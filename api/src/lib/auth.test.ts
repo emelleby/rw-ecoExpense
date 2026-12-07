@@ -1,0 +1,60 @@
+import { getCurrentUser } from './auth'
+
+const currentUserFor = (clerkId: string, claims: object = {}) =>
+  getCurrentUser(
+    { id: clerkId, ...claims },
+    { token: '', type: 'clerk' },
+    {} as never
+  )
+
+describe('getCurrentUser', () => {
+  scenario('authz', 'an unknown Clerk user has no roles', async () => {
+    const result = await currentUserFor('clerk_unknown', {
+      metadata: { roles: ['admin'] },
+    })
+
+    expect(result).toMatchObject({ roles: [], dbUserId: null })
+  })
+
+  scenario('authz', 'a user waiting for approval has no roles', async () => {
+    const result = await currentUserFor('clerk_pendingA', {
+      metadata: { roles: ['member'] },
+    })
+
+    expect(result.roles).toEqual([])
+  })
+
+  scenario('authz', 'an active member gets their roles and status', async () => {
+    const result = await currentUserFor('clerk_memberA1', {
+      metadata: { roles: ['member'] },
+    })
+
+    expect(result).toMatchObject({ roles: ['member'], status: 'ACTIVE' })
+  })
+
+  scenario('authz', 'organization comes from the database, not the token', async (s) => {
+    const result = await currentUserFor('clerk_memberA1', {
+      metadata: { organizationId: s.organization.B.id },
+    })
+
+    expect(result.organizationId).toEqual(s.organization.A.id)
+  })
+
+  scenario('authz', 'token claims are not copied into the current user', async () => {
+    const result = await currentUserFor('clerk_memberA1', {
+      email: 'x@example.com',
+      sid: 'session',
+      foo: 'bar',
+    })
+
+    expect(Object.keys(result).sort()).toEqual([
+      'dbUserId',
+      'id',
+      'organizationId',
+      'roles',
+      'status',
+    ])
+  })
+
+  // <slices>
+})

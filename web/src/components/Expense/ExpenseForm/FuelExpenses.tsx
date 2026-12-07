@@ -7,7 +7,6 @@ import {
   FieldError,
   Label,
   TextField,
-  NumberField,
   RWGqlError,
   Form,
   useForm,
@@ -225,17 +224,15 @@ export const FuelExpense: FC<FuelExpenseProps> = ({
             Liters
           </Label>
           <div className="relative flex items-center">
-            <NumberField
+            <TextField
               name="fuelAmountLiters"
               className="rw-input flex-1"
-              placeholder="Liters"
-              step="0.01"
-              validation={{
-                valueAsNumber: true,
-                required: true,
-              }}
+              placeholder="0.00"
+              inputMode="decimal"
+              errorClassName="rw-input rw-input-error"
+              validation={{ required: true, ...decimalField }}
               onChange={(e) => {
-                const value = Number(e.target.value)
+                const value = parseDecimal(e.target.value)
                 formMethods.setValue('fuelAmountLiters', value)
               }}
             />
@@ -321,7 +318,7 @@ export const FuelExpense: FC<FuelExpenseProps> = ({
             }}
             onChange={(event) => {
               // First replace commas with periods for decimal handling
-              let value = event.target.value.replace(',', '.')
+              let value = event.target.value.replace(/,/g, '.')
               // Then remove any non-numeric characters except the decimal point
               value = value.replace(/[^0-9.]/g, '')
 

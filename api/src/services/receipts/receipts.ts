@@ -6,7 +6,7 @@ import type {
 } from 'types/graphql'
 import { v4 as uuidv4 } from 'uuid'
 
-import { SyntaxError } from '@redwoodjs/graphql-server'
+import { ForbiddenError, SyntaxError } from '@redwoodjs/graphql-server'
 
 import { db } from 'src/lib/db'
 import { logger } from 'src/lib/logger'
@@ -15,18 +15,36 @@ import { storage, bucketName } from 'src/lib/storage'
 const UPLOAD_URL_EXPIRY_MS = 15 * 60 * 1000
 
 export const receipts: QueryResolvers['receipts'] = () => {
-  return db.receipt.findMany()
+  return db.receipt.findMany({
+    where: { Expense: { userId: context.currentUser.dbUserId } },
+  })
 }
 
 export const receipt: QueryResolvers['receipt'] = ({ id }) => {
   return db.receipt.findUnique({
-    where: { id },
+    where: { id, Expense: { userId: context.currentUser.dbUserId } },
   })
 }
 
-export const createReceipt: MutationResolvers['createReceipt'] = ({
+const assertExpenseOwner = async (expenseId: number) => {
+  const expense = await db.expense.findUnique({ where: { id: expenseId } })
+
+  if (!expense || expense.userId !== context.currentUser.dbUserId) {
+    throw new ForbiddenError('You do not own this expense')
+  }
+}
+
+const assertReceiptOwner = async (id: number) => {
+  const receipt = await db.receipt.findUnique({ where: { id } })
+  await assertExpenseOwner(receipt?.expenseId ?? 0)
+  return receipt
+}
+
+export const createReceipt: MutationResolvers['createReceipt'] = async ({
   input,
 }) => {
+  await assertExpenseOwner((input as { expenseId?: number }).expenseId ?? 0)
+
   return db.receipt.create({
     data: input as Prisma.ReceiptUncheckedCreateInput,
   })
@@ -94,7 +112,7 @@ export const finalizePendingReceipt = async (url: string): Promise<string> => {
   }
 
   const pendingPath = url.split(gcsUrlPrefix())[1]?.split('?')[0]
-  if (!pendingPath) {
+  if (!pendingPath?.startsWith(pendingMarker)) {
     return url
   }
 
@@ -159,12 +177,16 @@ export const deleteReceipt: MutationResolvers['deleteReceipt'] = async ({
   id,
   url,
 }) => {
-  await deleteReceiptObject(url)
   // Legacy Filestack URLs (dead account) are skipped: files are gone anyway.
-
   if (id === 0) {
+    if (url.split(gcsUrlPrefix())[1]?.startsWith('receipts/pending/')) {
+      await deleteReceiptObject(url)
+    }
     return { success: true }
   }
+
+  const stored = await assertReceiptOwner(id)
+  await deleteReceiptObject(stored.url)
 
   const receipt = await db.receipt.delete({ where: { id } })
   return { id: receipt.id, success: true }

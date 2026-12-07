@@ -20,6 +20,7 @@ import {
 } from '@redwoodjs/forms'
 
 import DatetimeLocalField from 'src/components/Custom/DatePicker'
+import { useAuth } from 'src/auth'
 import { Combobox } from 'src/components/ui/combobox'
 import {
   Select,
@@ -128,6 +129,8 @@ export const PastFlights: FC<ExpenseFormProps> = (props: ExpenseFormProps) => {
     }
   }
 
+  const { getToken } = useAuth()
+
   const getEmission = async (data) => {
     const { from, via, to, flightClass, flightType, date, passengers } = data
 
@@ -146,7 +149,7 @@ export const PastFlights: FC<ExpenseFormProps> = (props: ExpenseFormProps) => {
       travelers: passengers,
     }
 
-    const result = await calculateEmissions(payload)
+    const result = await calculateEmissions(payload, await getToken())
     return {
       scope1Co2Emissions: 0,
       scope2Co2Emissions: 0,
@@ -548,7 +551,9 @@ export const PastFlights: FC<ExpenseFormProps> = (props: ExpenseFormProps) => {
               valueAsNumber: true,
             }}
             onChange={(event) => {
-              const newExchangeRate = event.target.value.replace(/[^0-9.]/g, '')
+              const newExchangeRate = event.target.value
+                .replace(/,/g, '.')
+                .replace(/[^0-9.]/g, '')
               // if (isNaN(newExchangeRate)) return
               setExchangeRate(Number(newExchangeRate))
               formMethods.setValue('exchangeRate', newExchangeRate)

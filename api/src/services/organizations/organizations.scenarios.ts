@@ -3,8 +3,8 @@ import type { ScenarioData } from '@redwoodjs/testing/api'
 
 export const standard = defineScenario<Prisma.OrganizationCreateArgs>({
   organization: {
-    one: { data: { regnr: 'String8381578', name: 'String518296' } },
-    two: { data: { regnr: 'String5246394', name: 'String4240521' } },
+    one: { data: { regnr: 'reg000001', name: 'String518296' } },
+    two: { data: { regnr: 'reg000002', name: 'String4240521' } },
   },
 })
 

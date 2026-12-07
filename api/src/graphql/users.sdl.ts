@@ -31,9 +31,9 @@ export const schema = gql`
   }
 
   type Query {
-    users: [User!]! @requireAuth
+    users: [User!]! @requireAuth(roles: ["superuser"])
     user(id: Int!): User @requireAuth
-    usersByOrganization(organizationId: Int!): [User!]! @requireAuth
+    usersByOrganization(organizationId: Int!): [User!]! @requireAuth(roles: ["admin", "superuser"])
   }
 
   input CreateUserInput {
@@ -89,10 +89,10 @@ export const schema = gql`
   type Mutation {
     createUser(input: CreateUserInput!): User! @requireAuth
     updateUser(id: Int!, input: UpdateUserInput!): User! @requireAuth
-    deleteUser(id: Int!): User! @requireAuth
+    deleteUser(id: Int!): User! @requireAuth(roles: ["admin", "superuser"])
     updateMyBankAccount(input: UpdateBankAccountInput!): User! @requireAuth
-    updateUserStatus(id: Int): User! @requireAuth
+    updateUserStatus(id: Int!): User! @requireAuth(roles: ["admin", "superuser"])
     updateUserRole(id: String!, role: String!, organizationId: Int!): User!
-      @skipAuth
+      @requireAuth
   }
 `

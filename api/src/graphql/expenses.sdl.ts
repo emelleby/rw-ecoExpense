@@ -45,8 +45,8 @@ export const schema = gql`
   }
 
   type Query {
-    expenses: [Expense!]! @skipAuth
-    expense(id: Int!): Expense @skipAuth
+    expenses: [Expense!]! @requireAuth
+    expense(id: Int!): Expense @requireAuth
   }
 
   input CreateExpenseInput {
@@ -100,7 +100,7 @@ export const schema = gql`
   }
 
   type Mutation {
-    createExpense(input: CreateExpenseInput!): Expense! @skipAuth
+    createExpense(input: CreateExpenseInput!): Expense! @requireAuth
     updateExpense(id: Int!, input: UpdateExpenseInput!): ExpenseResult!
       @requireAuth
     deleteExpense(id: Int!): ExpenseResult! @requireAuth
