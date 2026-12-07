@@ -55,6 +55,17 @@ export const updateUserRole: MutationResolvers['updateUserRole'] = async ({
     throw new ForbiddenError('Invalid role')
   }
 
+  if (role === 'admin') {
+    const others = await db.user.count({
+      where: { organizationId, NOT: { clerkId: id } },
+    })
+    if (others > 0) {
+      throw new ForbiddenError(
+        'Only the creator of a new organization can be its admin'
+      )
+    }
+  }
+
   // Update Clerk user metadata
   await clerkClient.users.updateUser(id, {
     publicMetadata: {

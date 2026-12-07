@@ -126,5 +126,17 @@ describe('access', () => {
     ).rejects.toThrow(ForbiddenError)
   })
 
+  scenario('authz', 'a user cannot become admin of an organization that has other users', async (s) => {
+    const fresh = await freshUser('fresh', s.organization.A.id)
+
+    await expect(
+      updateUserRole({
+        id: fresh.clerkId,
+        role: 'admin',
+        organizationId: s.organization.A.id,
+      })
+    ).rejects.toThrow(ForbiddenError)
+  })
+
   // <slices>
 })
