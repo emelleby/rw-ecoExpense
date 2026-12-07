@@ -233,5 +233,22 @@ describe('access', () => {
     expect(result.userId).toEqual(s.user.memberA1.id)
   })
 
+  scenario('authz', 'a new trip cannot start out as reimbursed', async (s) => {
+    signInAs(s.user.memberA1, ['member'])
+
+    const result = await createTrip({
+      input: {
+        name: 'New',
+        startDate: '2024-11-19T00:00:00.000Z',
+        endDate: '2024-11-20T00:00:00.000Z',
+        userId: s.user.memberA1.id,
+        projectId: s.project.A.id,
+        reimbursementStatus: 'REIMBURSED',
+      },
+    })
+
+    expect(result.reimbursementStatus).toEqual('NOT_REQUESTED')
+  })
+
   // <slices>
 })

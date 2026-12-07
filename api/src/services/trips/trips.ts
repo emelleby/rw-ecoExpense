@@ -52,7 +52,11 @@ export const sharedTripReport: QueryResolvers['sharedTripReport'] = ({
 
 export const createTrip: MutationResolvers['createTrip'] = ({ input }) => {
   return db.trip.create({
-    data: { ...input, userId: context.currentUser.dbUserId as number },
+    data: {
+      ...input,
+      userId: context.currentUser.dbUserId as number,
+      reimbursementStatus: 'NOT_REQUESTED',
+    },
   })
 }
 
