@@ -124,5 +124,21 @@ describe('access', () => {
     expect(await expense({ id: s.expense.draftA1.id })).toEqual(null)
   })
 
+  scenario('authz', "a member cannot add an expense to another member's trip", async (s) => {
+    signInAs(s.user.memberA2, ['member'])
+
+    await expect(
+      createExpense({
+        input: {
+          categoryId: s.expenseCategory.travel.id,
+          amount: 1,
+          currency: 'NOK',
+          nokAmount: 1,
+          tripId: s.trip.draftA1.id,
+        } as never,
+      })
+    ).rejects.toThrow(ForbiddenError)
+  })
+
   // <slices>
 })

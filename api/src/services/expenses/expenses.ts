@@ -20,6 +20,7 @@ import {
   deleteReceiptObject,
   finalizePendingReceipt,
 } from 'src/services/receipts/receipts'
+import { assertTripOwner } from 'src/services/trips/trips'
 
 const validateTripStatus = async (
   tripId: number
@@ -124,6 +125,7 @@ export const createExpense: MutationResolvers['createExpense'] = async ({
   const currentUser = context.currentUser
 
   const { receipt, ...expenseData } = input
+  await assertTripOwner(expenseData.tripId)
 
   // Move freshly uploaded receipts out of the pending prefix (orphan
   // cleanup) and store the permanent URL
