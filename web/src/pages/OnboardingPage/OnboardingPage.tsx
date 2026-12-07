@@ -41,7 +41,7 @@ const OnboardingPage = () => {
         <div className="mt-8 w-full max-w-md rounded-lg p-6">
           <h2 className="text-yellow-100">Current User Role:</h2>
           <UserRole />
-          {currentUser?.status === 'INACTIVE' ? (
+          {currentUser?.status === 'PENDING' ? (
             <p className="mt-4">
               Your request to join is waiting for an admin.
             </p>

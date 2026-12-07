@@ -253,7 +253,7 @@ describe('access', () => {
     expect(result.clerkId).toEqual('clerk_new')
   })
 
-  scenario('authz', 'a new user record starts inactive', async (s) => {
+  scenario('authz', 'a new user record waits for approval', async (s) => {
     mockCurrentUser({ id: 'clerk_new', roles: [] })
 
     const result = await createUser({
@@ -265,7 +265,7 @@ describe('access', () => {
       },
     })
 
-    expect(result.status).toEqual('INACTIVE')
+    expect(result.status).toEqual('PENDING')
   })
 
   scenario('authz', 'an admin cannot activate a user in another organization', async (s) => {
@@ -313,6 +313,47 @@ describe('access', () => {
       'memberA2',
       'pendingA',
     ])
+  })
+
+  scenario('authz', 'the creator of a new organization is stored as ADMIN', async (s) => {
+    const org = await newOrganization()
+    const creator = await freshUser('creator', org.id)
+
+    await updateUserRole({
+      id: creator.clerkId,
+      role: 'admin',
+      organizationId: org.id,
+    })
+
+    signInAs(s.user.superuser, ['member', 'superuser'])
+    const result = await user({ id: creator.id })
+    // role is not in the GraphQL type until Phase 3
+    expect((result as { role?: string }).role).toEqual('ADMIN')
+  })
+
+  scenario('authz', 'joining as a member stores a MEMBER role request', async (s) => {
+    const fresh = await freshUser('fresh', s.organization.A.id)
+
+    await updateUserRole({
+      id: fresh.clerkId,
+      role: 'member',
+      organizationId: s.organization.A.id,
+    })
+
+    signInAs(s.user.superuser, ['member', 'superuser'])
+    const result = await user({ id: fresh.id })
+    // role is not in the GraphQL type until Phase 3
+    expect((result as { role?: string }).role).toEqual('MEMBER')
+    expect(result.status).toEqual('PENDING')
+  })
+
+  scenario('authz', 'approving a pending user makes them active', async (s) => {
+    signInAs(s.user.adminA, ['admin'])
+
+    await updateUserStatus({ id: s.user.pendingA.id })
+
+    const result = await user({ id: s.user.pendingA.id })
+    expect(result.status).toEqual('ACTIVE')
   })
 
   // <slices>

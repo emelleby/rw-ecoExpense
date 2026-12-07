@@ -116,7 +116,7 @@ export const Success = ({
             lastName: user.lastName,
             email: user.primaryEmailAddress.emailAddress,
             organizationId: selectedOrgData.id,
-            status: 'INACTIVE',
+            status: 'PENDING',
           },
         },
       })
