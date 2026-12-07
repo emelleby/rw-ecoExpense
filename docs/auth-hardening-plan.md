@@ -8,6 +8,14 @@ It is written so a developer who is new to the codebase can implement it in orde
 - Testing method: `.claude/skills/tdd/` (read `SKILL.md`, `tests.md`, `mocking.md` before you start).
 - Work on the `development` branch. One PR per phase (Phase 0 may be split further).
 
+## Status (2026-12-07)
+
+| Part | State |
+|---|---|
+| Step T (test harness) | Done |
+| Phase 0 | Code and tests done, committed locally on `development`. **Not pushed or deployed.** Manual browser checks and the production SQL check (0.4) remain. |
+| Phases 1–4 | Not started |
+
 ---
 
 ## 1. Decisions (already made, do not re-open)
@@ -203,6 +211,10 @@ scenarios. Add the new behaviour tests in the **same** file, in a new `describe(
 (sign in as the right user); never loosen the guard.
 
 Done when: `yarn rw test api` runs green with the new files present.
+
+**Done.** 47 of 92 API tests were already failing and were repaired first. Redwood only loads the
+`.scenarios` file named after the test file, so each test file re-exports `authz` from its own
+scenarios file (`export { authz } from '../../lib/authz.scenarios'`).
 
 ---
 
@@ -494,10 +506,19 @@ in the expense form still shows emissions.
 
 ### Phase 0 done when
 
-- [ ] Every slice above has a test that was seen failing first, and is now green.
-- [ ] `yarn rw test api` is green (old generated tests fixed by signing in as the right user, not by loosening guards).
+- [x] Every slice above has a test that was seen failing first, and is now green. (Protecting tests,
+      for behaviour that already worked, passed immediately. `updateReceipt` has no resolver in the
+      service, so slice 0.7.7 covers `createReceipt` only.)
+- [x] `yarn rw test api` is green: 140/140 (old generated tests fixed by signing in as the right user,
+      not by loosening guards).
+- [ ] Before deploy: the owner runs the SQL check in 0.4 against `main`.
 - [ ] Manual: onboarding still works (create org → admin; join org → "waiting" message until approved).
-- [ ] Manual: 0.8 checks.
+- [ ] Manual: profile and Users pages still load for a member and an admin.
+- [ ] Manual: 0.8 checks. `401` for an anonymous call is confirmed on a local API server; adding a
+      flight in the expense form and the deployed site are not checked.
+
+Known until Phase 3: the "New user" form (`/users/new`) fails, because `createUser` always uses the
+caller's `clerkId`. The edit-user form silently ignores status and bank fields.
 
 ---
 
@@ -807,6 +828,7 @@ Phase 0 tests already cover some of these; do not duplicate them, just keep them
 | `receipts` | `receipts`, `receipt` | `where: { Expense: readableByMe() }` | 1, 3, 4 (read) |
 | | `createReceipt`, `updateReceipt`, `deleteReceipt` | `assertExpenseEditable(expenseId)`; never use the client URL | 4 (write refused), 5 |
 | | `createUploadUrl` | `me()` | 3 |
+| | `createExpense` / `updateExpense` receipt URL (open from Phase 0) | accept only a new upload under `receipts/pending/`, or the expense's current URL | `'a member cannot attach another receipt's file to their expense'` |
 | `workEntries` | `workEntries`, `workEntriesByUser`, `workEntry(id)` | `readableByMe()` | 1, 2, 3, 4 (read) |
 | | `create/update/deleteWorkEntry` | `writableByMe()`; `userId` from `me()` | 2, 4 (write refused), 6 |
 | `projects` | `projects`, `project(id)`, `projectsByUser` | `organizationId: me().organizationId` | 1, 3 |
