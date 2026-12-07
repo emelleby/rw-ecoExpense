@@ -33,10 +33,10 @@ describe('organizations', () => {
 
   scenario('creates a organization', async () => {
     const result = await createOrganization({
-      input: { regnr: 'String7169380', name: 'String4517965' },
+      input: { regnr: 'reg000003', name: 'String4517965' },
     })
 
-    expect(result.regnr).toEqual('String7169380')
+    expect(result.regnr).toEqual('reg000003')
     expect(result.name).toEqual('String4517965')
   })
 
@@ -46,10 +46,10 @@ describe('organizations', () => {
     })) as Organization
     const result = await updateOrganization({
       id: original.id,
-      input: { regnr: 'String76507032' },
+      input: { regnr: 'reg000004' },
     })
 
-    expect(result.regnr).toEqual('String76507032')
+    expect(result.regnr).toEqual('reg000004')
   })
 
   scenario('deletes a organization', async (scenario: StandardScenario) => {
