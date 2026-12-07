@@ -43,5 +43,25 @@ describe('schema access', () => {
     expect(publicFields).toEqual(['Query.sharedTripReport'])
   })
 
+  // Query.user is not listed: the profile page loads your own record through
+  // it, so the service checks who may read whom instead.
+  test.each([
+    ['Query.users', ['superuser']],
+    ['Query.usersByOrganization', ['admin', 'superuser']],
+    ['Mutation.updateUserStatus', ['admin', 'superuser']],
+    ['Mutation.deleteUser', ['admin', 'superuser']],
+    ['Mutation.updateOrganization', ['superuser']],
+    ['Mutation.deleteOrganization', ['superuser']],
+    ['Mutation.createSector', ['superuser']],
+    ['Mutation.updateSector', ['superuser']],
+    ['Mutation.deleteSector', ['superuser']],
+    ['Mutation.createExpenseCategory', ['superuser']],
+    ['Mutation.updateExpenseCategory', ['superuser']],
+    ['Mutation.deleteExpenseCategory', ['superuser']],
+    ['Query.tasks', ['superuser']],
+  ])('%s requires roles %j', (name, roles) => {
+    expect(rolesOf(findField(name))).toEqual(roles)
+  })
+
   // <slices>
 })
