@@ -367,5 +367,28 @@ describe('access', () => {
     expect(unchanged.reimbursementStatus).toEqual('PENDING')
   })
 
+  scenario('authz', 'a request can only move along the allowed steps', async (s) => {
+    signInAs(s.user.memberA1, ['member'])
+
+    await expect(
+      updateReimbursementStatus({
+        id: s.trip.draftA1.id,
+        reimbursementStatus: 'RECEIVED',
+      })
+    ).rejects.toThrow(ForbiddenError)
+
+    signInAs(s.user.adminA, ['admin'])
+    await expect(
+      updateReimbursementStatus({
+        id: s.trip.draftA1.id,
+        reimbursementStatus: 'REIMBURSED',
+      })
+    ).rejects.toThrow(ForbiddenError)
+
+    signInAs(s.user.memberA1, ['member'])
+    const unchanged = await trip({ id: s.trip.draftA1.id })
+    expect(unchanged.reimbursementStatus).toEqual('NOT_REQUESTED')
+  })
+
   // <slices>
 })

@@ -242,6 +242,18 @@ export const updateReimbursementStatus: MutationResolvers['updateReimbursementSt
       await assertTripOwner(id)
     }
 
+    // Allowed steps in Phase 0: target status -> status it must come from
+    const from = {
+      PENDING: 'NOT_REQUESTED',
+      NOT_REQUESTED: 'PENDING',
+      REIMBURSED: 'PENDING',
+      RECEIVED: 'REIMBURSED',
+    } as const
+    const current = await db.trip.findUnique({ where: { id } })
+    if (current?.reimbursementStatus !== from[reimbursementStatus]) {
+      throw new ForbiddenError('That status change is not allowed')
+    }
+
     try {
       await db.trip.updateMany({
         data: {
