@@ -230,7 +230,17 @@ export const updateReimbursementStatus: MutationResolvers['updateReimbursementSt
     if (reimbursementStatus === 'REIMBURSED' && !hasRole('admin')) {
       throw new ForbiddenError('Only an admin can mark a trip as reimbursed')
     }
-    if (reimbursementStatus !== 'REIMBURSED') await assertTripOwner(id)
+    if (reimbursementStatus === 'REIMBURSED') {
+      const target = await db.trip.findUnique({
+        where: { id },
+        select: { User: { select: { organizationId: true } } },
+      })
+      if (target?.User.organizationId !== context.currentUser.organizationId) {
+        throw new ForbiddenError('This trip is not in your organization')
+      }
+    } else {
+      await assertTripOwner(id)
+    }
 
     try {
       await db.trip.updateMany({

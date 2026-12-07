@@ -352,5 +352,20 @@ describe('access', () => {
     expect(result.reimbursementStatus).toEqual('REIMBURSED')
   })
 
+  scenario('authz', 'an admin cannot mark a request in another organization as reimbursed', async (s) => {
+    signInAs(s.user.adminB, ['admin'])
+
+    await expect(
+      updateReimbursementStatus({
+        id: s.trip.pendingA1.id,
+        reimbursementStatus: 'REIMBURSED',
+      })
+    ).rejects.toThrow(ForbiddenError)
+
+    signInAs(s.user.memberA1, ['member'])
+    const unchanged = await trip({ id: s.trip.pendingA1.id })
+    expect(unchanged.reimbursementStatus).toEqual('PENDING')
+  })
+
   // <slices>
 })
