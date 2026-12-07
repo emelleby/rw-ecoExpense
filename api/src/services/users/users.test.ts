@@ -55,6 +55,8 @@ describe('users', () => {
   })
 
   scenario('returns a single user', async (scenario: StandardScenario) => {
+    mockCurrentUser({ dbUserId: scenario.user.one.id })
+
     const result = await user({ id: scenario.user.one.id })
 
     expect(result).toEqual(scenario.user.one)
@@ -86,6 +88,7 @@ describe('users', () => {
   })
 
   scenario('deletes a user', async (scenario: StandardScenario) => {
+    mockCurrentUser({ roles: ['superuser'] })
     const original = (await deleteUser({ id: scenario.user.one.id })) as User
     const result = await user({ id: original.id })
 
@@ -214,6 +217,14 @@ describe('access', () => {
     })
 
     expect(result.homeAddress).toEqual('New Street 1')
+  })
+
+  scenario('authz', "a member cannot read another member's profile", async (s) => {
+    signInAs(s.user.memberA2, ['member'])
+
+    await expect(
+      user({ id: s.user.memberA1.id })
+    ).rejects.toThrow(ForbiddenError)
   })
 
   // <slices>

@@ -39,7 +39,9 @@ export const usersByOrganization: QueryResolvers['usersByOrganization'] = ({
   })
 }
 
-export const user: QueryResolvers['user'] = ({ id }) => {
+export const user: QueryResolvers['user'] = async ({ id }) => {
+  await assertSelfOrCanManage(id)
+
   return db.user.findUnique({
     where: { id },
   })
