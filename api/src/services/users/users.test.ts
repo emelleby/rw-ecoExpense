@@ -3,6 +3,7 @@ import type { User } from '@prisma/client'
 
 import { ForbiddenError } from '@redwoodjs/graphql-server'
 
+import { getCurrentUser } from 'src/lib/auth'
 import { db } from 'src/lib/db'
 
 import { signInAs } from '../../lib/authz.testHelpers'
@@ -164,6 +165,24 @@ describe('access', () => {
     expect(clerkClient.users.updateUser).toHaveBeenCalledWith('clerk_creator', {
       publicMetadata: { roles: 'admin', organizationId: org.id },
     })
+  })
+
+  scenario('authz', 'the creator of a new organization is active', async () => {
+    const org = await newOrganization()
+    const creator = await freshUser('creator', org.id)
+
+    await updateUserRole({
+      id: creator.clerkId,
+      role: 'admin',
+      organizationId: org.id,
+    })
+
+    const signedIn = await getCurrentUser(
+      { id: 'clerk_creator' },
+      { token: '', type: 'clerk' },
+      {} as never
+    )
+    expect(signedIn.status).toEqual('ACTIVE')
   })
 
   // <slices>
