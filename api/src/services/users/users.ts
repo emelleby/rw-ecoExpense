@@ -120,8 +120,21 @@ export const updateUser: MutationResolvers['updateUser'] = async ({
 }) => {
   await assertSelfOrCanManage(id)
 
+  // Bank details have their own mutation; membership fields are not profile data
+  const {
+    bankAccount: _bankAccount,
+    iban: _iban,
+    swiftBic: _swiftBic,
+    internationalAccountName: _internationalAccountName,
+    internationalBankAddress: _internationalBankAddress,
+    status: _status,
+    organizationId: _organizationId,
+    clerkId: _clerkId,
+    ...profile
+  } = input
+
   return db.user.update({
-    data: input,
+    data: profile,
     where: { id },
   })
 }

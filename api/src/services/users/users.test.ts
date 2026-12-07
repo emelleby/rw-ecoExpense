@@ -196,5 +196,14 @@ describe('access', () => {
     ).rejects.toThrow(ForbiddenError)
   })
 
+  scenario('authz', 'a member cannot change their own bank details through updateUser', async (s) => {
+    signInAs(s.user.memberA1, ['member'])
+
+    await updateUser({ id: s.user.memberA1.id, input: { iban: 'X' } })
+
+    const result = await user({ id: s.user.memberA1.id })
+    expect(result.iban).toEqual('IBAN-memberA1')
+  })
+
   // <slices>
 })
