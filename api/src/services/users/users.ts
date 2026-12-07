@@ -47,6 +47,10 @@ export const updateUserRole: MutationResolvers['updateUserRole'] = async ({
     throw new ForbiddenError('You can only set up your own account')
   }
 
+  if ([].concat(context.currentUser.roles ?? []).length > 0) {
+    throw new ForbiddenError('Your account already has a role')
+  }
+
   // Update Clerk user metadata
   await clerkClient.users.updateUser(id, {
     publicMetadata: {

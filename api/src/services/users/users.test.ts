@@ -102,5 +102,17 @@ describe('access', () => {
     ).rejects.toThrow(ForbiddenError)
   })
 
+  scenario('authz', 'a user who already has a role cannot change it', async (s) => {
+    signInAs(s.user.memberA1, ['member'])
+
+    await expect(
+      updateUserRole({
+        id: s.user.memberA1.clerkId,
+        role: 'admin',
+        organizationId: s.organization.A.id,
+      })
+    ).rejects.toThrow(ForbiddenError)
+  })
+
   // <slices>
 })
