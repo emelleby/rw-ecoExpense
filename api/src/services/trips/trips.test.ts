@@ -339,5 +339,18 @@ describe('access', () => {
     expect(unchanged.reimbursementStatus).toEqual('PENDING')
   })
 
+  scenario('authz', 'an admin can mark a pending request in their organization as reimbursed', async (s) => {
+    signInAs(s.user.adminA, ['admin'])
+
+    await updateReimbursementStatus({
+        id: s.trip.pendingA1.id,
+        reimbursementStatus: 'REIMBURSED',
+      })
+
+    signInAs(s.user.memberA1, ['member'])
+    const result = await trip({ id: s.trip.pendingA1.id })
+    expect(result.reimbursementStatus).toEqual('REIMBURSED')
+  })
+
   // <slices>
 })
