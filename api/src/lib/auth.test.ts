@@ -16,5 +16,13 @@ describe('getCurrentUser', () => {
     expect(result).toMatchObject({ roles: [], dbUserId: null })
   })
 
+  scenario('authz', 'a user waiting for approval has no roles', async () => {
+    const result = await currentUserFor('clerk_pendingA', {
+      metadata: { roles: ['member'] },
+    })
+
+    expect(result.roles).toEqual([])
+  })
+
   // <slices>
 })

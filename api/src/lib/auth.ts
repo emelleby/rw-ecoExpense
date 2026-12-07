@@ -42,7 +42,7 @@ export const getCurrentUser = async (
     dbUserId: dbUser?.id ?? null,
     ...decoded.metadata,
     ..._rest,
-    ...(!dbUser && { roles: [] }),
+    ...(dbUser?.status !== 'ACTIVE' && { roles: [] }),
   }
 }
 
