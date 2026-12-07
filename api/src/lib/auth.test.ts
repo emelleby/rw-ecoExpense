@@ -24,5 +24,13 @@ describe('getCurrentUser', () => {
     expect(result.roles).toEqual([])
   })
 
+  scenario('authz', 'an active member gets their roles and status', async () => {
+    const result = await currentUserFor('clerk_memberA1', {
+      metadata: { roles: ['member'] },
+    })
+
+    expect(result).toMatchObject({ roles: ['member'], status: 'ACTIVE' })
+  })
+
   // <slices>
 })
