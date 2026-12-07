@@ -227,5 +227,13 @@ describe('access', () => {
     ).rejects.toThrow(ForbiddenError)
   })
 
+  scenario('authz', "an admin can read a member's profile in their organization", async (s) => {
+    signInAs(s.user.adminA, ['admin'])
+
+    const result = await user({ id: s.user.memberA1.id })
+
+    expect(result.email).toEqual('memberA1@example.com')
+  })
+
   // <slices>
 })
