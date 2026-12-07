@@ -112,7 +112,7 @@ export const finalizePendingReceipt = async (url: string): Promise<string> => {
   }
 
   const pendingPath = url.split(gcsUrlPrefix())[1]?.split('?')[0]
-  if (!pendingPath) {
+  if (!pendingPath?.startsWith(pendingMarker)) {
     return url
   }
 

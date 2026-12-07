@@ -411,5 +411,13 @@ describe('access', () => {
     expect(mockFile.delete).not.toHaveBeenCalled()
   })
 
+  scenario('authz', 'saving a disguised URL leaves the saved file alone', async (s) => {
+    await finalizePendingReceipt(
+      'https://storage.googleapis.com/ecoexpense-receipts/receipts/victim.pdf?https://storage.googleapis.com/ecoexpense-receipts/receipts/pending/'
+    )
+
+    expect(mockFile.delete).not.toHaveBeenCalled()
+  })
+
   // <slices>
 })
