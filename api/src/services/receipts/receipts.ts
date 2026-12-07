@@ -22,7 +22,7 @@ export const receipts: QueryResolvers['receipts'] = () => {
 
 export const receipt: QueryResolvers['receipt'] = ({ id }) => {
   return db.receipt.findUnique({
-    where: { id },
+    where: { id, Expense: { userId: context.currentUser.dbUserId } },
   })
 }
 

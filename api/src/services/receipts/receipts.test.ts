@@ -63,6 +63,8 @@ describe('receipts', () => {
   })
 
   scenario('returns a single receipt', async (scenario: StandardScenario) => {
+    await signInAsOwner(scenario.receipt.one)
+
     const result = await receipt({ id: scenario.receipt.one.id })
 
     expect(result).toEqual(scenario.receipt.one)
@@ -215,6 +217,7 @@ describe('deleteReceipt', () => {
   scenario(
     'deletes the storage object and the DB row for a GCS receipt',
     async (scenario: StandardScenario) => {
+      await signInAsOwner(scenario.receipt.one)
       mockFile.delete.mockResolvedValueOnce([{}])
 
       const result = await deleteReceipt({
@@ -235,6 +238,7 @@ describe('deleteReceipt', () => {
   scenario(
     'strips query strings from the URL before deleting the object',
     async (scenario: StandardScenario) => {
+      await signInAsOwner(scenario.receipt.one)
       mockFile.delete.mockResolvedValueOnce([{}])
 
       await deleteReceipt({
@@ -250,6 +254,7 @@ describe('deleteReceipt', () => {
   scenario(
     'still deletes the DB row when the storage object cannot be deleted',
     async (scenario: StandardScenario) => {
+      await signInAsOwner(scenario.receipt.one)
       mockFile.delete.mockRejectedValueOnce(new Error('storage down'))
 
       const result = await deleteReceipt({
@@ -266,6 +271,7 @@ describe('deleteReceipt', () => {
   scenario(
     'skips storage deletion for legacy Filestack URLs',
     async (scenario: StandardScenario) => {
+      await signInAsOwner(scenario.receipt.one)
       const result = await deleteReceipt({
         id: scenario.receipt.one.id,
         url: 'https://cdn.filestackcontent.com/AbCdEf123',
@@ -312,6 +318,12 @@ describe('access', () => {
     signInAs(s.user.memberA2, ['member'])
 
     expect(await receipts()).toEqual([])
+  })
+
+  scenario('authz', "a member cannot read another member's receipt", async (s) => {
+    signInAs(s.user.memberA2, ['member'])
+
+    expect(await receipt({ id: s.receipt.draftA1.id })).toEqual(null)
   })
 
   // <slices>
