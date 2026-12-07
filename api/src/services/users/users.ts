@@ -98,11 +98,16 @@ export const updateUserRole: MutationResolvers['updateUserRole'] = async ({
         'Only the creator of a new organization can be its admin'
       )
     }
-    await db.user.update({
-      where: { id: dbUser.id },
-      data: { status: 'ACTIVE' },
-    })
   }
+
+  // The database is written alongside Clerk until Phase 2 reads roles from it
+  await db.user.update({
+    where: { id: dbUser.id },
+    data:
+      role === 'admin'
+        ? { role: 'ADMIN', status: 'ACTIVE' }
+        : { role: 'MEMBER' },
+  })
 
   // Update Clerk user metadata
   await clerkClient.users.updateUser(id, {
