@@ -30,7 +30,7 @@ export const getCurrentUser = async (
   }
 
   // Here we are trying to get the user from the database.
-  const { id: clerkId, ..._rest } = decoded
+  const { id: clerkId } = decoded
 
   // Get DB user if exists
   const dbUser = await db.user.findUnique({
@@ -40,8 +40,6 @@ export const getCurrentUser = async (
   return {
     id: clerkId,
     dbUserId: dbUser?.id ?? null,
-    ...decoded.metadata,
-    ..._rest,
     organizationId: dbUser?.organizationId ?? null,
     status: dbUser?.status ?? null,
     roles:

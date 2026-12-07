@@ -40,5 +40,21 @@ describe('getCurrentUser', () => {
     expect(result.organizationId).toEqual(s.organization.A.id)
   })
 
+  scenario('authz', 'token claims are not copied into the current user', async () => {
+    const result = await currentUserFor('clerk_memberA1', {
+      email: 'x@example.com',
+      sid: 'session',
+      foo: 'bar',
+    })
+
+    expect(Object.keys(result).sort()).toEqual([
+      'dbUserId',
+      'id',
+      'organizationId',
+      'roles',
+      'status',
+    ])
+  })
+
   // <slices>
 })
