@@ -138,5 +138,17 @@ describe('access', () => {
     ).rejects.toThrow(ForbiddenError)
   })
 
+  scenario('authz', 'a user cannot take a role in an organization they are not in', async (s) => {
+    const fresh = await freshUser('fresh', s.organization.A.id)
+
+    await expect(
+      updateUserRole({
+        id: fresh.clerkId,
+        role: 'member',
+        organizationId: s.organization.B.id,
+      })
+    ).rejects.toThrow(ForbiddenError)
+  })
+
   // <slices>
 })

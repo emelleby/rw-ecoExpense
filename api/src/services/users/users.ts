@@ -55,6 +55,11 @@ export const updateUserRole: MutationResolvers['updateUserRole'] = async ({
     throw new ForbiddenError('Invalid role')
   }
 
+  const dbUser = await db.user.findUnique({ where: { clerkId: id } })
+  if (!dbUser || dbUser.organizationId !== organizationId) {
+    throw new ForbiddenError('You are not in this organization')
+  }
+
   if (role === 'admin') {
     const others = await db.user.count({
       where: { organizationId, NOT: { clerkId: id } },
