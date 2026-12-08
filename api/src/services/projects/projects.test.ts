@@ -1,4 +1,6 @@
-import type { Project } from '@prisma/client'
+import { ForbiddenError } from '@redwoodjs/graphql-server'
+
+import { signInAs } from '../../lib/authz.testHelpers'
 
 import {
   projects,
@@ -7,58 +9,104 @@ import {
   updateProject,
   deleteProject,
 } from './projects'
-import type { StandardScenario } from './projects.scenarios'
-
-// Generated boilerplate tests do not account for all circumstances
-// and can fail without adjustments, e.g. Float.
-//           Please refer to the RedwoodJS Testing Docs:
-//       https://redwoodjs.com/docs/testing#testing-services
-// https://redwoodjs.com/docs/testing#jest-expect-type-considerations
 
 describe('projects', () => {
-  scenario('returns all projects', async (scenario: StandardScenario) => {
-    mockCurrentUser({ organizationId: scenario.project.one.organizationId })
+  scenario('authz', 'returns the projects of my organization', async (s) => {
+    signInAs(s.user.memberA1)
 
     const result = await projects({})
 
-    expect(result.length).toEqual(Object.keys(scenario.project).length)
+    expect(result.map((p) => p.id)).toEqual([s.project.A.id])
   })
 
-  scenario('returns a single project', async (scenario: StandardScenario) => {
-    const result = await project({ id: scenario.project.one.id })
+  scenario('authz', 'returns a single project', async (s) => {
+    signInAs(s.user.memberA1)
 
-    expect(result).toEqual(scenario.project.one)
+    const result = await project({ id: s.project.A.id })
+
+    expect(result.name).toEqual('Project A')
   })
 
-  scenario('creates a project', async (scenario) => {
-    mockCurrentUser({
-      dbUserId: scenario.user.one.id,
-      organizationId: scenario.user.one.organizationId,
+  scenario('authz', 'creates a project', async (s) => {
+    signInAs(s.user.memberA1)
+
+    const result = await createProject({ input: { name: 'New project' } })
+
+    expect(result.name).toEqual('New project')
+    expect(result.organizationId).toEqual(s.organization.A.id)
+  })
+
+  scenario('authz', 'updates a project', async (s) => {
+    signInAs(s.user.memberA1)
+
+    const result = await updateProject({
+      id: s.project.A.id,
+      input: { name: 'Renamed' },
     })
+
+    expect(result.name).toEqual('Renamed')
+  })
+
+  scenario('authz', 'deletes a project', async (s) => {
+    signInAs(s.user.adminA)
+    const created = await createProject({ input: { name: 'Temporary' } })
+
+    await deleteProject({ id: created.id })
+
+    expect(
+      (await projects({})).map((p) => p.id)
+    ).not.toContain(created.id)
+  })
+})
+
+describe('access', () => {
+  scenario('authz', 'a user from another organization cannot read a project', async (s) => {
+    signInAs(s.user.memberB)
+
+    await expect(project({ id: s.project.A.id })).rejects.toThrow(ForbiddenError)
+  })
+
+  scenario('authz', 'a pending user cannot list projects', async (s) => {
+    signInAs(s.user.pendingA)
+
+    await expect(async () => projects({})).rejects.toThrow(
+      'Your membership is not active'
+    )
+  })
+
+  scenario('authz', 'a user from another organization cannot change a project', async (s) => {
+    signInAs(s.user.adminB)
+
+    await expect(
+      updateProject({ id: s.project.A.id, input: { name: 'Hacked' } })
+    ).rejects.toThrow(ForbiddenError)
+    await expect(deleteProject({ id: s.project.A.id })).rejects.toThrow(
+      ForbiddenError
+    )
+    signInAs(s.user.memberA1)
+    expect((await project({ id: s.project.A.id })).name).toEqual('Project A')
+  })
+
+  scenario('authz', 'a new project always belongs to my organization', async (s) => {
+    signInAs(s.user.memberA1)
 
     const result = await createProject({
-      input: { name: 'String' },
+      input: { name: 'Sneaky', organizationId: s.organization.B.id } as never,
     })
 
-    expect(result.name).toEqual('String')
+    expect(result.organizationId).toEqual(s.organization.A.id)
   })
 
-  scenario('updates a project', async (scenario: StandardScenario) => {
-    const original = (await project({ id: scenario.project.one.id })) as Project
+  scenario('authz', 'a project cannot be moved to another organization', async (s) => {
+    signInAs(s.user.memberA1)
+
     const result = await updateProject({
-      id: original.id,
-      input: { name: 'String2' },
+      id: s.project.A.id,
+      input: { organizationId: s.organization.B.id } as never,
     })
 
-    expect(result.name).toEqual('String2')
+    expect(result.organizationId).toEqual(s.organization.A.id)
   })
 
-  scenario('deletes a project', async (scenario: StandardScenario) => {
-    const original = (await deleteProject({
-      id: scenario.project.one.id,
-    })) as Project
-    const result = await project({ id: original.id })
-
-    expect(result).toEqual(null)
-  })
+  // <slices>
 })
