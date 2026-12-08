@@ -6,7 +6,12 @@ import type {
 
 import { getConversionRate } from 'src/lib/currency'
 import { hasRole } from 'src/lib/auth'
-import { assertTripReadable, me, writableByMe } from 'src/lib/authz'
+import {
+  assertTripEditable,
+  assertTripReadable,
+  me,
+  writableByMe,
+} from 'src/lib/authz'
 import { db } from 'src/lib/db'
 import { ForbiddenError } from '@redwoodjs/graphql-server'
 
@@ -157,12 +162,7 @@ export const updateTrip: MutationResolvers['updateTrip'] = async ({
   id,
   input,
 }) => {
-  await assertTripOwner(id)
-
-  const existing = await db.trip.findUnique({
-    where: { id },
-    select: { secondaryCurrency: true },
-  })
+  const existing = await assertTripEditable(id)
 
   // Owner and approval fields only change through their own flows
   const {
@@ -180,7 +180,7 @@ export const updateTrip: MutationResolvers['updateTrip'] = async ({
 
   if (
     input.secondaryCurrency !== undefined &&
-    input.secondaryCurrency !== existing?.secondaryCurrency
+    input.secondaryCurrency !== existing.secondaryCurrency
   ) {
     await backfillSecondaryCurrency(id, updated.secondaryCurrency)
   }
@@ -267,7 +267,7 @@ export const updateReimbursementStatus: MutationResolvers['updateReimbursementSt
   }
 
 export const deleteTrip: MutationResolvers['deleteTrip'] = async ({ id }) => {
-  await assertTripOwner(id)
+  await assertTripEditable(id)
 
   return db.trip.delete({
     where: { id },

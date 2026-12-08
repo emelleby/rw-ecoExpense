@@ -422,5 +422,32 @@ describe('access', () => {
     ).rejects.toThrow(ForbiddenError)
   })
 
+  scenario('authz', 'a pending user cannot create a trip', async (s) => {
+    signInAs(s.user.pendingA)
+
+    await expect(
+      createTrip({
+        input: {
+          name: 'New',
+          startDate: '2024-11-19T00:00:00.000Z',
+          endDate: '2024-11-20T00:00:00.000Z',
+          projectId: s.project.A.id,
+        },
+      })
+    ).rejects.toThrow('Your membership is not active')
+  })
+
+  scenario('authz', 'the owner cannot change a trip that is waiting for approval', async (s) => {
+    signInAs(s.user.memberA1)
+
+    await expect(
+      updateTrip({ id: s.trip.pendingA1.id, input: { name: 'Changed' } })
+    ).rejects.toThrow('Cannot modify a trip that is pending')
+
+    expect((await trip({ id: s.trip.pendingA1.id })).name).toEqual(
+      'memberA1 PENDING'
+    )
+  })
+
   // <slices>
 })

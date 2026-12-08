@@ -40,3 +40,15 @@ export const assertTripReadable = async (tripId: number) => {
   if (!trip) throw new ForbiddenError(NOT_FOUND)
   return trip
 }
+
+/** The trip is the caller's own and still open for changes (NOT_REQUESTED or REJECTED). */
+export const assertTripEditable = async (tripId: number) => {
+  const trip = await db.trip.findFirst({ where: { id: tripId, ...writableByMe('trip') } })
+  if (!trip) throw new ForbiddenError(NOT_FOUND)
+  if (!['NOT_REQUESTED', 'REJECTED'].includes(trip.reimbursementStatus)) {
+    throw new ForbiddenError(
+      `Cannot modify a trip that is ${trip.reimbursementStatus.toLowerCase()}`
+    )
+  }
+  return trip
+}
