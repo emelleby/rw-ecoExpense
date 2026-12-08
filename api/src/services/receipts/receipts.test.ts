@@ -331,30 +331,30 @@ describe('access', () => {
   })
 
   scenario('authz', "a member cannot list other members' receipts", async (s) => {
-    signInAs(s.user.memberA2, ['member'])
+    signInAs(s.user.memberA2)
 
     expect(await receipts()).toEqual([])
   })
 
   scenario('authz', "a member cannot read another member's receipt", async (s) => {
-    signInAs(s.user.memberA2, ['member'])
+    signInAs(s.user.memberA2)
 
     expect(await receipt({ id: s.receipt.draftA1.id })).toEqual(null)
   })
 
   scenario('authz', "a member cannot delete another member's receipt", async (s) => {
-    signInAs(s.user.memberA2, ['member'])
+    signInAs(s.user.memberA2)
 
     await expect(
       deleteReceipt({ id: s.receipt.draftA1.id, url: 'https://storage.googleapis.com/ecoexpense-receipts/receipts/a1.pdf' })
     ).rejects.toThrow(ForbiddenError)
 
-    signInAs(s.user.memberA1, ['member'])
+    signInAs(s.user.memberA1)
     expect(await receipt({ id: s.receipt.draftA1.id })).not.toEqual(null)
   })
 
   scenario('authz', "deleting another member's receipt leaves the stored file alone", async (s) => {
-    signInAs(s.user.memberA2, ['member'])
+    signInAs(s.user.memberA2)
 
     await expect(
       deleteReceipt({ id: s.receipt.draftA1.id, url: 'https://storage.googleapis.com/ecoexpense-receipts/receipts/a1.pdf' })
@@ -364,7 +364,7 @@ describe('access', () => {
   })
 
   scenario('authz', 'deleting my receipt removes the file the database points at, not the URL I send', async (s) => {
-    signInAs(s.user.memberA1, ['member'])
+    signInAs(s.user.memberA1)
 
     await deleteReceipt({
       id: s.receipt.draftA1.id,
@@ -376,7 +376,7 @@ describe('access', () => {
   })
 
   scenario('authz', 'an unsaved upload can only be discarded from the pending folder', async (s) => {
-    signInAs(s.user.memberA1, ['member'])
+    signInAs(s.user.memberA1)
 
     await deleteReceipt({ id: 0, url: 'https://storage.googleapis.com/ecoexpense-receipts/receipts/abc.pdf' })
     expect(mockFile.delete).not.toHaveBeenCalled()
@@ -386,7 +386,7 @@ describe('access', () => {
   })
 
   scenario('authz', "a member cannot attach a receipt to another member's expense", async (s) => {
-    signInAs(s.user.memberA2, ['member'])
+    signInAs(s.user.memberA2)
 
     await expect(
       createReceipt({
@@ -401,7 +401,7 @@ describe('access', () => {
   })
 
   scenario('authz', 'a disguised URL cannot discard a saved file', async (s) => {
-    signInAs(s.user.memberA2, ['member'])
+    signInAs(s.user.memberA2)
 
     await deleteReceipt({
       id: 0,
