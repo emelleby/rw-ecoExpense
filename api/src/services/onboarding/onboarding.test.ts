@@ -80,5 +80,13 @@ describe('access', () => {
     ])
   })
 
+  scenario('authz', 'a user waiting to join has no roles', async (s) => {
+    signInNew()
+
+    await requestToJoinOrganization({ organizationId: s.organization.A.id })
+
+    expect((await seenAs('clerk_new')).roles).toEqual([])
+  })
+
   // <slices>
 })
