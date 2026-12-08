@@ -10,15 +10,15 @@ It is written so a developer who is new to the codebase can implement it in orde
 
 ## Start here (state on 2026-12-07)
 
-**Next task: Phase 2 (section 7).** Branch `auth-phase-2` was created from `development` for it. It holds this
-version of the plan and is not pushed.
+**Next task: Phase 2, PR 2A (section 7).** Phase 2 is split into four PRs (2A–2D, see the start of section 7).
+Branch `auth-phase-2` was created from `development` for it. It holds this version of the plan and is not pushed.
 
 | Part | State |
 |---|---|
 | Step T (test harness) | Done |
 | Phase 0 (emergency fixes) | **Live in production** (PRs #59, #60) |
 | Phase 1 (membership in the database) | **Live in production** (PRs #61–#63). Backfill run on `dev`, and on `main` by the owner. |
-| Phase 2 (database is trusted, every service checks access) | **Not started** |
+| Phase 2 (database is trusted, every service checks access) | **Not started.** Split into PRs 2A–2D (section 7) |
 | Phases 3–4 | Not started |
 
 **What the app does today**
@@ -259,12 +259,25 @@ The step-by-step text is in git history; the tests are the record of the behavio
 
 ## 7. Phase 2 – Trusted context and authorization in every service (next)
 
-**Do the steps in this order: 2.1, 2.1b, 2.2, 2.3, 2.4, 2.5.** One PR.
+Phase 2 ships as **four PRs**, in this order. Each one can be deployed by itself.
 
-Two things must hold when this phase is deployed, because it ships without Phase 3:
+| PR | Steps | Depends on | Notes |
+|---|---|---|---|
+| **2A** Roles from the database | 2.1 | – | The point where Clerk stops being trusted. The last backfill happens right before 2A reaches `master` (see "done when"). |
+| **2B** Onboarding and directives | 2.1b, 2.2 | 2A | API and web change together; manual browser check. |
+| **2C** Every service checks access | 2.3, 2.4 | 2A | Largest PR. May be split into 2C-1 (trips, expenses, receipts) and 2C-2 (the rest). Does not need 2B: `me()` checks the status itself. |
+| **2D** Shared report and the graph | 2.4b, then 2.5 | 2C (uses `isOrgAdmin`, `readableByMe`) | 2.4b must come first: 2.5 would otherwise break the public shared link. |
+
+2B and 2C can be worked on at the same time once 2A is merged.
+
+Why 2A can ship alone: after 2.1, today's onboarding still works. `updateUserRole` writes the database role (and
+`ACTIVE` for the creator of an organization). Join requests already store `role: MEMBER`, and approval sets `ACTIVE`.
+Only 2.2 (`@requireAuth` = active member) closes the old onboarding mutations, so 2.1b and 2.2 ship together.
+
+Two things must hold when each PR is deployed, because Phase 2 ships without Phase 3:
 
 1. **Onboarding must work.** It calls `createOrganization`, `createUser` and `updateUserRole` before the user is
-   active, and 2.2 and 2.4 close those. So onboarding is rebuilt here (2.1b).
+   active, and 2.2 and 2.4 close those. So onboarding is rebuilt in 2B (2.1b).
 2. **Submitting a trip must work.** `Trips.tsx`, `ExpenseTable.tsx` and `ExpenseDetails.tsx` use
    `updateReimbursementStatus`. Keep it unchanged until 3.1 replaces it.
 
@@ -388,6 +401,13 @@ Slices:
     `updateUserStatus` must set `MEMBER` when the user has no role (and keep an existing one). Without this,
     approved users get no roles at all.
 
+Decisions for this step (proposed in the Phase 2 review; the owner should confirm before 2B starts):
+
+- `cancelJoinRequest` **deletes** the `PENDING` user row (the same as `rejectJoinRequest` in 3.4). Afterwards
+  `myMembership` is `null`. It refuses anyone who is not `PENDING`.
+- A `PENDING` user **cannot** call `onboardCreateOrganization`. They cancel first (slice 8 shows the path). Add the
+  slice `'a user waiting to join cannot create an organization'`.
+
 Remove in this step, with their tests (deleting tests of removed mutations is expected):
 
 - `updateUserRole` and `createUser`: SDL, service, `CreateUserInput`.
@@ -433,8 +453,10 @@ export const me = () => {
   return u
 }
 
-export const isOrgAdmin = (organizationId: number) =>
-  me().role === 'ADMIN' && me().organizationId === organizationId
+export const isOrgAdmin = (organizationId: number) => {
+  const u = me()
+  return u.role === 'ADMIN' && u.organizationId === organizationId
+}
 
 /** Prisma `where` for records a user may READ: own, or whole org if admin. */
 export const readableByMe = () => {
@@ -523,16 +545,85 @@ Phase 0 tests already cover some of these; do not duplicate them, just keep them
 | | `createExpense` / `updateExpense` receipt URL (open from Phase 0) | accept only a new upload under `receipts/pending/`, or the expense's current URL | `'a member cannot attach another receipt's file to their expense'` |
 | `workEntries` | `workEntries`, `workEntriesByUser`, `workEntry(id)` | `readableByMe()` | 1, 2, 3, 4 (read) |
 | | `create/update/deleteWorkEntry` | `writableByMe()`; `userId` from `me()` | 2, 4 (write refused), 6 |
-| `projects` | `projects`, `project(id)`, `projectsByUser` | `organizationId: me().organizationId` | 1, 3 |
+| `projects` | `projects`, `project(id)`, `projectsByUser` | `organizationId: me().organizationId`. `Project.organizationId` is nullable: before you start, run `select count(*) from "Project" where "organizationId" is null` on `dev` and `main`. Those projects disappear after this; fix them in the data, not in the rule | 1, 3 |
 | | `create/update/deleteProject` | create: `organizationId` from `me()`; update/delete: `findFirst` in own org | 1, 6 |
 | `customers` | all | `organizationId: me().organizationId` (use existing `ownOrg()` in `customer(id)`, `updateCustomer`, `deleteCustomer` too) | 1, 3, 6 |
-| `rates` | all | org-scoped via `organizationId` or `customer.organizationId`; `ratesByCustomer` checks the customer is in own org | 1, 3 |
+| `rates` | all | A `Rate` has three optional owners. Org scope: `OR: [{ organizationId: o }, { customer: { organizationId: o } }, { user: { organizationId: o } }]` with `o = me().organizationId`. `ratesByCustomer` checks the customer is in own org | 1, 3 |
 | `dashboard` | `dashboard` | `me()` | 3 |
 | `organizations` | `organizations` | `@requireSignedIn`; resolves only `id`, `name`, `regnr`, `description` for non-superusers | `'a user without membership can list organizations'`, `'listing organizations does not reveal their members'` |
 | | `organization(id)` | superuser, or `id === me().organizationId` | 1 |
 | | `createOrganization` | superuser only (normal users use 2.1b) | `'a member cannot create an organization directly'` |
 | | `update/deleteOrganization` | superuser; `audit()` the delete | `'an admin cannot delete their organization'` |
 | `sectors`, `expenseCategories` | writes | superuser (`me().isSuperuser`) | `'a member cannot change sectors'`, `'an admin cannot change expense categories'` |
+
+### 2.4b Public shared report returns a closed type — seam A (moved from 3.5)
+
+Must be done **before 2.5**. Today `SharedTripReportCell.tsx` reads `user { homeAddress bankAccount iban … }`
+through `Trip`. The field guards in 2.5 call `me()`, which throws for a signed-out viewer, so the shared link would
+fail. A closed type has no `User` to guard.
+
+`sharedTripReport` must not return a `Trip`, because a `Trip` links to the rest of the graph. Create a
+dedicated type with exactly the fields `web/src/components/SharedTripReportCell/SharedTripReportCell.tsx`
+uses today, and no relations:
+
+```graphql
+type SharedTripReport {
+  name: String!
+  description: String
+  startDate: DateTime!
+  endDate: DateTime!
+  approvedDate: DateTime
+  reimbursementStatus: ReimbursementStatus!
+  transactionId: String
+  secondaryCurrency: String
+  projectName: String
+  owner: SharedTripOwner!
+  expenses: [SharedTripExpense!]!
+}
+
+type SharedTripOwner {
+  firstName: String
+  lastName: String
+  email: String
+  homeAddress: String
+  workAddress: String
+  bankAccount: String
+  iban: String
+  swiftBic: String
+  internationalAccountName: String
+  internationalBankAddress: String
+}
+
+type SharedTripExpense {
+  date: DateTime!
+  description: String
+  merchant: String
+  categoryName: String
+  nokAmount: Float!
+  secondaryAmount: Float
+  kwh: Float
+  scope1Co2Emissions: Float!
+  scope2Co2Emissions: Float!
+  scope3Co2Emissions: Float!
+  totalCo2Emissions: Float!
+  receiptUrl: String
+}
+
+type Query {
+  sharedTripReport(token: String!): SharedTripReport @skipAuth
+}
+```
+
+Slices (signed out: `mockCurrentUser(null)`):
+
+1. `'anyone with the link can see the report, the owner's payment details and the expenses'` — fixed literal values from the scenario.
+2. `'the shared report contains only the documented fields'` — `Object.keys(report).sort()` and `Object.keys(report.owner).sort()` equal the lists in the type above (this is what stops graph walking).
+3. `'an unknown link shows nothing'` → `null`.
+4. `'a revoked link shows nothing'`.
+5. `'a link stops working once the trip is reimbursed'`.
+
+Green: build the object by hand from one Prisma query with `select`. Update the web cell to the new field
+names (manual check: open a shared link signed out).
 
 ### 2.5 The graph cannot be walked to other users' data — seam A
 
@@ -547,6 +638,16 @@ Test the relation resolvers through their exported resolver objects (`User.iban(
 6. `'a project shows an admin all trips in it'`.
 7. `'a member cannot list the users of their organization'` — `Organization.users` → `[]`.
 8. `'a member cannot reach another member's trips through the user'` — `User.trips` → `[]`.
+9. `'a project shows a member only their own expenses'` — `Project.expenses`, filtered with `readableByMe()`.
+10. `'a rate shows a member only their own work entries'` — `Rate.workEntries`, filtered with `readableByMe()`.
+
+Rule: **every relation that returns user-owned rows (trips, expenses, receipts, work entries, users) either filters
+with `readableByMe()` / `canSeePrivate` or is deleted.** There are 14 `*RelationResolvers` objects in
+`api/src/services`; go through every field.
+
+- Delete `Sector.expenses` and `ExpenseCategory.expenses` (SDL and resolver). They return every expense in every
+  organization, any member can read sectors, and the web does not use them. Deleting has no test (there is no
+  behaviour left); seam C keeps listing what exists.
 
 Green, field-level guard example in `api/src/services/users/users.ts`:
 
@@ -563,22 +664,38 @@ export const User: UserRelationResolvers = {
 }
 ```
 
-Delete `Organization.suppliers` and `Expense.supplier` here (there is no `Supplier` model; the rest is removed in Phase 4).
 
 ### Phase 2 done when
 
-- [ ] Every row in the 2.4 table has its listed slices, each seen red first.
-- [ ] `grep -rn "where: { id }" api/src/services` reviewed: every remaining hit is on a non-user-owned
-      model (sector, expense category) or inside a helper that already checked access.
-- [ ] No service reads `userId` or `organizationId` from `input`.
-- [ ] Whole suite green.
-- [ ] Manual: a new user creates an organization; a second user asks to join, waits, is approved, gets in.
-- [ ] Manual: submitting and withdrawing a trip still works.
+Every PR: the whole suite is green, each new slice was seen red first, and submitting and withdrawing a trip still
+works in the browser.
+
+**2A**
+
+- [ ] The 2.1 slices exist; old tests use the new `signInAs` shape.
 - [ ] Before merging to `master`: run the backfill one last time on `main` and `dev`, then check that
       `select id, email, status, role, "isSuperuser" from "User" where status = 'ACTIVE' and role is null;`
       returns nobody who should have access.
 - [ ] After merging: **never run the backfill again.** Clerk metadata goes stale from here, and a re-run would
       give back roles that were removed in the app.
+
+**2B**
+
+- [ ] The 2.1b and 2.2 slices exist; seam C lists `@requireSignedIn` fields and `createOrganization`.
+- [ ] Manual: a new user creates an organization; a second user asks to join, waits, is approved, gets in.
+
+**2C**
+
+- [ ] Every row in the 2.4 table has its listed slices.
+- [ ] `grep -rn "where: { id }" api/src/services` reviewed: every remaining hit is on a non-user-owned
+      model (sector, expense category), inside a helper that already checked access, or in `suppliers.ts`
+      (removed in Phase 4).
+- [ ] No service reads `userId` or `organizationId` from `input`.
+
+**2D**
+
+- [ ] The 2.4b and 2.5 slices exist; every relation resolver field was reviewed against the 2.5 rule.
+- [ ] Manual: open a shared link signed out; it shows the report and the owner's payment details.
 
 ---
 
@@ -693,70 +810,7 @@ assert no input type has an `isSuperuser` field).
 Web (manual check): `Users.tsx`, `UserManagement.tsx`, `User.tsx`, `EditUserCell.tsx`, `Address.tsx`
 (→ `updateMyProfile`).
 
-### 3.5 Public shared report returns a closed type — seam A
-
-`sharedTripReport` must not return a `Trip`, because a `Trip` links to the rest of the graph. Create a
-dedicated type with exactly the fields `web/src/components/SharedTripReportCell/SharedTripReportCell.tsx`
-uses today, and no relations:
-
-```graphql
-type SharedTripReport {
-  name: String!
-  description: String
-  startDate: DateTime!
-  endDate: DateTime!
-  approvedDate: DateTime
-  reimbursementStatus: ReimbursementStatus!
-  transactionId: String
-  secondaryCurrency: String
-  projectName: String
-  owner: SharedTripOwner!
-  expenses: [SharedTripExpense!]!
-}
-
-type SharedTripOwner {
-  firstName: String
-  lastName: String
-  email: String
-  homeAddress: String
-  workAddress: String
-  bankAccount: String
-  iban: String
-  swiftBic: String
-  internationalAccountName: String
-  internationalBankAddress: String
-}
-
-type SharedTripExpense {
-  date: DateTime!
-  description: String
-  merchant: String
-  categoryName: String
-  nokAmount: Float!
-  secondaryAmount: Float
-  kwh: Float
-  scope1Co2Emissions: Float!
-  scope2Co2Emissions: Float!
-  scope3Co2Emissions: Float!
-  totalCo2Emissions: Float!
-  receiptUrl: String
-}
-
-type Query {
-  sharedTripReport(token: String!): SharedTripReport @skipAuth
-}
-```
-
-Slices (signed out: `mockCurrentUser(null)`):
-
-1. `'anyone with the link can see the report, the owner's payment details and the expenses'` — fixed literal values from the scenario.
-2. `'the shared report contains only the documented fields'` — `Object.keys(report).sort()` and `Object.keys(report.owner).sort()` equal the lists in the type above (this is what stops graph walking).
-3. `'an unknown link shows nothing'` → `null`.
-4. `'a revoked link shows nothing'`.
-5. `'a link stops working once the trip is reimbursed'`.
-
-Green: build the object by hand from one Prisma query with `select`. Update the web cell to the new field
-names (manual check: open a shared link signed out).
+### 3.5 Public shared report — moved to Phase 2 (2.4b, PR 2D)
 
 ### Phase 3 done when
 
@@ -772,7 +826,7 @@ No new behaviour, so no new tests. The whole suite must stay green after each it
 
 - Delete `api/src/graphql/roles.sdl.ts` (the `Role` table was dropped).
 - Delete `api/src/graphql/suppliers.sdl.ts`, `api/src/services/suppliers/` and every remaining `Supplier`
-  reference: there is no `Supplier` model. Run `yarn rw type-check` after.
+  reference, including `Organization.suppliers` and `Expense.supplier`: there is no `Supplier` model. Run `yarn rw type-check` after.
 - Remove the code from `api/src/services/.keep` and `api/src/graphql/.keep`.
 - `api/src/services/flights/` has both `flight.ts` and `flights.ts`, each exporting `submitFutureFlights`. Find
   out which one is used and delete the other.
@@ -796,9 +850,11 @@ No new behaviour, so no new tests. The whole suite must stay green after each it
 | 1 | Phase 0 (emergency fixes) | Done |
 | 2 | Phase 1 (migrations, scripts, dual-write) | Done |
 | 3 | Backfill on production | Done |
-| 4 | Phase 2 PR, including onboarding. Last backfill right before it reaches `master`. | **Next** |
-| 5 | Phase 3 PRs (reimbursement review, user management, shared report). Can be split. | |
-| 6 | Phase 4 cleanup, and the Clerk metadata removal one week after step 4. | |
+| 4 | PR 2A (roles from the database). Last backfill right before it reaches `master`. | **Next** |
+| 5 | PR 2B (onboarding, directives) and PR 2C (service access), in either order | |
+| 6 | PR 2D (closed shared report, graph) | |
+| 7 | Phase 3 PRs (reimbursement review, user management). Can be split. | |
+| 8 | Phase 4 cleanup, and the Clerk metadata removal one week after step 6 (all of Phase 2 live). | |
 
 Every PR description lists the slices it adds (test names). A reviewer checks that each behaviour change
 in the diff has a matching test.
@@ -808,7 +864,8 @@ in the diff has a matching test.
 
 - To before Phase 1: the old code cannot read `PENDING`. Also run
   `UPDATE "User" SET status = 'INACTIVE' WHERE status = 'PENDING';`
-- From Phase 2 to Phase 1: users who onboarded after Phase 2 have no Clerk role, so they get no access.
+- From 2B to before it: users who onboarded after 2B have no Clerk role. Rolling back to 2A is safe (roles come from
+  the database); rolling back past 2A gives them no access.
 
 ---
 
