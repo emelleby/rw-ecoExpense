@@ -9,6 +9,8 @@ import { signInAs } from '../../lib/authz.testHelpers'
 import {
   trips,
   trip,
+  tripsByUser,
+  topTripsByUser,
   createTrip,
   updateTrip,
   deleteTrip,
@@ -446,6 +448,107 @@ describe('access', () => {
 
     expect((await trip({ id: s.trip.pendingA1.id })).name).toEqual(
       'memberA1 PENDING'
+    )
+  })
+
+  scenario('authz', "a user from another organization cannot update a trip", async (s) => {
+    signInAs(s.user.memberB)
+
+    await expect(
+      updateTrip({ id: s.trip.draftA1.id, input: { name: 'Hacked' } })
+    ).rejects.toThrow(ForbiddenError)
+  })
+
+  scenario('authz', "a member cannot delete another member's trip in their organization", async (s) => {
+    signInAs(s.user.memberA2)
+
+    await expect(deleteTrip({ id: s.trip.draftA1.id })).rejects.toThrow(
+      ForbiddenError
+    )
+
+    signInAs(s.user.memberA1)
+    expect(await trip({ id: s.trip.draftA1.id })).not.toEqual(null)
+  })
+
+  scenario('authz', "an admin cannot update a member's trip", async (s) => {
+    signInAs(s.user.adminA)
+
+    await expect(
+      updateTrip({ id: s.trip.draftA1.id, input: { name: 'Changed' } })
+    ).rejects.toThrow(ForbiddenError)
+  })
+
+  scenario('authz', "an admin cannot delete a member's trip", async (s) => {
+    signInAs(s.user.adminA)
+
+    await expect(deleteTrip({ id: s.trip.draftA1.id })).rejects.toThrow(
+      ForbiddenError
+    )
+
+    signInAs(s.user.memberA1)
+    expect(await trip({ id: s.trip.draftA1.id })).not.toEqual(null)
+  })
+
+  scenario('authz', 'the owner cannot delete a trip whose money was received', async (s) => {
+    await db.trip.update({
+      where: { id: s.trip.pendingA1.id },
+      data: { reimbursementStatus: 'RECEIVED' },
+    })
+    signInAs(s.user.memberA1)
+
+    await expect(deleteTrip({ id: s.trip.pendingA1.id })).rejects.toThrow(
+      'Cannot modify a trip that is received'
+    )
+  })
+
+  scenario('authz', 'the owner can change a rejected trip', async (s) => {
+    await db.trip.update({
+      where: { id: s.trip.pendingA1.id },
+      data: { reimbursementStatus: 'REJECTED' },
+    })
+    signInAs(s.user.memberA1)
+
+    const result = await updateTrip({
+      id: s.trip.pendingA1.id,
+      input: { name: 'Fixed' },
+    })
+
+    expect(result.name).toEqual('Fixed')
+  })
+
+  scenario('authz', "an admin cannot share a member's trip", async (s) => {
+    signInAs(s.user.adminA)
+
+    await expect(
+      createShareLink({ tripId: s.trip.draftA1.id })
+    ).rejects.toThrow(ForbiddenError)
+  })
+
+  scenario('authz', "an admin cannot revoke a member's share link", async (s) => {
+    signInAs(s.user.memberA1)
+    await createShareLink({ tripId: s.trip.draftA1.id })
+
+    signInAs(s.user.adminA)
+    await expect(
+      revokeShareLink({ tripId: s.trip.draftA1.id })
+    ).rejects.toThrow(ForbiddenError)
+  })
+
+  scenario('authz', 'my recent trips show only my own trips', async (s) => {
+    signInAs(s.user.memberA2)
+
+    expect(await tripsByUser({})).toEqual([])
+    expect(await topTripsByUser()).toEqual([])
+  })
+
+  scenario('authz', 'a pending user cannot see recent trips', async (s) => {
+    signInAs(s.user.pendingA)
+
+    await expect(async () => tripsByUser({})).rejects.toThrow(
+      'Your membership is not active'
+    )
+    await expect(async () => topTripsByUser()).rejects.toThrow(
+      'Your membership is not active'
     )
   })
 
