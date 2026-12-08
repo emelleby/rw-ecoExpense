@@ -62,3 +62,13 @@ export const assertExpenseReadable = async (id: number) => {
   if (!expense) throw new ForbiddenError(NOT_FOUND)
   return expense
 }
+
+/** The expense is the caller's own and its trip is still open for changes. */
+export const assertExpenseEditable = async (id: number) => {
+  const expense = await db.expense.findFirst({
+    where: { id, ...writableByMe('expense') },
+  })
+  if (!expense) throw new ForbiddenError(NOT_FOUND)
+  await assertTripEditable(expense.tripId)
+  return expense
+}

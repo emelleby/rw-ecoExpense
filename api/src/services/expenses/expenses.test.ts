@@ -58,15 +58,9 @@ describe('expenses', () => {
     scenario('authz', 'prevents updating an expense on a PENDING trip', async (s) => {
       signInAs(s.user.memberA1)
 
-      const result = await updateExpense({
-        id: s.expense.pendingA1.id,
-        input: { amount: 9999 },
-      })
-
-      expect(result).toMatchObject({
-        __typename: 'ExpenseValidationError',
-        message: 'Cannot modify expenses for trips that are pending',
-      })
+      await expect(
+        updateExpense({ id: s.expense.pendingA1.id, input: { amount: 9999 } })
+      ).rejects.toThrow('Cannot modify a trip that is pending')
     })
 
     scenario('authz', 'prevents deleting an expense on a REIMBURSED trip', async (s) => {
@@ -76,12 +70,9 @@ describe('expenses', () => {
       })
       signInAs(s.user.memberA1)
 
-      const result = await deleteExpense({ id: s.expense.pendingA1.id })
-
-      expect(result).toMatchObject({
-        __typename: 'ExpenseValidationError',
-        message: 'Cannot modify expenses for trips that are reimbursed',
-      })
+      await expect(
+        deleteExpense({ id: s.expense.pendingA1.id })
+      ).rejects.toThrow('Cannot modify a trip that is reimbursed')
     })
 
     scenario('authz', 'allows updating an expense on a NOT_REQUESTED trip', async (s) => {
@@ -195,6 +186,31 @@ describe('access', () => {
         input: newExpense(s.trip.pendingA1.id, s.expenseCategory.travel.id),
       })
     ).rejects.toThrow('Cannot modify a trip that is pending')
+  })
+
+  scenario('authz', 'a new expense always belongs to the signed-in user', async (s) => {
+    signInAs(s.user.memberA1)
+
+    const result = await createExpense({
+      input: {
+        ...(newExpense(s.trip.draftA1.id, s.expenseCategory.travel.id) as object),
+        userId: s.user.memberA2.id,
+      } as never,
+    })
+
+    expect(result.userId).toEqual(s.user.memberA1.id)
+  })
+
+  scenario('authz', 'the owner cannot change an expense once the money was received', async (s) => {
+    await db.trip.update({
+      where: { id: s.trip.pendingA1.id },
+      data: { reimbursementStatus: 'RECEIVED' },
+    })
+    signInAs(s.user.memberA1)
+
+    await expect(
+      updateExpense({ id: s.expense.pendingA1.id, input: { amount: 1 } })
+    ).rejects.toThrow('Cannot modify a trip that is received')
   })
 
   // <slices>

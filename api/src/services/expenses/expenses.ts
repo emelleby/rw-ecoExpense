@@ -1,19 +1,11 @@
-import { ReimbursementStatus } from '@prisma/client'
 import type {
   QueryResolvers,
   MutationResolvers,
   ExpenseRelationResolvers,
 } from 'types/graphql'
 
-// Define the interface with __typename to match GraphQL union type resolution
-interface ExpenseValidationError {
-  __typename: 'ExpenseValidationError'
-  message: string
-}
-
-import { context } from '@redwoodjs/graphql-server'
-
 import {
+  assertExpenseEditable,
   assertExpenseReadable,
   assertTripEditable,
   me,
@@ -26,32 +18,6 @@ import {
   deleteReceiptObject,
   finalizePendingReceipt,
 } from 'src/services/receipts/receipts'
-import { assertTripOwner } from 'src/services/trips/trips'
-
-const validateTripStatus = async (
-  tripId: number
-): Promise<ExpenseValidationError | null> => {
-  const trip = await db.trip.findUnique({
-    where: { id: tripId },
-    select: { reimbursementStatus: true },
-  })
-
-  if (!trip) {
-    throw new Error('Trip not found')
-  }
-
-  if (
-    trip.reimbursementStatus === ReimbursementStatus.PENDING ||
-    trip.reimbursementStatus === ReimbursementStatus.REIMBURSED
-  ) {
-    return {
-      __typename: 'ExpenseValidationError',
-      message: `Cannot modify expenses for trips that are ${trip.reimbursementStatus.toLowerCase()}`,
-    }
-  }
-
-  return null
-}
 
 /**
  * Convert an expense into the secondary (reimbursement) currency configured on
@@ -99,7 +65,6 @@ const secondaryCurrencyFields = async (
     secondaryAmount: Number((Number(amount) * rate).toFixed(2)),
   }
 }
-// import { context } from '@redwoodjs/graphql-server'
 
 export const expenses: QueryResolvers['expenses'] = () => {
   return db.expense.findMany({
@@ -162,25 +127,11 @@ export const updateExpense: MutationResolvers['updateExpense'] = async ({
   id,
   input,
 }) => {
-  const expense = await db.expense.findUnique({
-    where: { id },
-    // amount/currency/date are needed to re-convert on a partial update
-    select: { tripId: true, amount: true, currency: true, date: true },
-  })
-
-  if (!expense) {
-    throw new Error('Expense not found')
-  }
-
-  await assertTripOwner(expense.tripId)
-
-  const validationError = await validateTripStatus(expense.tripId)
-  if (validationError) {
-    return validationError
-  }
+  // amount/currency/date are needed to re-convert on a partial update
+  const expense = await assertExpenseEditable(id)
 
   const { receipt, ...expenseData } = input
-  if (expenseData.tripId) await assertTripOwner(expenseData.tripId)
+  if (expenseData.tripId) await assertTripEditable(expenseData.tripId)
 
   const receiptData = receipt
     ? { ...receipt, url: await finalizePendingReceipt(receipt.url) }
@@ -220,21 +171,7 @@ export const updateExpense: MutationResolvers['updateExpense'] = async ({
 export const deleteExpense: MutationResolvers['deleteExpense'] = async ({
   id,
 }) => {
-  const expense = await db.expense.findUnique({
-    where: { id },
-    select: { tripId: true },
-  })
-
-  if (!expense) {
-    throw new Error('Expense not found')
-  }
-
-  await assertTripOwner(expense.tripId)
-
-  const validationError = await validateTripStatus(expense.tripId)
-  if (validationError) {
-    return validationError
-  }
+  await assertExpenseEditable(id)
 
   // Delete the stored receipt objects before removing the rows
   const receipts = await db.receipt.findMany({
