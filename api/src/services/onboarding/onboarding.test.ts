@@ -135,5 +135,12 @@ describe('access', () => {
     expect((await myMembership()).organization.name).toEqual('Org B')
   })
 
+  scenario('authz', 'a deactivated user cannot cancel their way back into onboarding', async (s) => {
+    signInAs(s.user.inactiveA)
+
+    await expect(cancelJoinRequest()).rejects.toThrow(ForbiddenError)
+    expect((await seenAs('clerk_inactiveA')).status).toEqual('INACTIVE')
+  })
+
   // <slices>
 })

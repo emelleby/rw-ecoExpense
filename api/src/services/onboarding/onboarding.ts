@@ -70,8 +70,9 @@ export const requestToJoinOrganization: MutationResolvers['requestToJoinOrganiza
 
 export const cancelJoinRequest: MutationResolvers['cancelJoinRequest'] =
   async () => {
-    await db.user.deleteMany({
-      where: { clerkId: context.currentUser.id as string },
+    const { count } = await db.user.deleteMany({
+      where: { clerkId: context.currentUser.id as string, status: 'PENDING' },
     })
+    if (count === 0) throw new ForbiddenError('You have no request to cancel')
     return true
   }
