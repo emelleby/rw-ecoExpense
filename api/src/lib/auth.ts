@@ -151,6 +151,11 @@ export const requireAuth = ({ roles }: { roles?: AllowedRoles } = {}) => {
     throw new AuthenticationError("You don't have permission to do that.")
   }
 
+  // Signed-in users without an active membership use @requireSignedIn fields only
+  if (context.currentUser.status !== 'ACTIVE') {
+    throw new ForbiddenError('Your membership is not active')
+  }
+
   if (roles && !hasRole(roles)) {
     throw new ForbiddenError("You don't have access to do that.")
   }

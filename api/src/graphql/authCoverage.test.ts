@@ -50,6 +50,7 @@ describe('schema access', () => {
     ['Query.usersByOrganization', ['admin', 'superuser']],
     ['Mutation.updateUserStatus', ['admin', 'superuser']],
     ['Mutation.deleteUser', ['admin', 'superuser']],
+    ['Mutation.createOrganization', ['superuser']],
     ['Mutation.updateOrganization', ['superuser']],
     ['Mutation.deleteOrganization', ['superuser']],
     ['Mutation.createSector', ['superuser']],
@@ -66,6 +67,23 @@ describe('schema access', () => {
     ['Mutation.purgeOrganization', ['superuser']],
   ])('%s requires roles %j', (name, roles) => {
     expect(rolesOf(findField(name))).toEqual(roles)
+  })
+
+  test('only onboarding fields allow signed-in users without membership', () => {
+    const signedInFields = fields()
+      .filter(({ field }) =>
+        field.directives?.some((d) => d.name.value === 'requireSignedIn')
+      )
+      .map(({ name }) => name)
+      .sort()
+
+    expect(signedInFields).toEqual([
+      'Mutation.cancelJoinRequest',
+      'Mutation.onboardCreateOrganization',
+      'Mutation.requestToJoinOrganization',
+      'Query.myMembership',
+      'Query.organizations',
+    ])
   })
 
   // <slices>

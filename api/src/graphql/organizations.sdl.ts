@@ -10,7 +10,7 @@ export const schema = gql`
   }
 
   type Query {
-    organizations: [Organization!]! @requireAuth
+    organizations: [Organization!]! @requireSignedIn
     organization(id: Int!): Organization @requireAuth
   }
 
@@ -28,7 +28,7 @@ export const schema = gql`
 
   type Mutation {
     createOrganization(input: CreateOrganizationInput!): Organization!
-      @requireAuth
+      @requireAuth(roles: ["superuser"])
     updateOrganization(
       id: Int!
       input: UpdateOrganizationInput!

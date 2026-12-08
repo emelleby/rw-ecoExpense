@@ -10,16 +10,16 @@ It is written so a developer who is new to the codebase can implement it in orde
 
 ## Start here (state on 2026-12-08)
 
-**Next task: PR 2A is written; open its PR, then start 2B or 2C (section 7).** Phase 2 is split into four PRs
-(2A–2D, see the start of section 7). Branch `auth-phase-2a` (from `auth-phase-2`, which holds the plan) has 2A. Neither
-is pushed. Before 2A reaches `master`, the owner runs the last backfill and the check query ("Phase 2 done when", 2A).
+**Next task: PR 2B is written; the owner does the manual browser check ("Phase 2 done when", 2B), then open the PRs
+for 2A and 2B, then start 2C (section 7).** Branch `auth-phase-2b` (from `auth-phase-2a`) has 2B. None of the three
+branches is pushed. Before 2A reaches `master`, the owner runs the last backfill and the check query.
 
 | Part | State |
 |---|---|
 | Step T (test harness) | Done |
 | Phase 0 (emergency fixes) | **Live in production** (PRs #59, #60) |
 | Phase 1 (membership in the database) | **Live in production** (PRs #61–#63). Backfill run on `dev`, and on `main` by the owner. |
-| Phase 2 (database is trusted, every service checks access) | Split into PRs 2A–2D (section 7). **2A written** on `auth-phase-2a`, not pushed; 2B–2D not started |
+| Phase 2 (database is trusted, every service checks access) | Split into PRs 2A–2D (section 7). **2A written** on `auth-phase-2a`, **2B written** on `auth-phase-2b`, not pushed; 2C–2D not started |
 | Phase M (several organizations per user, section 7b) | Not started. After Phase 2, before 3.4 |
 | Phases 3–4 | Not started |
 
@@ -30,7 +30,12 @@ is pushed. Before 2A reaches `master`, the owner runs the last backfill and the 
   `CurrentUser` from 2.1.
 - The database has `User.role`, `User.isSuperuser`, `User.status` (`PENDING` / `ACTIVE` / `INACTIVE`), trip review
   fields and `AuditLog`.
-- Onboarding writes the role to both Clerk and the database.
+- Onboarding writes the role to both Clerk and the database. With 2B, onboarding goes through
+  `api/src/services/onboarding/` (`onboardCreateOrganization`, `requestToJoinOrganization`, `cancelJoinRequest`,
+  `myMembership`, all `@requireSignedIn`), writes only the database, and takes name and email from Clerk.
+  `updateUserRole` and `createUser` are gone. `@requireAuth` means an active membership.
+- Still open after 2B, fixed by 2C: `organizations { users { iban } }` is readable by any signed-in user, now
+  including users without a membership (this was already true before 2B).
 - Services touched in Phase 0 check ownership. Many others still look records up by `id` only (section 7).
 
 **Facts about this project that change how to weigh risk**
@@ -50,9 +55,10 @@ is pushed. Before 2A reaches `master`, the owner runs the last backfill and the 
 
 **Working in this repo**
 
-- Tests: `yarn rw test api --no-watch`. Last result: 160/160 (on `auth-phase-2a`). One run before that had 1 failure that was not
+- Tests: `yarn rw test api --no-watch`. Last result: 163/163 (on `auth-phase-2b`). One run before that had 1 failure that was not
   captured; if it shows up again, find out which test it is.
-- `yarn rw type-check` already reports 167 errors on `development`. Compare against that; do not expect zero.
+- `yarn rw type-check` already reports 167 errors on `development` (169 on `auth-phase-2b`: the new onboarding
+  service has the same Redwood relation-type errors as the other services). Compare against that; do not expect zero.
 - The owner's local `yarn rw dev` runs from the working folder. Checking out a branch with new migrations there
   breaks it until Neon `dev` is migrated. Say so before doing it.
 - Every non-production Netlify build migrates the shared Neon `dev` database; a merge to `master` migrates `main`.
@@ -716,7 +722,7 @@ works in the browser.
 
 **2B**
 
-- [ ] The 2.1b and 2.2 slices exist; seam C lists `@requireSignedIn` fields and `createOrganization`.
+- [x] The 2.1b and 2.2 slices exist; seam C lists `@requireSignedIn` fields and `createOrganization`.
 - [ ] Manual: a new user creates an organization; a second user asks to join, waits, is approved, gets in.
 
 **2C**

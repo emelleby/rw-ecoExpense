@@ -3,15 +3,14 @@ import type {
   FindUsersByOrganizationVariables,
 } from 'types/graphql'
 
-import { Link, routes } from '@redwoodjs/router'
 import type {
   CellSuccessProps,
   CellFailureProps,
   TypedDocumentNode,
 } from '@redwoodjs/web'
 
-import Users from 'src/components/User/Users'
 import PageLoading from 'src/components/ui/PageLoading'
+import Users from 'src/components/User/Users'
 
 export const QUERY: TypedDocumentNode<
   FindUsersByOrganization,
@@ -38,14 +37,7 @@ export const QUERY: TypedDocumentNode<
 export const Loading = PageLoading
 
 export const Empty = () => {
-  return (
-    <div className="rw-text-center">
-      No users yet.{' '}
-      <Link to={routes.newUser()} className="rw-link">
-        Create one?
-      </Link>
-    </div>
-  )
+  return <div className="rw-text-center">No users yet.</div>
 }
 
 export const Failure = ({
