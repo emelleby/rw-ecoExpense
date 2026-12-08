@@ -7,6 +7,7 @@ import { signInAs } from '../../lib/authz.testHelpers'
 import { user } from '../users/users'
 
 import {
+  cancelJoinRequest,
   myMembership,
   onboardCreateOrganization,
   requestToJoinOrganization,
@@ -122,6 +123,16 @@ describe('access', () => {
     await expect(
       requestToJoinOrganization({ organizationId: s.organization.A.id })
     ).rejects.toThrow(ForbiddenError)
+  })
+
+  scenario('authz', 'a user waiting to join can cancel and then join another organization', async (s) => {
+    signInNew()
+    await requestToJoinOrganization({ organizationId: s.organization.A.id })
+
+    await cancelJoinRequest()
+    await requestToJoinOrganization({ organizationId: s.organization.B.id })
+
+    expect((await myMembership()).organization.name).toEqual('Org B')
   })
 
   // <slices>

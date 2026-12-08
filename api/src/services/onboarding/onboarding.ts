@@ -69,4 +69,9 @@ export const requestToJoinOrganization: MutationResolvers['requestToJoinOrganiza
   }
 
 export const cancelJoinRequest: MutationResolvers['cancelJoinRequest'] =
-  async () => false
+  async () => {
+    await db.user.deleteMany({
+      where: { clerkId: context.currentUser.id as string },
+    })
+    return true
+  }
