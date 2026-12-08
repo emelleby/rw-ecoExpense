@@ -37,6 +37,15 @@ export const readableByMe = <M extends keyof typeof IN_ORG>(model: M) => {
   return u.role === 'ADMIN' ? inOrg : { AND: [inOrg, { userId: u.dbUserId }] }
 }
 
+/** The project is in the active organization. */
+export const assertProjectInMyOrg = async (id: number) => {
+  const project = await db.project.findFirst({
+    where: { id, organizationId: me().organizationId },
+  })
+  if (!project) throw new ForbiddenError(NOT_FOUND)
+  return project
+}
+
 export const assertTripReadable = async (tripId: number) => {
   const trip = await db.trip.findFirst({ where: { id: tripId, ...readableByMe('trip') } })
   if (!trip) throw new ForbiddenError(NOT_FOUND)

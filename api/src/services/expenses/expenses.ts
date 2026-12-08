@@ -8,6 +8,7 @@ import { ForbiddenError } from '@redwoodjs/graphql-server'
 
 import {
   assertExpenseEditable,
+  assertProjectInMyOrg,
   assertExpenseReadable,
   assertTripEditable,
   me,
@@ -108,6 +109,7 @@ export const createExpense: MutationResolvers['createExpense'] = async ({
 }) => {
   const { receipt, ...expenseData } = input
   await assertTripEditable(expenseData.tripId)
+  if (expenseData.projectId) await assertProjectInMyOrg(expenseData.projectId)
 
   // Move freshly uploaded receipts out of the pending prefix (orphan
   // cleanup) and store the permanent URL
@@ -154,6 +156,7 @@ export const updateExpense: MutationResolvers['updateExpense'] = async ({
 
   const { receipt, ...expenseData } = input
   if (expenseData.tripId) await assertTripEditable(expenseData.tripId)
+  if (expenseData.projectId) await assertProjectInMyOrg(expenseData.projectId)
 
   const receiptData = receipt
     ? await receiptWithStoredUrl(receipt, id)

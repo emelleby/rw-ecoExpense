@@ -7,6 +7,7 @@ import type {
 import { getConversionRate } from 'src/lib/currency'
 import { hasRole } from 'src/lib/auth'
 import {
+  assertProjectInMyOrg,
   assertTripEditable,
   assertTripReadable,
   me,
@@ -48,10 +49,7 @@ export const createTrip: MutationResolvers['createTrip'] = async ({
   input,
 }) => {
   const u = me()
-  const project = await db.project.findFirst({
-    where: { id: input.projectId, organizationId: u.organizationId },
-  })
-  if (!project) throw new ForbiddenError('Not found')
+  await assertProjectInMyOrg(input.projectId)
 
   return db.trip.create({
     data: {

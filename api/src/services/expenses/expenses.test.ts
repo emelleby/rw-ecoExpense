@@ -337,5 +337,24 @@ describe('access', () => {
     )
   })
 
+  scenario('authz', "a member cannot put an expense on another organization's project", async (s) => {
+    signInAs(s.user.memberA1)
+
+    await expect(
+      createExpense({
+        input: {
+          ...(newExpense(s.trip.draftA1.id, s.expenseCategory.travel.id) as object),
+          projectId: s.project.B.id,
+        } as never,
+      })
+    ).rejects.toThrow(ForbiddenError)
+    await expect(
+      updateExpense({
+        id: s.expense.draftA1.id,
+        input: { projectId: s.project.B.id },
+      })
+    ).rejects.toThrow(ForbiddenError)
+  })
+
   // <slices>
 })
