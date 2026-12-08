@@ -20,7 +20,17 @@ const profileFromClerk = async (clerkId: string) => {
   }
 }
 
-export const myMembership: QueryResolvers['myMembership'] = async () => null
+// ponytail: one User row = one membership until Phase M moves this to the Membership table
+const membershipOf = async (clerkId: string) => {
+  const u = await db.user.findUnique({
+    where: { clerkId },
+    select: { status: true, role: true, Organization: true },
+  })
+  return u && { status: u.status, role: u.role, organization: u.Organization }
+}
+
+export const myMembership: QueryResolvers['myMembership'] = () =>
+  membershipOf(context.currentUser.id as string)
 
 export const onboardCreateOrganization: MutationResolvers['onboardCreateOrganization'] =
   async ({ input }) => {
@@ -38,7 +48,13 @@ export const onboardCreateOrganization: MutationResolvers['onboardCreateOrganiza
   }
 
 export const requestToJoinOrganization: MutationResolvers['requestToJoinOrganization'] =
-  async () => null
+  async ({ organizationId }) => {
+    const clerkId = context.currentUser.id as string
+    await db.user.create({
+      data: { ...(await profileFromClerk(clerkId)), organizationId },
+    })
+    return membershipOf(clerkId)
+  }
 
 export const cancelJoinRequest: MutationResolvers['cancelJoinRequest'] =
   async () => false

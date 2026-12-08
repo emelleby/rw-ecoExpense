@@ -2,7 +2,11 @@ import { getCurrentUser } from 'src/lib/auth'
 
 import { user } from '../users/users'
 
-import { onboardCreateOrganization } from './onboarding'
+import {
+  myMembership,
+  onboardCreateOrganization,
+  requestToJoinOrganization,
+} from './onboarding'
 
 jest.mock('@clerk/express', () => ({
   clerkClient: {
@@ -60,6 +64,19 @@ describe('access', () => {
       'nora@example.com',
       'Nora',
       'New',
+    ])
+  })
+
+  scenario('authz', 'a new user can ask to join an organization', async (s) => {
+    signInNew()
+
+    await requestToJoinOrganization({ organizationId: s.organization.A.id })
+
+    const result = await myMembership()
+    expect([result.status, result.role, result.organization.name]).toEqual([
+      'PENDING',
+      null,
+      'Org A',
     ])
   })
 
