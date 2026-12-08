@@ -213,5 +213,63 @@ describe('access', () => {
     ).rejects.toThrow('Cannot modify a trip that is received')
   })
 
+  scenario('authz', 'a user from another organization cannot change or delete an expense', async (s) => {
+    signInAs(s.user.memberB)
+
+    await expect(
+      updateExpense({ id: s.expense.draftA1.id, input: { amount: 1 } })
+    ).rejects.toThrow(ForbiddenError)
+    await expect(deleteExpense({ id: s.expense.draftA1.id })).rejects.toThrow(
+      ForbiddenError
+    )
+  })
+
+  scenario('authz', "an admin cannot update a member's expense", async (s) => {
+    signInAs(s.user.adminA)
+
+    await expect(
+      updateExpense({ id: s.expense.draftA1.id, input: { amount: 1 } })
+    ).rejects.toThrow(ForbiddenError)
+  })
+
+  scenario('authz', "an admin cannot delete a member's expense", async (s) => {
+    signInAs(s.user.adminA)
+
+    await expect(deleteExpense({ id: s.expense.draftA1.id })).rejects.toThrow(
+      ForbiddenError
+    )
+
+    signInAs(s.user.memberA1)
+    expect((await expense({ id: s.expense.draftA1.id })).id).toEqual(
+      s.expense.draftA1.id
+    )
+  })
+
+  scenario('authz', 'the owner can change an expense on a rejected trip', async (s) => {
+    await db.trip.update({
+      where: { id: s.trip.pendingA1.id },
+      data: { reimbursementStatus: 'REJECTED' },
+    })
+    signInAs(s.user.memberA1)
+
+    const result = await updateExpense({
+      id: s.expense.pendingA1.id,
+      input: { amount: 55 },
+    })
+
+    expect(result).toMatchObject({ amount: new Prisma.Decimal(55) })
+  })
+
+  scenario('authz', 'the owner cannot move an expense onto their own trip that is waiting for approval', async (s) => {
+    signInAs(s.user.memberA1)
+
+    await expect(
+      updateExpense({
+        id: s.expense.draftA1.id,
+        input: { tripId: s.trip.pendingA1.id },
+      })
+    ).rejects.toThrow('Cannot modify a trip that is pending')
+  })
+
   // <slices>
 })
