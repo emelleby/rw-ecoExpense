@@ -112,7 +112,7 @@ describe('access', () => {
   })
 
   scenario('authz', 'a user who already has a role cannot change it', async (s) => {
-    signInAs(s.user.memberA1, ['member'])
+    signInAs(s.user.memberA1)
 
     await expect(
       updateUserRole({
@@ -194,7 +194,7 @@ describe('access', () => {
   })
 
   scenario('authz', "a member cannot update another member's profile", async (s) => {
-    signInAs(s.user.memberA2, ['member'])
+    signInAs(s.user.memberA2)
 
     await expect(
       updateUser({ id: s.user.memberA1.id, input: { firstName: 'Hacked' } })
@@ -202,7 +202,7 @@ describe('access', () => {
   })
 
   scenario('authz', 'a member cannot change their own bank details through updateUser', async (s) => {
-    signInAs(s.user.memberA1, ['member'])
+    signInAs(s.user.memberA1)
 
     await updateUser({ id: s.user.memberA1.id, input: { iban: 'X' } })
 
@@ -211,7 +211,7 @@ describe('access', () => {
   })
 
   scenario('authz', 'a member can update their own address', async (s) => {
-    signInAs(s.user.memberA1, ['member'])
+    signInAs(s.user.memberA1)
 
     const result = await updateUser({
       id: s.user.memberA1.id,
@@ -222,7 +222,7 @@ describe('access', () => {
   })
 
   scenario('authz', "a member cannot read another member's profile", async (s) => {
-    signInAs(s.user.memberA2, ['member'])
+    signInAs(s.user.memberA2)
 
     await expect(
       user({ id: s.user.memberA1.id })
@@ -230,7 +230,7 @@ describe('access', () => {
   })
 
   scenario('authz', "an admin can read a member's profile in their organization", async (s) => {
-    signInAs(s.user.adminA, ['admin'])
+    signInAs(s.user.adminA)
 
     const result = await user({ id: s.user.memberA1.id })
 
@@ -269,7 +269,7 @@ describe('access', () => {
   })
 
   scenario('authz', 'an admin cannot activate a user in another organization', async (s) => {
-    signInAs(s.user.adminB, ['admin'])
+    signInAs(s.user.adminB)
 
     await expect(
       updateUserStatus({ id: s.user.pendingA.id })
@@ -277,7 +277,7 @@ describe('access', () => {
   })
 
   scenario('authz', 'an admin can activate a pending user in their organization', async (s) => {
-    signInAs(s.user.adminA, ['admin'])
+    signInAs(s.user.adminA)
 
     const result = await updateUserStatus({ id: s.user.pendingA.id })
 
@@ -285,7 +285,7 @@ describe('access', () => {
   })
 
   scenario('authz', 'an admin cannot delete a user in another organization', async (s) => {
-    signInAs(s.user.adminB, ['admin'])
+    signInAs(s.user.adminB)
 
     await expect(
       deleteUser({ id: s.user.memberA1.id })
@@ -293,7 +293,7 @@ describe('access', () => {
   })
 
   scenario('authz', "an admin cannot list another organization's users", async (s) => {
-    signInAs(s.user.adminB, ['admin'])
+    signInAs(s.user.adminB)
 
     expect(() =>
       usersByOrganization({ organizationId: s.organization.A.id })
@@ -301,7 +301,7 @@ describe('access', () => {
   })
 
   scenario('authz', "a superuser can list any organization's users", async (s) => {
-    signInAs(s.user.superuser, ['member', 'superuser'])
+    signInAs(s.user.superuser)
 
     const result = await usersByOrganization({
       organizationId: s.organization.A.id,
@@ -325,7 +325,7 @@ describe('access', () => {
       organizationId: org.id,
     })
 
-    signInAs(s.user.superuser, ['member', 'superuser'])
+    signInAs(s.user.superuser)
     const result = await user({ id: creator.id })
     // role is not in the GraphQL type until Phase 3
     expect((result as { role?: string }).role).toEqual('ADMIN')
@@ -340,7 +340,7 @@ describe('access', () => {
       organizationId: s.organization.A.id,
     })
 
-    signInAs(s.user.superuser, ['member', 'superuser'])
+    signInAs(s.user.superuser)
     const result = await user({ id: fresh.id })
     // role is not in the GraphQL type until Phase 3
     expect((result as { role?: string }).role).toEqual('MEMBER')
@@ -348,7 +348,7 @@ describe('access', () => {
   })
 
   scenario('authz', 'approving a pending user makes them active', async (s) => {
-    signInAs(s.user.adminA, ['admin'])
+    signInAs(s.user.adminA)
 
     await updateUserStatus({ id: s.user.pendingA.id })
 

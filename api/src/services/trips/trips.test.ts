@@ -206,7 +206,7 @@ describe('trips', () => {
 
 describe('access', () => {
   scenario('authz', "a member cannot update another member's trip", async (s) => {
-    signInAs(s.user.memberA2, ['member'])
+    signInAs(s.user.memberA2)
 
     await expect(
       updateTrip({ id: s.trip.draftA1.id, input: { name: 'Hacked' } })
@@ -214,7 +214,7 @@ describe('access', () => {
   })
 
   scenario('authz', "a member cannot delete another member's trip", async (s) => {
-    signInAs(s.user.memberA2, ['member'])
+    signInAs(s.user.memberA2)
 
     await expect(
       deleteTrip({ id: s.trip.draftB.id })
@@ -222,7 +222,7 @@ describe('access', () => {
   })
 
   scenario('authz', "a member cannot share another member's trip", async (s) => {
-    signInAs(s.user.memberA2, ['member'])
+    signInAs(s.user.memberA2)
 
     await expect(
       createShareLink({ tripId: s.trip.draftA1.id })
@@ -230,7 +230,7 @@ describe('access', () => {
   })
 
   scenario('authz', 'a new trip always belongs to the signed-in user', async (s) => {
-    signInAs(s.user.memberA1, ['member'])
+    signInAs(s.user.memberA1)
 
     const result = await createTrip({
       input: {
@@ -246,7 +246,7 @@ describe('access', () => {
   })
 
   scenario('authz', 'a new trip cannot start out as reimbursed', async (s) => {
-    signInAs(s.user.memberA1, ['member'])
+    signInAs(s.user.memberA1)
 
     const result = await createTrip({
       input: {
@@ -263,7 +263,7 @@ describe('access', () => {
   })
 
   scenario('authz', 'updating a trip cannot change its owner or approval', async (s) => {
-    signInAs(s.user.memberA1, ['member'])
+    signInAs(s.user.memberA1)
 
     const result = await updateTrip({
       id: s.trip.draftA1.id,
@@ -284,13 +284,13 @@ describe('access', () => {
   })
 
   scenario('authz', 'the trip list shows only my own trips', async (s) => {
-    signInAs(s.user.memberA2, ['member'])
+    signInAs(s.user.memberA2)
 
     expect(await trips()).toEqual([])
   })
 
   scenario('authz', 'a member cannot approve their own reimbursement request', async (s) => {
-    signInAs(s.user.memberA1, ['member'])
+    signInAs(s.user.memberA1)
 
     await expect(
       updateReimbursementStatus({
@@ -299,13 +299,13 @@ describe('access', () => {
       })
     ).rejects.toThrow(ForbiddenError)
 
-    signInAs(s.user.memberA1, ['member'])
+    signInAs(s.user.memberA1)
     const unchanged = await trip({ id: s.trip.pendingA1.id })
     expect(unchanged.reimbursementStatus).toEqual('PENDING')
   })
 
   scenario('authz', 'a member can submit and withdraw their own request', async (s) => {
-    signInAs(s.user.memberA1, ['member'])
+    signInAs(s.user.memberA1)
 
     await updateReimbursementStatus({
         id: s.trip.draftA1.id,
@@ -325,7 +325,7 @@ describe('access', () => {
   })
 
   scenario('authz', "a member cannot change the status of another member's trip", async (s) => {
-    signInAs(s.user.memberA2, ['member'])
+    signInAs(s.user.memberA2)
 
     await expect(
       updateReimbursementStatus({
@@ -334,26 +334,26 @@ describe('access', () => {
       })
     ).rejects.toThrow(ForbiddenError)
 
-    signInAs(s.user.memberA1, ['member'])
+    signInAs(s.user.memberA1)
     const unchanged = await trip({ id: s.trip.pendingA1.id })
     expect(unchanged.reimbursementStatus).toEqual('PENDING')
   })
 
   scenario('authz', 'an admin can mark a pending request in their organization as reimbursed', async (s) => {
-    signInAs(s.user.adminA, ['admin'])
+    signInAs(s.user.adminA)
 
     await updateReimbursementStatus({
         id: s.trip.pendingA1.id,
         reimbursementStatus: 'REIMBURSED',
       })
 
-    signInAs(s.user.memberA1, ['member'])
+    signInAs(s.user.memberA1)
     const result = await trip({ id: s.trip.pendingA1.id })
     expect(result.reimbursementStatus).toEqual('REIMBURSED')
   })
 
   scenario('authz', 'an admin cannot mark a request in another organization as reimbursed', async (s) => {
-    signInAs(s.user.adminB, ['admin'])
+    signInAs(s.user.adminB)
 
     await expect(
       updateReimbursementStatus({
@@ -362,13 +362,13 @@ describe('access', () => {
       })
     ).rejects.toThrow(ForbiddenError)
 
-    signInAs(s.user.memberA1, ['member'])
+    signInAs(s.user.memberA1)
     const unchanged = await trip({ id: s.trip.pendingA1.id })
     expect(unchanged.reimbursementStatus).toEqual('PENDING')
   })
 
   scenario('authz', 'a request can only move along the allowed steps', async (s) => {
-    signInAs(s.user.memberA1, ['member'])
+    signInAs(s.user.memberA1)
 
     await expect(
       updateReimbursementStatus({
@@ -377,7 +377,7 @@ describe('access', () => {
       })
     ).rejects.toThrow(ForbiddenError)
 
-    signInAs(s.user.adminA, ['admin'])
+    signInAs(s.user.adminA)
     await expect(
       updateReimbursementStatus({
         id: s.trip.draftA1.id,
@@ -385,7 +385,7 @@ describe('access', () => {
       })
     ).rejects.toThrow(ForbiddenError)
 
-    signInAs(s.user.memberA1, ['member'])
+    signInAs(s.user.memberA1)
     const unchanged = await trip({ id: s.trip.draftA1.id })
     expect(unchanged.reimbursementStatus).toEqual('NOT_REQUESTED')
   })

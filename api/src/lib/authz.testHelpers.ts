@@ -1,17 +1,21 @@
-// Phase 0 shape. Update it in Phase 2 (2.1) to match the new CurrentUser type.
-export const signInAs = (
-  u: {
-    id: number
-    clerkId: string | null
-    organizationId: number
-    status: string
-  },
-  clerkRoles: string[] = []
-) =>
+// Signs in a scenario user the way getCurrentUser would see them (roles from the database).
+export const signInAs = (u: {
+  id: number
+  clerkId: string | null
+  organizationId: number
+  role: 'ADMIN' | 'MEMBER' | null
+  isSuperuser: boolean
+  status: string
+}) =>
   mockCurrentUser({
     id: u.clerkId,
     dbUserId: u.id,
     organizationId: u.organizationId,
+    role: u.role,
+    isSuperuser: u.isSuperuser,
     status: u.status,
-    roles: u.status === 'ACTIVE' ? clerkRoles : [],
+    roles:
+      u.status === 'ACTIVE'
+        ? [u.role?.toLowerCase(), u.isSuperuser && 'superuser'].filter(Boolean)
+        : [],
   })

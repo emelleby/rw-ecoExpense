@@ -56,5 +56,13 @@ describe('getCurrentUser', () => {
     ])
   })
 
+  scenario('authz', 'roles come from the database, not Clerk', async () => {
+    const result = await currentUserFor('clerk_memberA1', {
+      metadata: { roles: ['admin'] },
+    })
+
+    expect(result.roles).toEqual(['member'])
+  })
+
   // <slices>
 })
