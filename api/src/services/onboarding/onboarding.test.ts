@@ -100,5 +100,13 @@ describe('access', () => {
     ).rejects.toThrow(ForbiddenError)
   })
 
+  scenario('authz', 'an active member cannot create another organization (until Phase M)', async (s) => {
+    signInAs(s.user.memberA1)
+
+    await expect(
+      onboardCreateOrganization({ input: newOrg })
+    ).rejects.toThrow(ForbiddenError)
+  })
+
   // <slices>
 })

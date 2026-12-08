@@ -43,7 +43,9 @@ export const myMembership:QueryResolvers['myMembership'] = () =>
 
 export const onboardCreateOrganization: MutationResolvers['onboardCreateOrganization'] =
   async ({ input }) => {
-    const profile = await profileFromClerk(context.currentUser.id as string)
+    const clerkId = context.currentUser.id as string
+    await assertNoMembership(clerkId)
+    const profile = await profileFromClerk(clerkId)
     const org = await createOrganization({ input })
     await db.user.create({
       data: {
