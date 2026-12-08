@@ -8,7 +8,7 @@ import { v4 as uuidv4 } from 'uuid'
 
 import { SyntaxError } from '@redwoodjs/graphql-server'
 
-import { assertExpenseEditable, readableByMe } from 'src/lib/authz'
+import { assertExpenseEditable, me, readableByMe } from 'src/lib/authz'
 import { db } from 'src/lib/db'
 import { logger } from 'src/lib/logger'
 import { storage, bucketName } from 'src/lib/storage'
@@ -46,6 +46,7 @@ export const createReceipt: MutationResolvers['createReceipt'] = async ({
 export const createUploadUrl: MutationResolvers['createUploadUrl'] = async ({
   contentType,
 }) => {
+  me()
   const isAllowed =
     contentType.startsWith('image/') || contentType === 'application/pdf'
   if (!isAllowed) {

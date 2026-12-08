@@ -92,6 +92,7 @@ describe('createUploadUrl', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     mockBucket.mockReturnValue({ file })
+    mockCurrentUser({ dbUserId: 1, status: 'ACTIVE' })
   })
 
   it('returns a signed upload URL and public URL for an image', async () => {
@@ -428,6 +429,15 @@ describe('access', () => {
         }),
       })
     ).rejects.toThrow('Cannot modify a trip that is pending')
+  })
+
+  scenario('authz', 'a pending user cannot get an upload link', async (s) => {
+    signInAs(s.user.pendingA)
+    mockFile.getSignedUrl.mockResolvedValueOnce(['https://signed.url/put'])
+
+    await expect(createUploadUrl({ contentType: 'image/png' })).rejects.toThrow(
+      'Your membership is not active'
+    )
   })
 
   // <slices>
