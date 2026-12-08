@@ -21,7 +21,7 @@ const uniqueConstraintMessage = (target: unknown): string => {
   return 'An organization with this registration number or name already exists.'
 }
 
-const handleUniqueConstraintError = (error: unknown): never => {
+export const handleUniqueConstraintError =(error: unknown): never => {
   if (
     error instanceof Prisma.PrismaClientKnownRequestError &&
     error.code === 'P2002'

@@ -5,7 +5,7 @@ import { ForbiddenError } from '@redwoodjs/graphql-server'
 
 import { db } from 'src/lib/db'
 
-import { createOrganization } from '../organizations/organizations'
+import { handleUniqueConstraintError } from '../organizations/organizations'
 
 // Name and email come from Clerk, never from the browser
 const profileFromClerk = async (clerkId: string) => {
@@ -45,17 +45,19 @@ export const onboardCreateOrganization: MutationResolvers['onboardCreateOrganiza
   async ({ input }) => {
     const clerkId = context.currentUser.id as string
     await assertNoMembership(clerkId)
-    const profile = await profileFromClerk(clerkId)
-    const org = await createOrganization({ input })
-    await db.user.create({
-      data: {
-        ...profile,
-        organizationId: org.id,
-        role: 'ADMIN',
-        status: 'ACTIVE',
-      },
-    })
-    return org
+    // One nested create: the organization and its admin exist together or not at all
+    const admin = await db.user
+      .create({
+        data: {
+          ...(await profileFromClerk(clerkId)),
+          role: 'ADMIN',
+          status: 'ACTIVE',
+          Organization: { create: input },
+        },
+        select: { Organization: true },
+      })
+      .catch(handleUniqueConstraintError)
+    return admin.Organization
   }
 
 export const requestToJoinOrganization: MutationResolvers['requestToJoinOrganization'] =

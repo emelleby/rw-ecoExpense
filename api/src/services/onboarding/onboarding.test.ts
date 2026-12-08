@@ -1,9 +1,12 @@
+import { clerkClient } from '@clerk/express'
+
 import { ForbiddenError } from '@redwoodjs/graphql-server'
 
 import { getCurrentUser } from 'src/lib/auth'
 
 import { signInAs } from '../../lib/authz.testHelpers'
 
+import { organizations } from '../organizations/organizations'
 import { user } from '../users/users'
 
 import {
@@ -150,6 +153,24 @@ describe('access', () => {
     ).rejects.toThrow()
 
     expect(await myMembership()).toBeNull()
+  })
+
+  scenario('authz', 'if creating the user fails, no organization is created', async (s) => {
+    signInNew()
+    // The Clerk email is already used by another user row
+    jest.mocked(clerkClient.users.getUser).mockResolvedValueOnce({
+      username: null,
+      primaryEmailAddressId: 'e',
+      emailAddresses: [{ id: 'e', emailAddress: 'adminA@example.com' }],
+    } as never)
+
+    await expect(onboardCreateOrganization({ input: newOrg })).rejects.toThrow()
+
+    signInAs(s.user.superuser)
+    expect((await organizations()).map((o) => o.name).sort()).toEqual([
+      'Org A',
+      'Org B',
+    ])
   })
 
   // <slices>
