@@ -69,6 +69,9 @@ const Routes = () => {
       <PrivateSet wrap={(props) => <TasksLayout {...props} title="Tasks" />} whileLoadingPage={LoaderSpinner} unauthenticated="homey" roles={['superuser']}>
         <Route path="/admin/tasks" page={TasksPage} name="tasks" />
       </PrivateSet>
+      <PrivateSet wrap={(props) => <AppshellLayout {...props} title="Manage users" />} whileLoadingPage={PageLoading} unauthenticated="homey" roles={['superuser']}>
+        <Route path="/admin/manage-users" page={SuperuserManageUsersPage} name="manageUsers" />
+      </PrivateSet>
       <PrivateSet wrap={(props) => <ScaffoldLayout {...props} title="Organizations" titleTo="organizations" buttonLabel="New Organization" buttonTo="newOrganization" />} whileLoadingPage={LoaderSpinner} unauthenticated="homey" roles={['superuser']}>
         <Route path="/admin/organizations/new" page={OrganizationNewOrganizationPage} name="newOrganization" />
         <Route path="/admin/organizations/{id:Int}/edit" page={OrganizationEditOrganizationPage} name="editOrganization" />

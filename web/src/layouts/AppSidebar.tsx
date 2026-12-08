@@ -1,6 +1,7 @@
 import * as React from 'react'
 
 // import { UserButton } from '@clerk/clerk-react'
+import { useApolloClient } from '@apollo/client'
 import {
   AudioWaveform,
   Home,
@@ -17,17 +18,15 @@ import {
   FolderOpenDot,
   FlaskRound,
   User2Icon,
-  UserCircle
+  UserCircle,
 } from 'lucide-react'
 
 import { NavLink, Link, routes } from '@redwoodjs/router'
 import { useLocation } from '@redwoodjs/router'
-import { useApolloClient } from '@apollo/client'
-
-import { QUERY as EXPENSES_QUERY } from 'src/components/Expense/ExpensesCell/ExpensesCell'
-import { QUERY as NEW_EXPENSE_QUERY } from 'src/components/Expense/NewExpenseCell/NewExpenseCell'
 
 import { useAuth } from 'src/auth'
+import { QUERY as EXPENSES_QUERY } from 'src/components/Expense/ExpensesCell/ExpensesCell'
+import { QUERY as NEW_EXPENSE_QUERY } from 'src/components/Expense/NewExpenseCell/NewExpenseCell'
 import { NavMain } from 'src/components/NavMain'
 import { NavProjects } from 'src/components/NavProjects'
 import { TeamSwitcher } from 'src/components/TeamSwitcher'
@@ -117,6 +116,10 @@ const data = {
         {
           title: 'Test',
           url: 'test',
+        },
+        {
+          title: 'Manage users',
+          url: 'manageUsers',
         },
         {
           title: 'Organizations',
@@ -232,7 +235,9 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           )}
         </SidebarMenu>
         <UserSidebarGroupCell />
-        {hasRole('admin') && <NavMain items={data.navMain} />}
+        {(hasRole('admin') || hasRole('superuser')) && (
+          <NavMain items={data.navMain} />
+        )}
         {/* <NavProjects projects={data.projects} /> */}
       </SidebarContent>
       <SidebarFooter>
