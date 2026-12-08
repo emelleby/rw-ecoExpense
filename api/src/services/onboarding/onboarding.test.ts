@@ -1,4 +1,8 @@
+import { ForbiddenError } from '@redwoodjs/graphql-server'
+
 import { getCurrentUser } from 'src/lib/auth'
+
+import { signInAs } from '../../lib/authz.testHelpers'
 
 import { user } from '../users/users'
 
@@ -86,6 +90,14 @@ describe('access', () => {
     await requestToJoinOrganization({ organizationId: s.organization.A.id })
 
     expect((await seenAs('clerk_new')).roles).toEqual([])
+  })
+
+  scenario('authz', 'an active member cannot ask to join another organization (until Phase M)', async (s) => {
+    signInAs(s.user.memberA1)
+
+    await expect(
+      requestToJoinOrganization({ organizationId: s.organization.B.id })
+    ).rejects.toThrow(ForbiddenError)
   })
 
   // <slices>

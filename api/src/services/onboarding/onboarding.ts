@@ -1,6 +1,8 @@
 import { clerkClient } from '@clerk/express'
 import type { QueryResolvers, MutationResolvers } from 'types/graphql'
 
+import { ForbiddenError } from '@redwoodjs/graphql-server'
+
 import { db } from 'src/lib/db'
 
 import { createOrganization } from '../organizations/organizations'
@@ -29,7 +31,14 @@ const membershipOf = async (clerkId: string) => {
   return u && { status: u.status, role: u.role, organization: u.Organization }
 }
 
-export const myMembership: QueryResolvers['myMembership'] = () =>
+// ponytail: until Phase M a user holds one membership, whatever its status
+const assertNoMembership = async (clerkId: string) => {
+  if (await membershipOf(clerkId)) {
+    throw new ForbiddenError('You already belong to an organization')
+  }
+}
+
+export const myMembership:QueryResolvers['myMembership'] = () =>
   membershipOf(context.currentUser.id as string)
 
 export const onboardCreateOrganization: MutationResolvers['onboardCreateOrganization'] =
@@ -50,6 +59,7 @@ export const onboardCreateOrganization: MutationResolvers['onboardCreateOrganiza
 export const requestToJoinOrganization: MutationResolvers['requestToJoinOrganization'] =
   async ({ organizationId }) => {
     const clerkId = context.currentUser.id as string
+    await assertNoMembership(clerkId)
     await db.user.create({
       data: { ...(await profileFromClerk(clerkId)), organizationId },
     })
