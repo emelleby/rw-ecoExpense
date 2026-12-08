@@ -6,7 +6,7 @@ import type {
 
 import { getConversionRate } from 'src/lib/currency'
 import { hasRole } from 'src/lib/auth'
-import { writableByMe } from 'src/lib/authz'
+import { assertTripReadable, writableByMe } from 'src/lib/authz'
 import { db } from 'src/lib/db'
 import { ForbiddenError } from '@redwoodjs/graphql-server'
 
@@ -14,13 +14,7 @@ export const trips: QueryResolvers['trips'] = () => {
   return db.trip.findMany({ where: writableByMe('trip') })
 }
 
-export const trip: QueryResolvers['trip'] = async ({ id }) => {
-  const currentUser = context.currentUser
-  const trip = await db.trip.findUnique({
-    where: { id, userId: currentUser.dbUserId },
-  })
-  return trip
-}
+export const trip: QueryResolvers['trip'] = ({ id }) => assertTripReadable(id)
 
 export const topTripsByUser: QueryResolvers['topTripsByUser'] = () => {
   return db.trip.findMany({

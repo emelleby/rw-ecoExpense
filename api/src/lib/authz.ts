@@ -1,5 +1,9 @@
 import { ForbiddenError } from '@redwoodjs/graphql-server'
 
+import { db } from 'src/lib/db'
+
+const NOT_FOUND = 'Not found' // same message for "missing" and "not yours": do not leak which ids exist
+
 // Shared access rules (docs/auth-hardening-plan.md §2.3). Covered through the service tests.
 
 export const me = () => {
@@ -22,4 +26,17 @@ const IN_ORG = {
 export const writableByMe = (model: keyof typeof IN_ORG) => {
   const u = me()
   return { AND: [IN_ORG[model](u.organizationId), { userId: u.dbUserId }] }
+}
+
+/** Prisma `where` for records a user may READ in the active organization: own, or all if admin. */
+export const readableByMe = (model: keyof typeof IN_ORG) => {
+  const u = me()
+  const inOrg = IN_ORG[model](u.organizationId)
+  return u.role === 'ADMIN' ? inOrg : { AND: [inOrg, { userId: u.dbUserId }] }
+}
+
+export const assertTripReadable = async (tripId: number) => {
+  const trip = await db.trip.findFirst({ where: { id: tripId, ...readableByMe('trip') } })
+  if (!trip) throw new ForbiddenError(NOT_FOUND)
+  return trip
 }

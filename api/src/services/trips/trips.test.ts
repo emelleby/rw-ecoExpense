@@ -363,5 +363,11 @@ describe('access', () => {
     )
   })
 
+  scenario('authz', "a member cannot read another member's trip", async (s) => {
+    signInAs(s.user.memberA2)
+
+    await expect(trip({ id: s.trip.draftA1.id })).rejects.toThrow(ForbiddenError)
+  })
+
   // <slices>
 })
