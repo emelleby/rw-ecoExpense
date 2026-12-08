@@ -4,6 +4,8 @@ import type {
   ExpenseRelationResolvers,
 } from 'types/graphql'
 
+import { ForbiddenError } from '@redwoodjs/graphql-server'
+
 import {
   assertExpenseEditable,
   assertExpenseReadable,
@@ -66,6 +68,28 @@ const secondaryCurrencyFields = async (
   }
 }
 
+/**
+ * A receipt URL sent by the client is stored only if it is a fresh upload (moved out of
+ * `receipts/pending/` here) or the file this expense already has. Anything else could be
+ * another user's file, which deleting the expense would then remove.
+ */
+const receiptWithStoredUrl = async <T extends { url: string }>(
+  receipt: T,
+  expenseId?: number
+) => {
+  // ponytail: finalizePendingReceipt returns the URL unchanged unless it was a real pending upload
+  const url = await finalizePendingReceipt(receipt.url)
+  if (url !== receipt.url) return { ...receipt, url }
+
+  const current = expenseId
+    ? await db.receipt.findUnique({ where: { expenseId } })
+    : null
+  if (current?.url !== receipt.url) {
+    throw new ForbiddenError('Upload the receipt again')
+  }
+  return receipt
+}
+
 export const expenses: QueryResolvers['expenses'] = () => {
   return db.expense.findMany({
     where: writableByMe('expense'),
@@ -87,9 +111,7 @@ export const createExpense: MutationResolvers['createExpense'] = async ({
 
   // Move freshly uploaded receipts out of the pending prefix (orphan
   // cleanup) and store the permanent URL
-  const receiptData = receipt
-    ? { ...receipt, url: await finalizePendingReceipt(receipt.url) }
-    : undefined
+  const receiptData = receipt ? await receiptWithStoredUrl(receipt) : undefined
 
   const data = {
     ...expenseData,
@@ -134,7 +156,7 @@ export const updateExpense: MutationResolvers['updateExpense'] = async ({
   if (expenseData.tripId) await assertTripEditable(expenseData.tripId)
 
   const receiptData = receipt
-    ? { ...receipt, url: await finalizePendingReceipt(receipt.url) }
+    ? await receiptWithStoredUrl(receipt, id)
     : undefined
 
   // Fall back to the stored values on a partial update; an expense moved

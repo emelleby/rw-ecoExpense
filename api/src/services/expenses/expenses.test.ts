@@ -1,3 +1,11 @@
+jest.mock('src/lib/storage', () => {
+  const file = { copy: jest.fn(async () => [{}]), delete: jest.fn(async () => [{}]) }
+  return {
+    storage: { bucket: () => ({ file: () => file }) },
+    bucketName: 'ecoexpense-receipts',
+  }
+})
+
 import { Prisma } from '@prisma/client'
 
 import { ForbiddenError } from '@redwoodjs/graphql-server'
@@ -269,6 +277,64 @@ describe('access', () => {
         input: { tripId: s.trip.pendingA1.id },
       })
     ).rejects.toThrow('Cannot modify a trip that is pending')
+  })
+
+  scenario('authz', "a member cannot attach another receipt's file to their expense", async (s) => {
+    signInAs(s.user.memberB)
+    const a1File = {
+      url: 'https://storage.googleapis.com/ecoexpense-receipts/receipts/a1.pdf',
+      fileName: 'a1.pdf',
+      fileType: 'application/pdf',
+    }
+
+    await expect(
+      createExpense({
+        input: {
+          ...(newExpense(s.trip.draftB.id, s.expenseCategory.travel.id) as object),
+          receipt: a1File,
+        } as never,
+      })
+    ).rejects.toThrow(ForbiddenError)
+    await expect(
+      updateExpense({ id: s.expense.draftB.id, input: { receipt: a1File } })
+    ).rejects.toThrow(ForbiddenError)
+  })
+
+  scenario('authz', 'the owner keeps their receipt when editing an expense', async (s) => {
+    signInAs(s.user.memberA1)
+
+    const result = await updateExpense({
+      id: s.expense.draftA1.id,
+      input: {
+        amount: 5,
+        receipt: {
+          url: 'https://storage.googleapis.com/ecoexpense-receipts/receipts/a1.pdf',
+          fileName: 'a1.pdf',
+          fileType: 'application/pdf',
+        },
+      },
+    })
+
+    expect(result).toMatchObject({ amount: new Prisma.Decimal(5) })
+  })
+
+  scenario('authz', 'a fresh upload is stored with the new expense', async (s) => {
+    signInAs(s.user.memberA1)
+
+    const result = await createExpense({
+      input: {
+        ...(newExpense(s.trip.draftA1.id, s.expenseCategory.travel.id) as object),
+        receipt: {
+          url: 'https://storage.googleapis.com/ecoexpense-receipts/receipts/pending/new.pdf',
+          fileName: 'new.pdf',
+          fileType: 'application/pdf',
+        },
+      } as never,
+    })
+
+    expect(result.Receipt.url).toEqual(
+      'https://storage.googleapis.com/ecoexpense-receipts/receipts/new.pdf'
+    )
   })
 
   // <slices>
