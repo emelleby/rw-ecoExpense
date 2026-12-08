@@ -115,7 +115,9 @@ describe('access', () => {
   scenario('authz', "a member cannot read another member's expense", async (s) => {
     signInAs(s.user.memberA2)
 
-    expect(await expense({ id: s.expense.draftA1.id })).toEqual(null)
+    await expect(expense({ id: s.expense.draftA1.id })).rejects.toThrow(
+      ForbiddenError
+    )
   })
 
   scenario('authz', "a member cannot add an expense to another member's trip", async (s) => {
@@ -166,6 +168,14 @@ describe('access', () => {
 
     await expect(async () => expenses()).rejects.toThrow(
       'Your membership is not active'
+    )
+  })
+
+  scenario('authz', "an admin can read a member's expense in their organization", async (s) => {
+    signInAs(s.user.adminA)
+
+    expect((await expense({ id: s.expense.draftA1.id })).id).toEqual(
+      s.expense.draftA1.id
     )
   })
 

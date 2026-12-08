@@ -13,7 +13,7 @@ interface ExpenseValidationError {
 
 import { context } from '@redwoodjs/graphql-server'
 
-import { writableByMe } from 'src/lib/authz'
+import { assertExpenseReadable, writableByMe } from 'src/lib/authz'
 import { getConversionRate } from 'src/lib/currency'
 import { db } from 'src/lib/db'
 import { logger } from 'src/lib/logger'
@@ -106,15 +106,8 @@ export const expenses: QueryResolvers['expenses'] = () => {
   })
 }
 
-export const expense: QueryResolvers['expense'] = ({ id }) => {
-  return db.expense.findUnique({
-    where: { id, userId: context.currentUser.dbUserId as number },
-    include: {
-      Receipt: true,
-      Trip: true, // Include the Trip relation
-    },
-  })
-}
+export const expense: QueryResolvers['expense'] = ({ id }) =>
+  assertExpenseReadable(id)
 
 export const createExpense: MutationResolvers['createExpense'] = async ({
   input,

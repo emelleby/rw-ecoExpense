@@ -53,3 +53,12 @@ export const assertTripEditable = async (tripId: number) => {
   }
   return trip
 }
+
+export const assertExpenseReadable = async (id: number) => {
+  const expense = await db.expense.findFirst({
+    where: { id, ...readableByMe('expense') },
+    include: { Receipt: true, Trip: true },
+  })
+  if (!expense) throw new ForbiddenError(NOT_FOUND)
+  return expense
+}
