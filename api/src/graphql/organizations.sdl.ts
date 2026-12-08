@@ -10,7 +10,7 @@ export const schema = gql`
   }
 
   type Query {
-    organizations: [Organization!]! @requireAuth
+    organizations: [Organization!]! @requireSignedIn
     organization(id: Int!): Organization @requireAuth
   }
 

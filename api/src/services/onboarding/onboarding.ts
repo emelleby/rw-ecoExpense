@@ -38,7 +38,7 @@ const assertNoMembership = async (clerkId: string) => {
   }
 }
 
-export const myMembership:QueryResolvers['myMembership'] = () =>
+export const myMembership: QueryResolvers['myMembership'] = () =>
   membershipOf(context.currentUser.id as string)
 
 export const onboardCreateOrganization: MutationResolvers['onboardCreateOrganization'] =
