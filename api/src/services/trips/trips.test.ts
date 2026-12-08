@@ -369,5 +369,43 @@ describe('access', () => {
     await expect(trip({ id: s.trip.draftA1.id })).rejects.toThrow(ForbiddenError)
   })
 
+  scenario('authz', "a user from another organization cannot read a trip", async (s) => {
+    signInAs(s.user.adminB)
+
+    await expect(trip({ id: s.trip.draftA1.id })).rejects.toThrow(ForbiddenError)
+  })
+
+  scenario('authz', 'a pending user cannot read a trip', async (s) => {
+    signInAs(s.user.pendingA)
+
+    await expect(trip({ id: s.trip.draftA1.id })).rejects.toThrow(
+      'Your membership is not active'
+    )
+  })
+
+  scenario('authz', "an admin can read a member's trip in their organization", async (s) => {
+    signInAs(s.user.adminA)
+
+    expect((await trip({ id: s.trip.draftA1.id })).name).toEqual(
+      'memberA1 NOT_REQUESTED'
+    )
+  })
+
+  scenario('authz', "an admin sees trips by the trip's organization, not the owner's", async (s) => {
+    // memberA1 (org A) has a trip on org B's project
+    await db.trip.update({
+      where: { id: s.trip.draftA1.id },
+      data: { projectId: s.project.B.id },
+    })
+
+    signInAs(s.user.adminA)
+    await expect(trip({ id: s.trip.draftA1.id })).rejects.toThrow(ForbiddenError)
+
+    signInAs(s.user.adminB)
+    expect((await trip({ id: s.trip.draftA1.id })).name).toEqual(
+      'memberA1 NOT_REQUESTED'
+    )
+  })
+
   // <slices>
 })
