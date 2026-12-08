@@ -6,11 +6,12 @@ import type {
 
 import { getConversionRate } from 'src/lib/currency'
 import { hasRole } from 'src/lib/auth'
+import { writableByMe } from 'src/lib/authz'
 import { db } from 'src/lib/db'
 import { ForbiddenError } from '@redwoodjs/graphql-server'
 
 export const trips: QueryResolvers['trips'] = () => {
-  return db.trip.findMany({ where: { userId: context.currentUser.dbUserId } })
+  return db.trip.findMany({ where: writableByMe('trip') })
 }
 
 export const trip: QueryResolvers['trip'] = async ({ id }) => {
@@ -22,22 +23,15 @@ export const trip: QueryResolvers['trip'] = async ({ id }) => {
 }
 
 export const topTripsByUser: QueryResolvers['topTripsByUser'] = () => {
-  const currentUser = context.currentUser
-
   return db.trip.findMany({
-    where: {
-      userId: currentUser.dbUserId,
-    },
+    where: writableByMe('trip'),
     take: 5,
   })
 }
 // Added to only fetch trips for the current user
 export const tripsByUser: QueryResolvers['tripsByUser'] = ({ take }) => {
-  const currentUser = context.currentUser
   return db.trip.findMany({
-    where: {
-      userId: currentUser.dbUserId,
-    },
+    where: writableByMe('trip'),
     take: take || undefined,
     orderBy: {
       startDate: 'desc',

@@ -26,170 +26,135 @@ import type { StandardScenario } from './trips.scenarios'
 // https://redwoodjs.com/docs/testing#jest-expect-type-considerations
 
 describe('trips', () => {
-  scenario('returns all trips', async (scenario: StandardScenario) => {
-    mockCurrentUser({ dbUserId: scenario.trip.one.userId })
+  scenario('authz', 'returns all my trips', async (s) => {
+    signInAs(s.user.memberA1)
 
     const result = await trips()
 
-    expect(result.map((t) => t.id)).toEqual([scenario.trip.one.id])
+    expect(result.map((t) => t.id).sort()).toEqual(
+      [s.trip.draftA1.id, s.trip.pendingA1.id].sort()
+    )
   })
 
-  scenario('returns a single trip', async (scenario: StandardScenario) => {
-    mockCurrentUser({ dbUserId: scenario.trip.one.userId })
+  scenario('authz', 'returns a single trip', async (s) => {
+    signInAs(s.user.memberA1)
 
-    const result = await trip({ id: scenario.trip.one.id })
+    const result = await trip({ id: s.trip.draftA1.id })
 
-    expect(result).toEqual(scenario.trip.one)
+    expect(result.name).toEqual('memberA1 NOT_REQUESTED')
   })
 
-  scenario('creates a trip', async (scenario: StandardScenario) => {
-    mockCurrentUser({ dbUserId: scenario.trip.two.userId })
+  scenario('authz', 'creates a trip', async (s) => {
+    signInAs(s.user.memberA1)
 
     const result = await createTrip({
       input: {
         name: 'String',
         startDate: '2024-11-19T23:29:58.047Z',
         endDate: '2024-11-19T23:29:58.047Z',
-        userId: scenario.trip.two.userId,
-        projectId: scenario.trip.two.projectId,
+        projectId: s.project.A.id,
       },
     })
 
     expect(result.name).toEqual('String')
     expect(result.startDate).toEqual(new Date('2024-11-19T23:29:58.047Z'))
     expect(result.endDate).toEqual(new Date('2024-11-19T23:29:58.047Z'))
-    expect(result.userId).toEqual(scenario.trip.two.userId)
+    expect(result.userId).toEqual(s.user.memberA1.id)
   })
 
-  scenario('updates a trip', async (scenario: StandardScenario) => {
-    mockCurrentUser({ dbUserId: scenario.trip.one.userId })
+  scenario('authz', 'updates a trip', async (s) => {
+    signInAs(s.user.memberA1)
 
-    const original = (await trip({ id: scenario.trip.one.id })) as Trip
     const result = await updateTrip({
-      id: original.id,
+      id: s.trip.draftA1.id,
       input: { name: 'String2' },
     })
 
     expect(result.name).toEqual('String2')
   })
 
-  scenario('updates trip isPrivate', async (scenario: StandardScenario) => {
-    mockCurrentUser({ dbUserId: scenario.trip.one.userId })
+  scenario('authz', 'updates trip isPrivate', async (s) => {
+    signInAs(s.user.memberA1)
 
     const result = await updateTrip({
-      id: scenario.trip.one.id,
+      id: s.trip.draftA1.id,
       input: { isPrivate: true },
     })
 
     expect(result.isPrivate).toEqual(true)
 
-    mockCurrentUser({ dbUserId: scenario.trip.one.userId })
-
-    const persisted = (await trip({ id: scenario.trip.one.id })) as Trip
+    const persisted = (await trip({ id: s.trip.draftA1.id })) as Trip
     expect(persisted.isPrivate).toEqual(true)
 
     await updateTrip({
-      id: scenario.trip.one.id,
+      id: s.trip.draftA1.id,
       input: { isPrivate: false },
     })
 
-    const toggledBack = (await trip({ id: scenario.trip.one.id })) as Trip
+    const toggledBack = (await trip({ id: s.trip.draftA1.id })) as Trip
     expect(toggledBack.isPrivate).toEqual(false)
   })
 
-  scenario('deletes a trip', async (scenario: StandardScenario) => {
-    mockCurrentUser({ dbUserId: scenario.trip.one.userId })
+  scenario('authz', 'deletes a trip', async (s) => {
+    signInAs(s.user.memberA1)
+    // A trip with expenses cannot be deleted; clear them first
+    await db.receipt.deleteMany({})
+    await db.expense.deleteMany({ where: { tripId: s.trip.draftA1.id } })
 
-    const original = (await deleteTrip({ id: scenario.trip.one.id })) as Trip
-    const result = await trip({ id: original.id })
+    await deleteTrip({ id: s.trip.draftA1.id })
 
-    expect(result).toEqual(null)
+    expect((await trips()).map((t) => t.id)).toEqual([s.trip.pendingA1.id])
   })
 
-  scenario('creates a share link', async (scenario: StandardScenario) => {
-    mockCurrentUser({ dbUserId: scenario.trip.one.userId })
+  scenario('authz', 'creates a share link', async (s) => {
+    signInAs(s.user.memberA1)
 
-    const result = await createShareLink({ tripId: scenario.trip.one.id })
+    const result = await createShareLink({ tripId: s.trip.draftA1.id })
 
     expect(typeof result.shareToken).toEqual('string')
     expect(result.shareToken?.length).toBeGreaterThan(0)
 
-    const persisted = (await trip({ id: scenario.trip.one.id })) as Trip
+    const persisted = (await trip({ id: s.trip.draftA1.id })) as Trip
     expect(persisted.shareToken).toEqual(result.shareToken)
   })
 
-  scenario(
-    "throws when creating a share link for another user's trip",
-    async (scenario: StandardScenario) => {
-      mockCurrentUser({ dbUserId: scenario.trip.two.userId })
+  scenario('authz', 'revokes a share link', async (s) => {
+    signInAs(s.user.memberA1)
+    await createShareLink({ tripId: s.trip.draftA1.id })
 
-      await expect(
-        createShareLink({ tripId: scenario.trip.one.id })
-      ).rejects.toThrow(ForbiddenError)
-    }
-  )
-
-  scenario('revokes a share link', async (scenario: StandardScenario) => {
-    mockCurrentUser({ dbUserId: scenario.trip.three.userId })
-
-    const result = await revokeShareLink({ tripId: scenario.trip.three.id })
+    const result = await revokeShareLink({ tripId: s.trip.draftA1.id })
 
     expect(result.shareToken).toEqual(null)
 
-    const persisted = (await trip({ id: scenario.trip.three.id })) as Trip
+    const persisted = (await trip({ id: s.trip.draftA1.id })) as Trip
     expect(persisted.shareToken).toEqual(null)
   })
 
-  scenario(
-    "throws when revoking another user's share link",
-    async (scenario: StandardScenario) => {
-      mockCurrentUser({ dbUserId: scenario.trip.two.userId })
+  scenario('authz', 'clears shareToken when trip is marked reimbursed', async (s) => {
+    signInAs(s.user.memberA1)
+    await createShareLink({ tripId: s.trip.draftA1.id })
 
-      await expect(
-        revokeShareLink({ tripId: scenario.trip.three.id })
-      ).rejects.toThrow(ForbiddenError)
-    }
-  )
+    const pending = await updateReimbursementStatus({
+      id: s.trip.draftA1.id,
+      reimbursementStatus: 'PENDING',
+    })
 
-  scenario(
-    'clears shareToken when trip is marked reimbursed',
-    async (scenario: StandardScenario) => {
-      mockCurrentUser({ dbUserId: scenario.trip.three.userId })
+    expect(pending).toEqual(true)
+    expect((await trip({ id: s.trip.draftA1.id })).shareToken).not.toEqual(null)
 
-      const pending = await updateReimbursementStatus({
-        id: scenario.trip.three.id,
-        reimbursementStatus: 'PENDING',
-      })
+    signInAs(s.user.adminA)
+    const reimbursed = await updateReimbursementStatus({
+      id: s.trip.draftA1.id,
+      reimbursementStatus: 'REIMBURSED',
+    })
 
-      expect(pending).toEqual(true)
+    expect(reimbursed).toEqual(true)
 
-      const afterPending = (await trip({
-        id: scenario.trip.three.id,
-      })) as Trip
-      expect(afterPending.shareToken).toEqual('pre-existing-share-token')
-
-      const owner = await db.user.findUnique({
-        where: { id: scenario.trip.three.userId },
-      })
-      mockCurrentUser({
-        organizationId: owner.organizationId,
-        roles: ['admin'],
-      })
-      const reimbursed = await updateReimbursementStatus({
-        id: scenario.trip.three.id,
-        reimbursementStatus: 'REIMBURSED',
-      })
-
-      expect(reimbursed).toEqual(true)
-
-      mockCurrentUser({ dbUserId: scenario.trip.three.userId })
-      const afterReimbursed = (await trip({
-        id: scenario.trip.three.id,
-      })) as Trip
-      expect(afterReimbursed.reimbursementStatus).toEqual('REIMBURSED')
-      expect(afterReimbursed.shareToken).toEqual(null)
-    }
-  )
+    signInAs(s.user.memberA1)
+    const afterReimbursed = (await trip({ id: s.trip.draftA1.id })) as Trip
+    expect(afterReimbursed.reimbursementStatus).toEqual('REIMBURSED')
+    expect(afterReimbursed.shareToken).toEqual(null)
+  })
 
   scenario('returns a trip by share token', async (scenario: StandardScenario) => {
     const result = await sharedTripReport({
@@ -388,6 +353,14 @@ describe('access', () => {
     signInAs(s.user.memberA1)
     const unchanged = await trip({ id: s.trip.draftA1.id })
     expect(unchanged.reimbursementStatus).toEqual('NOT_REQUESTED')
+  })
+
+  scenario('authz', 'a pending user cannot list trips', async (s) => {
+    signInAs(s.user.pendingA)
+
+    await expect(async () => trips()).rejects.toThrow(
+      'Your membership is not active'
+    )
   })
 
   // <slices>
