@@ -9,8 +9,8 @@ import type {
   TypedDocumentNode,
 } from '@redwoodjs/web'
 
-import Users from 'src/components/User/Users'
 import PageLoading from 'src/components/ui/PageLoading'
+import Users from 'src/components/User/Users'
 
 export const QUERY: TypedDocumentNode<
   FindUsersByOrganization,
@@ -37,11 +37,7 @@ export const QUERY: TypedDocumentNode<
 export const Loading = PageLoading
 
 export const Empty = () => {
-  return (
-    <div className="rw-text-center">
-      No users yet.
-    </div>
-  )
+  return <div className="rw-text-center">No users yet.</div>
 }
 
 export const Failure = ({
