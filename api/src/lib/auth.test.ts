@@ -80,5 +80,13 @@ describe('getCurrentUser', () => {
     }
   )
 
+  scenario('authz', 'a deactivated user has no roles', async () => {
+    const result = await currentUserFor('clerk_inactiveA', {
+      metadata: { roles: ['member'] },
+    })
+
+    expect(result).toMatchObject({ roles: [], status: 'INACTIVE' })
+  })
+
   // <slices>
 })
