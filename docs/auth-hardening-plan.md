@@ -19,6 +19,7 @@ Branch `auth-phase-2` was created from `development` for it. It holds this versi
 | Phase 0 (emergency fixes) | **Live in production** (PRs #59, #60) |
 | Phase 1 (membership in the database) | **Live in production** (PRs #61–#63). Backfill run on `dev`, and on `main` by the owner. |
 | Phase 2 (database is trusted, every service checks access) | **Not started.** Split into PRs 2A–2D (section 7) |
+| Phase M (several organizations per user, section 7b) | Not started. After Phase 2, before 3.4 |
 | Phases 3–4 | Not started |
 
 **What the app does today**
@@ -72,12 +73,16 @@ Branch `auth-phase-2` was created from `development` for it. It holds this versi
 | D7 | **Superuser** is a platform-operator flag. It grants access to platform admin (organizations, sectors, expense categories, tasks, role management across orgs). It does **not** grant access to any organization's expenses or trips. A superuser who needs that must also be an admin of that organization (D3). |
 | D8 | The API is **deny by default**. Only `sharedTripReport` is public. |
 | D9 | The work is done **test first** (red → green) at the four agreed seams in section 4. |
+| D10 | A user can belong to **several organizations** (member in one, admin in another). Memberships live in our own `Membership` table, **not in Clerk Organizations**. The API acts in one **active organization** at a time; the user switches it. Built in Phase M (section 7b). Until then a user has one organization. |
 
 ### Glossary
 
 - **Trip** – a set of expenses. In the UI it is also called a *trip report*; it is what a user submits for reimbursement.
 - **Reimbursement request** – a trip whose `reimbursementStatus` is `PENDING`.
-- **Membership** – the user's `organizationId` + `role` + `status` in the `User` table.
+- **Membership** – the user's `organizationId` + `role` + `status`. Until Phase M these are columns on `User`;
+  from Phase M a row in `Membership`, one per organization.
+- **Active organization** – the organization the current request acts in. `currentUser.organizationId`, `role` and
+  `status` always describe the membership in this organization.
 - **Active member** – `status = ACTIVE` and `role` is set.
 - **Pending user** – has requested to join an organization; `status = PENDING`, `role = null`.
 
@@ -114,8 +119,8 @@ This table is the spec. Tests are written from it, one behaviour at a time.
 | Resource / action | Anonymous | Signed in, no membership / pending | Member | Admin | Superuser flag only |
 |---|---|---|---|---|---|
 | List organizations (id, name) | ✗ | ✓ | ✓ | ✓ | ✓ |
-| Create organization (becomes its admin) | ✗ | ✓ (only if no membership yet) | ✗ | ✗ | ✓ (platform admin) |
-| Request to join an organization | ✗ | ✓ (only if no membership yet) | ✗ | ✗ | – |
+| Create organization (becomes its admin) | ✗ | ✓ (only if no membership yet; from Phase M: ✓) | ✗ (from Phase M: ✓) | ✗ (from Phase M: ✓) | ✓ (platform admin) |
+| Request to join an organization | ✗ | ✓ (only if no membership yet; from Phase M: any organization they are not in) | ✗ (from Phase M: ✓) | ✗ (from Phase M: ✓) | – |
 | Update / delete organization | ✗ | ✗ | ✗ | ✗ | ✓ |
 | Trips / expenses / receipts / work entries: read | ✗ | ✗ | own | own + org | ✗ (unless admin of that org) |
 | Trips / expenses / receipts / work entries: create, update, delete | ✗ | ✗ | own, only while trip is `NOT_REQUESTED` or `REJECTED` | own only (same rule) | ✗ |
@@ -299,6 +304,10 @@ Expect old tests to break: some call `mockCurrentUser` without a `status`, and s
 without one (the default is now `PENDING`). Give them an active user. Existing `signInAs(u, roles)` calls lose the
 second argument.
 
+`organizationId`, `role` and `status` describe **the active organization's membership** (D10). Today that is the
+only membership. Phase M changes only where `getCurrentUser` reads them from; services and tests that use `me()` do
+not change. Keep it that way: no service reads `User.organizationId` / `User.role` / `User.status` directly.
+
 A user who is superuser but has no organization role cannot use the app's pages (`Routes.tsx` requires `admin` or
 `member`). Today no such user exists; do not create one with `makeSuperuser`.
 
@@ -391,8 +400,8 @@ Slices:
 2. `'the new user's name and email come from Clerk, not the browser'` — `myMembership` / `user` shows Clerk's email.
 3. `'a new user can ask to join an organization'` — `myMembership` → `status: 'PENDING'`, `role: null`.
 4. `'a user waiting to join has no roles'` — seam B → `roles: []`.
-5. `'an active member cannot ask to join another organization'`.
-6. `'an active member cannot create another organization'`.
+5. `'an active member cannot ask to join another organization'` (**temporary, until Phase M**).
+6. `'an active member cannot create another organization'` (**temporary, until Phase M**).
 7. `'a deactivated user cannot ask to join again'`.
 8. `'a user waiting to join can cancel and then join another organization'`.
 9. `'if creating the organization fails, no user is created'` — duplicate `regnr` → error, and `myMembership` is still `null`.
@@ -406,7 +415,10 @@ Decisions for this step (proposed in the Phase 2 review; the owner should confir
 - `cancelJoinRequest` **deletes** the `PENDING` user row (the same as `rejectJoinRequest` in 3.4). Afterwards
   `myMembership` is `null`. It refuses anyone who is not `PENDING`.
 - A `PENDING` user **cannot** call `onboardCreateOrganization`. They cancel first (slice 8 shows the path). Add the
-  slice `'a user waiting to join cannot create an organization'`.
+  slice `'a user waiting to join cannot create an organization'` (**temporary, until Phase M**).
+
+Slices 5, 6 and the one above exist only because `User` can hold one organization. Name them with
+`(until Phase M)` in the test name so Phase M can find and delete them.
 
 Remove in this step, with their tests (deleting tests of removed mutations is expected):
 
@@ -458,25 +470,39 @@ export const isOrgAdmin = (organizationId: number) => {
   return u.role === 'ADMIN' && u.organizationId === organizationId
 }
 
-/** Prisma `where` for records a user may READ: own, or whole org if admin. */
-export const readableByMe = () => {
-  const u = me()
-  return u.role === 'ADMIN'
-    ? { User: { organizationId: u.organizationId } }
-    : { userId: u.dbUserId }
+/**
+ * Where a user-owned record gets its organization from: the RECORD's organization (via its project or customer),
+ * never the owner's. A user can be in several organizations (D10), so the owner's organization says nothing about
+ * which organization a trip belongs to.
+ */
+const IN_ORG = {
+  trip: (o: number) => ({ Project: { organizationId: o } }),
+  expense: (o: number) => ({ Trip: { Project: { organizationId: o } } }),
+  workEntry: (o: number) => ({
+    OR: [{ project: { organizationId: o } }, { customer: { organizationId: o } }],
+  }),
 }
 
-/** Prisma `where` for records a user may WRITE: always only their own. */
-export const writableByMe = () => ({ userId: me().dbUserId })
+/** Prisma `where` for records a user may READ in the active organization: own, or all if admin. */
+export const readableByMe = (model: keyof typeof IN_ORG) => {
+  const u = me()
+  const inOrg = IN_ORG[model](u.organizationId)
+  return u.role === 'ADMIN' ? inOrg : { AND: [inOrg, { userId: u.dbUserId }] }
+}
+
+/** Prisma `where` for records a user may WRITE in the active organization: always only their own. */
+export const writableByMe = (model: keyof typeof IN_ORG) => ({
+  AND: [IN_ORG[model](me().organizationId), { userId: me().dbUserId }],
+})
 
 export const assertTripReadable = async (tripId: number) => {
-  const trip = await db.trip.findFirst({ where: { id: tripId, ...readableByMe() } })
+  const trip = await db.trip.findFirst({ where: { id: tripId, ...readableByMe('trip') } })
   if (!trip) throw new ForbiddenError(NOT_FOUND)
   return trip
 }
 
 export const assertTripEditable = async (tripId: number) => {
-  const trip = await db.trip.findFirst({ where: { id: tripId, ...writableByMe() } })
+  const trip = await db.trip.findFirst({ where: { id: tripId, ...writableByMe('trip') } })
   if (!trip) throw new ForbiddenError(NOT_FOUND)
   if (!['NOT_REQUESTED', 'REJECTED'].includes(trip.reimbursementStatus)) {
     throw new ForbiddenError(`Cannot modify a trip that is ${trip.reimbursementStatus.toLowerCase()}`)
@@ -486,7 +512,7 @@ export const assertTripEditable = async (tripId: number) => {
 
 export const assertExpenseReadable = async (id: number) => { /* same pattern on db.expense */ }
 export const assertExpenseEditable = async (id: number) => {
-  /* findFirst({ where: { id, ...writableByMe() } }) then assertTripEditable(expense.tripId) */
+  /* findFirst({ where: { id, ...writableByMe('expense') } }) then assertTripEditable(expense.tripId) */
 }
 
 export const assertSameOrgUser = async (userId: number) => {
@@ -508,8 +534,10 @@ export const audit = (action: string, targetType: string, targetId: string | num
   })
 ```
 
-`readableByMe()` uses the relation name as it appears in `schema.prisma` (`User` on `Trip` and `Expense`,
-`user` on `WorkEntry`). Check the model before using it and adapt.
+`IN_ORG` uses the relation names as they appear in `schema.prisma` today (`Trip.Project`, `Expense.Trip`,
+`WorkEntry.project` / `WorkEntry.customer`). Check the model before using it and adapt. In the 2.4 table,
+`readableByMe()` / `writableByMe()` mean the call with the matching model name; receipts use
+`{ Expense: readableByMe('expense') }`.
 
 ### 2.4 Every service applies the access matrix — seam A
 
@@ -523,6 +551,10 @@ in this order, skipping any that do not apply:
 5. **Locked trip:** the owner cannot change anything on a `PENDING`, `REIMBURSED` or `RECEIVED` trip, and can on `REJECTED`.
 6. **Input cannot pick the owner:** `userId` / `organizationId` in `input` are ignored.
 7. **The owner can still do it:** one protecting test for the normal case, if none exists yet.
+
+Also write, once, in `trips`: `'an admin sees trips by the trip's organization, not the owner's'`. In the scenario,
+give `memberA1` a trip on a project of org B. `adminA` must not see it, and `adminB` must. (The schema already
+allows this today.)
 
 Phase 0 tests already cover some of these; do not duplicate them, just keep them green.
 
@@ -539,7 +571,7 @@ Phase 0 tests already cover some of these; do not duplicate them, just keep them
 | | `createExpense` | `assertTripEditable(input.tripId)`; `userId` from `me()` | 5, 6 |
 | | `updateExpense`, `deleteExpense` | `assertExpenseEditable`; if `tripId` changes also `assertTripEditable(input.tripId)` | 1, 4 (write refused), 5 (incl. `REJECTED` editable, `RECEIVED` locked) |
 | | remove `validateTripStatus` | replaced by `assertTripEditable` | – |
-| `receipts` | `receipts`, `receipt` | `where: { Expense: readableByMe() }` | 1, 3, 4 (read) |
+| `receipts` | `receipts`, `receipt` | `where: { Expense: readableByMe('expense') }` | 1, 3, 4 (read) |
 | | `createReceipt`, `updateReceipt`, `deleteReceipt` | `assertExpenseEditable(expenseId)`; never use the client URL | 4 (write refused), 5 |
 | | `createUploadUrl` | `me()` | 3 |
 | | `createExpense` / `updateExpense` receipt URL (open from Phase 0) | accept only a new upload under `receipts/pending/`, or the expense's current URL | `'a member cannot attach another receipt's file to their expense'` |
@@ -699,6 +731,132 @@ works in the browser.
 
 ---
 
+## 7b. Phase M – Several organizations per user
+
+Goal (D10): a user can be a member of one organization and admin of another, create an organization at any time,
+ask to join more, and switch between them. Do it **after Phase 2** and **before 3.4** (3.4's mutations act on a
+membership). 3.1 can go before or after. One PR for the API (M1), one for the web (M2), plus the clean-up migration
+(M3) once M1–M2 are live.
+
+### Why not Clerk Organizations
+
+Decided with the owner on 2026-12-08:
+
+- In Clerk, users can ask to join only through verified email domains ("automatic suggestion"), and admins approve
+  only inside Clerk's `<OrganizationSwitcher />`. Our flow is "list organizations, ask to join one, admin approves"
+  (D5, D6), and users have Gmail-type addresses.
+- Clerk would hold memberships and roles again, against D1. That needs webhook sync to the database and brings back
+  the drift the backfill cleaned up.
+- The move to a Clerk production instance (section 11) would also have to relink organization ids.
+
+Clerk stays identity only. Email invitations, if wanted, are a separate follow-up (section 11).
+
+### The active organization
+
+Stored in a new column `User.activeOrganizationId` (nullable). Rules:
+
+1. Creating an organization makes it active.
+2. `switchOrganization(organizationId)` makes it active; allowed only for an `ACTIVE` membership. So "the last one
+   the user used" is whatever is stored.
+3. Approving a join request makes that organization active **only if the user has no usable active organization**.
+   Otherwise the new one appears in the switcher; an admin's approval must not move someone mid-work.
+4. When `getCurrentUser` finds that the stored organization is not an `ACTIVE` membership any more (deactivated,
+   removed), it falls back to the first organization the user created where they are `ADMIN`, then to their oldest
+   `ACTIVE` membership. It does not write the fallback (no writes in the read path); the next switch or create does.
+5. A user with no `ACTIVE` membership gets `organizationId: null`, `role: null`, `roles: []`, and `status: 'PENDING'`
+   if any request is waiting (so the onboarding page shows "waiting for approval"), else `null`.
+
+Two browser tabs share the active organization. Accepted: the alternative (an organization header on every request)
+needs a custom Apollo link and is not worth it now.
+
+### Schema (follow `docs/database-workflow.md`: expand now, contract later)
+
+```prisma
+model Membership {
+  id             Int          @id @default(autoincrement())
+  userId         Int
+  User           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organizationId Int
+  Organization   Organization @relation(fields: [organizationId], references: [id])
+  role           USER_ROLE?
+  status         USER_STATUS  @default(PENDING)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([userId, organizationId])
+  @@index([organizationId, status])
+}
+```
+
+Add the back-relations (`Membership Membership[]`) on `User` and `Organization`.
+
+- **M1 migration (expand):** create `Membership`; add `User.activeOrganizationId`; copy one row per user
+  (`insert into "Membership" ("userId", "organizationId", role, status) select id, "organizationId", role, status from "User"`);
+  set `activeOrganizationId = organizationId` for `ACTIVE` users. Make `User.organizationId` nullable. Keep the old
+  columns; nothing reads them after M1.
+- Check after migrating `dev` and `main`: the number of `Membership` rows equals the number of `User` rows with an
+  `organizationId`.
+- **M3 migration (contract), a later PR once M1–M2 are live:** drop `User.organizationId`, `User.role`,
+  `User.status`. Rolling back code past M1 after this is impossible; that is why it waits.
+- `isSuperuser` and bank/profile details stay on `User` (they are about the person, not a membership).
+
+### API (M1) — seams A, B, C
+
+- `getCurrentUser` reads the active membership (rules above). `CurrentUser` keeps its shape; only the source
+  changes (2.1 prepared this).
+- `myMembership` becomes `myMemberships: [Membership!]! @requireSignedIn` (each with organization, role, status).
+  Update the seam C list from 2.2.
+- `switchOrganization(organizationId: Int!): Membership! @requireSignedIn` (add to the seam C list).
+- `onboardCreateOrganization`: any signed-in user, any time. Creates the organization, an `ADMIN`/`ACTIVE`
+  membership, and makes it active, in one transaction. Rename it `createMyOrganization` if the web is touched anyway.
+- `requestToJoinOrganization(organizationId)`: refused if a membership with that organization already exists (any
+  status). `cancelJoinRequest(organizationId: Int!)` deletes the `PENDING` membership.
+- Approval (`updateUserStatus`, later 3.4's `approveJoinRequest`) acts on the membership in the **admin's active
+  organization**, then applies rule 3.
+- `users.ts`: `usersByOrganization`, `assertCanManage`, `Organization.users` go through `Membership`.
+- `canSeePrivate` (2.5) and `assertSameOrgUser` (2.3): the target must have a membership in the caller's **active**
+  organization; `root.organizationId` no longer says where a user belongs.
+- Delete the `(until Phase M)` tests from 2.1b and the checks they protect.
+
+Fixtures: in `authz.scenarios.ts`, add a `Membership` row for every user, and a user `multi` who is `ACTIVE`
+`MEMBER` of A and `ACTIVE` `ADMIN` of B, active organization A.
+
+Slices, in this order:
+
+1. `'an active member can create a second organization, which becomes active'` — seam B: new `organizationId`, `roles: ['admin']`.
+2. `'an active member can ask to join another organization and keeps working in their current one'` — seam B unchanged.
+3. `'a user cannot ask twice to join the same organization'`.
+4. `'a user can switch to an organization where they are an active member'` — seam B gives that organization and role.
+5. `'a user cannot switch to an organization where they are waiting or not a member'`.
+6. `'a user is admin in one organization and only a member in another'` — `multi` active in A cannot approve join requests; after switching to B they can.
+7. `'switching organizations changes which trips an admin sees'` — `multi` in B sees org B's trips, in A only their own.
+8. `'approving a join request makes it the active organization only if the user had none'` — two cases.
+9. `'a user whose active organization was deactivated falls back to the organization they created'` — seam B.
+10. `'deactivating a member in one organization leaves their other memberships alone'`.
+11. `'cancelling a join request leaves the user's other memberships alone'`.
+
+### Web (M2) — manual check
+
+- Organization switcher in `AppSidebar.tsx` (shadcn `DropdownMenu`): lists `ACTIVE` memberships from
+  `myMemberships`, calls `switchOrganization`, then `await reauthenticate()`, clears the Apollo cache (data from the
+  old organization must not show), and navigates home.
+- "Create organization" and "Join an organization" in the switcher menu, reachable after onboarding. Reuse
+  `NewOrganization` (onboarding mode) and `OnboardingCell` on a route inside the signed-in set.
+- Show waiting requests with "Cancel request".
+- Manual: create a second organization; ask to join a third; switch; check that each organization shows its own
+  trips, projects and users, and that the admin menu shows only where you are admin.
+
+### Phase M done when
+
+- [ ] All slices green, each seen red first; seam C lists updated.
+- [ ] No service or resolver reads `User.organizationId`, `User.role` or `User.status`
+      (`grep -rn "organizationId" api/src/services` reviewed).
+- [ ] Migration checked on `dev` and `main` (row counts above).
+- [ ] Manual checks above done.
+- [ ] M3 (contract migration) planned as its own PR.
+
+---
+
 ## 8. Phase 3 – Server-owned flows
 
 ### 3.1 Reimbursement review — seam A, then seam C
@@ -775,6 +933,8 @@ Covered by 2.4 (slice 4 for trips/expenses). Web: hide edit/delete controls for 
 ### 3.3 Onboarding — moved to 2.1b
 
 ### 3.4 User and membership management — seam A, then seam C
+
+Built on Phase M: every mutation below acts on the target's `Membership` in the admin's **active organization**.
 
 Replace the old user mutations in `api/src/graphql/users.sdl.ts` (`updateUserRole` and `createUser` went in 2.1b):
 
@@ -853,8 +1013,10 @@ No new behaviour, so no new tests. The whole suite must stay green after each it
 | 4 | PR 2A (roles from the database). Last backfill right before it reaches `master`. | **Next** |
 | 5 | PR 2B (onboarding, directives) and PR 2C (service access), in either order | |
 | 6 | PR 2D (closed shared report, graph) | |
-| 7 | Phase 3 PRs (reimbursement review, user management). Can be split. | |
-| 8 | Phase 4 cleanup, and the Clerk metadata removal one week after step 6 (all of Phase 2 live). | |
+| 7 | Phase M: M1 (API + expand migration), M2 (web switcher). 3.1 may go before this. | |
+| 8 | Phase 3 PRs (reimbursement review, then user management 3.4, which needs Phase M). Can be split. | |
+| 9 | M3 contract migration, once M1–M2 are live and checked. | |
+| 10 | Phase 4 cleanup, and the Clerk metadata removal one week after step 6 (all of Phase 2 live). | |
 
 Every PR description lists the slices it adds (test names). A reviewer checks that each behaviour change
 in the diff has a matching test.
@@ -866,10 +1028,16 @@ in the diff has a matching test.
   `UPDATE "User" SET status = 'INACTIVE' WHERE status = 'PENDING';`
 - From 2B to before it: users who onboarded after 2B have no Clerk role. Rolling back to 2A is safe (roles come from
   the database); rolling back past 2A gives them no access.
+- From M1 to before it: the old columns are still filled for users who existed before M1, but memberships created
+  after M1 (second organizations, new joins) are invisible to the old code. After M3, rolling back past M1 is not
+  possible.
 
 ---
 
 ## 11. Out of scope / follow-ups
+
+- **Email invitations** (an admin invites someone by email instead of waiting for a join request). Not Clerk
+  Organizations (see 7b); we would send the email ourselves. Decide after Phase M.
 
 - **Move production to a Clerk production instance** before real users arrive, preferably after Phase 2. Every
   account gets a new Clerk id, so `User.clerkId` must be relinked, including the owner's superuser row.
