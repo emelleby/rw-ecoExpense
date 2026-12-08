@@ -59,11 +59,12 @@ export const updateUserStatus: MutationResolvers['updateUserStatus'] = async ({
 }) => {
   await assertCanManage(id)
 
-  const user = await db.user.update({
-    data: { status: 'ACTIVE' },
+  const { role } = await db.user.findUnique({ where: { id } })
+  // Join requests carry no role; approval makes them a member, an existing role is kept
+  return db.user.update({
+    data: { status: 'ACTIVE', role: role ?? 'MEMBER' },
     where: { id },
   })
-  return user
 }
 
 // This code block has been added to support updating user roles. /services/users/users.ts

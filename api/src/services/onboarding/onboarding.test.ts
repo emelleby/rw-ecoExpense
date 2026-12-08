@@ -7,7 +7,7 @@ import { getCurrentUser } from 'src/lib/auth'
 import { signInAs } from '../../lib/authz.testHelpers'
 
 import { organizations } from '../organizations/organizations'
-import { user } from '../users/users'
+import { updateUserStatus, user } from '../users/users'
 
 import {
   cancelJoinRequest,
@@ -171,6 +171,17 @@ describe('access', () => {
       'Org A',
       'Org B',
     ])
+  })
+
+  scenario('authz', 'approving a join request makes the user an active member', async (s) => {
+    signInNew()
+    await requestToJoinOrganization({ organizationId: s.organization.A.id })
+    const waiting = await seenAs('clerk_new')
+
+    signInAs(s.user.adminA)
+    await updateUserStatus({ id: waiting.dbUserId })
+
+    expect((await seenAs('clerk_new')).roles).toEqual(['member'])
   })
 
   // <slices>
