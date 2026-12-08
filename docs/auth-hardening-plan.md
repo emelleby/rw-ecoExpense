@@ -10,23 +10,26 @@ It is written so a developer who is new to the codebase can implement it in orde
 
 ## Start here (state on 2026-12-08)
 
-**Next task: Phase 2, PR 2A (section 7).** Phase 2 is split into four PRs (2A–2D, see the start of section 7).
-Branch `auth-phase-2` was created from `development` for it. It holds this version of the plan and is not pushed.
+**Next task: PR 2A is written; open its PR, then start 2B or 2C (section 7).** Phase 2 is split into four PRs
+(2A–2D, see the start of section 7). Branch `auth-phase-2a` (from `auth-phase-2`, which holds the plan) has 2A. Neither
+is pushed. Before 2A reaches `master`, the owner runs the last backfill and the check query ("Phase 2 done when", 2A).
 
 | Part | State |
 |---|---|
 | Step T (test harness) | Done |
 | Phase 0 (emergency fixes) | **Live in production** (PRs #59, #60) |
 | Phase 1 (membership in the database) | **Live in production** (PRs #61–#63). Backfill run on `dev`, and on `main` by the owner. |
-| Phase 2 (database is trusted, every service checks access) | **Not started.** Split into PRs 2A–2D (section 7) |
+| Phase 2 (database is trusted, every service checks access) | Split into PRs 2A–2D (section 7). **2A written** on `auth-phase-2a`, not pushed; 2B–2D not started |
 | Phase M (several organizations per user, section 7b) | Not started. After Phase 2, before 3.4 |
 | Phases 3–4 | Not started |
 
 **What the app does today**
 
-- Roles still come from Clerk `publicMetadata` (`api/src/lib/auth.ts`), and only for users whose `User.status` is `ACTIVE`.
-- The database now has `User.role`, `User.isSuperuser`, `User.status` (`PENDING` / `ACTIVE` / `INACTIVE`), trip review
-  fields and `AuditLog`. Roles are filled in, but **nothing reads them yet**.
+- On `master`, roles still come from Clerk `publicMetadata`. With 2A, `getCurrentUser` (`api/src/lib/auth.ts`) reads
+  `User.role` and `User.isSuperuser` instead, only for users whose `User.status` is `ACTIVE`, and returns the typed
+  `CurrentUser` from 2.1.
+- The database has `User.role`, `User.isSuperuser`, `User.status` (`PENDING` / `ACTIVE` / `INACTIVE`), trip review
+  fields and `AuditLog`.
 - Onboarding writes the role to both Clerk and the database.
 - Services touched in Phase 0 check ownership. Many others still look records up by `id` only (section 7).
 
@@ -47,7 +50,7 @@ Branch `auth-phase-2` was created from `development` for it. It holds this versi
 
 **Working in this repo**
 
-- Tests: `yarn rw test api --no-watch`. Last result: 156/156. One run before that had 1 failure that was not
+- Tests: `yarn rw test api --no-watch`. Last result: 160/160 (on `auth-phase-2a`). One run before that had 1 failure that was not
   captured; if it shows up again, find out which test it is.
 - `yarn rw type-check` already reports 167 errors on `development`. Compare against that; do not expect zero.
 - The owner's local `yarn rw dev` runs from the working folder. Checking out a branch with new migrations there
