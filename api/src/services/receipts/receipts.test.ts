@@ -440,5 +440,44 @@ describe('access', () => {
     )
   })
 
+  scenario('authz', 'a pending user cannot list receipts', async (s) => {
+    signInAs(s.user.pendingA)
+
+    await expect(async () => receipts()).rejects.toThrow(
+      'Your membership is not active'
+    )
+  })
+
+  scenario('authz', 'a user from another organization cannot read a receipt', async (s) => {
+    signInAs(s.user.adminB)
+
+    expect(await receipt({ id: s.receipt.draftA1.id })).toEqual(null)
+  })
+
+  scenario('authz', "an admin cannot delete a member's receipt", async (s) => {
+    signInAs(s.user.adminA)
+
+    await expect(
+      deleteReceipt({ id: s.receipt.draftA1.id, url: 'x' })
+    ).rejects.toThrow(ForbiddenError)
+
+    expect(mockFile.delete).not.toHaveBeenCalled()
+    expect(await receipt({ id: s.receipt.draftA1.id })).not.toEqual(null)
+  })
+
+  scenario('authz', 'the owner cannot delete a receipt once the trip was reimbursed', async (s) => {
+    await db.trip.update({
+      where: { id: s.trip.draftA1.id },
+      data: { reimbursementStatus: 'REIMBURSED' },
+    })
+    signInAs(s.user.memberA1)
+
+    await expect(
+      deleteReceipt({ id: s.receipt.draftA1.id, url: 'x' })
+    ).rejects.toThrow('Cannot modify a trip that is reimbursed')
+
+    expect(await receipt({ id: s.receipt.draftA1.id })).not.toEqual(null)
+  })
+
   // <slices>
 })
