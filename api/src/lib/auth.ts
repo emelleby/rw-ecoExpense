@@ -17,13 +17,28 @@ import { logger } from 'src/lib/logger'
  *
  * @see https://github.com/redwoodjs/redwood/tree/main/packages/auth for examples
  */
+/**
+ * The signed-in user as the API sees it. Clerk supplies only `id` (identity); everything else comes from the
+ * database. `organizationId`, `role` and `status` describe the membership in the active organization
+ * (docs/auth-hardening-plan.md, D1 and D10). Services read them through `me()`, never from `User` directly.
+ */
+export type CurrentUser = {
+  id: string // Clerk user id
+  dbUserId: number | null
+  organizationId: number | null
+  role: 'MEMBER' | 'ADMIN' | null
+  isSuperuser: boolean
+  status: 'PENDING' | 'ACTIVE' | 'INACTIVE' | null
+  roles: string[] // derived; used by @requireAuth(roles) and the web hasRole()
+}
+
 export const getCurrentUser = async (
   decoded,
   /* eslint-disable-next-line @typescript-eslint/no-unused-vars */
   { token, type },
   /* eslint-disable-next-line @typescript-eslint/no-unused-vars */
   { event, context }
-) => {
+): Promise<CurrentUser | null> => {
   if (!decoded) {
     logger.warn('Missing decoded user')
     return null
@@ -35,6 +50,13 @@ export const getCurrentUser = async (
   // Get DB user if exists
   const dbUser = await db.user.findUnique({
     where: { clerkId },
+    select: {
+      id: true,
+      organizationId: true,
+      role: true,
+      isSuperuser: true,
+      status: true,
+    },
   })
 
   // Roles come from the database ('admin' | 'member' | 'superuser'); only active users get any
@@ -47,6 +69,8 @@ export const getCurrentUser = async (
     id: clerkId,
     dbUserId: dbUser?.id ?? null,
     organizationId: dbUser?.organizationId ?? null,
+    role: dbUser?.role ?? null,
+    isSuperuser: !!dbUser?.isSuperuser,
     status: dbUser?.status ?? null,
     roles,
   }

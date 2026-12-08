@@ -14,7 +14,7 @@ const UserRole = () => {
   return (
     <div>
       <h1>Welcome, {user.username}</h1>
-      <p>Your role: {(currentUser.roles as string) || 'No role assigned'}</p>
+      <p>Your role: {currentUser.roles?.join(', ') || 'No role assigned'}</p>
     </div>
   )
 }

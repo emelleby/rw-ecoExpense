@@ -309,6 +309,7 @@ describe('access', () => {
 
     expect(result.map((u) => u.username).sort()).toEqual([
       'adminA',
+      'inactiveA',
       'memberA1',
       'memberA2',
       'pendingA',
