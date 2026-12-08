@@ -13,6 +13,7 @@ interface ExpenseValidationError {
 
 import { context } from '@redwoodjs/graphql-server'
 
+import { writableByMe } from 'src/lib/authz'
 import { getConversionRate } from 'src/lib/currency'
 import { db } from 'src/lib/db'
 import { logger } from 'src/lib/logger'
@@ -96,12 +97,8 @@ const secondaryCurrencyFields = async (
 // import { context } from '@redwoodjs/graphql-server'
 
 export const expenses: QueryResolvers['expenses'] = () => {
-  const currentUser = context.currentUser
-
   return db.expense.findMany({
-    where: {
-      userId: currentUser.dbUserId,
-    },
+    where: writableByMe('expense'),
     include: {
       Receipt: true,
       Trip: true, // Include the Trip relation

@@ -20,6 +20,7 @@ export const me = () => {
  */
 const IN_ORG = {
   trip: (o: number) => ({ Project: { organizationId: o } }),
+  expense: (o: number) => ({ Trip: { Project: { organizationId: o } } }),
 }
 
 /** Prisma `where` for records a user may WRITE in the active organization: always only their own. */

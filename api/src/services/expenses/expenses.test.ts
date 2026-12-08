@@ -2,6 +2,8 @@ import { Prisma } from '@prisma/client'
 
 import { ForbiddenError } from '@redwoodjs/graphql-server'
 
+import { db } from 'src/lib/db'
+
 import { signInAs } from '../../lib/authz.testHelpers'
 
 import {
@@ -11,109 +13,101 @@ import {
   updateExpense,
   deleteExpense,
 } from './expenses'
-import type { StandardScenario } from './expenses.scenarios'
 
-const signIn = (scenario) => mockCurrentUser({ dbUserId: scenario.user.one.id })
+const newExpense = (tripId: number, categoryId: number) =>
+  ({
+    categoryId,
+    amount: 123.45,
+    currency: 'NOK',
+    nokAmount: 123.45,
+    tripId,
+  }) as never
 
 describe('expenses', () => {
-  scenario('returns all expenses', async (scenario: StandardScenario) => {
-    signIn(scenario)
+  scenario('authz', 'returns all my expenses', async (s) => {
+    signInAs(s.user.memberA1)
 
     const result = await expenses()
 
-    expect(result.length).toEqual(4)
+    expect(result.map((e) => e.id).sort()).toEqual(
+      [s.expense.draftA1.id, s.expense.pendingA1.id].sort()
+    )
   })
 
-  scenario('returns a single expense', async (scenario: StandardScenario) => {
-    signIn(scenario)
+  scenario('authz', 'returns a single expense', async (s) => {
+    signInAs(s.user.memberA1)
 
-    const result = await expense({ id: scenario.expense.one.id })
+    const result = await expense({ id: s.expense.draftA1.id })
 
-    expect(result).toMatchObject(scenario.expense.one)
+    expect(result.id).toEqual(s.expense.draftA1.id)
   })
 
-  scenario('creates a expense', async (scenario: StandardScenario) => {
-    signIn(scenario)
+  scenario('authz', 'creates a expense', async (s) => {
+    signInAs(s.user.memberA1)
 
     const result = await createExpense({
-      input: {
-        categoryId: scenario.expense.two.categoryId,
-        amount: 123.45,
-        currency: 'NOK',
-        nokAmount: 123.45,
-        tripId: scenario.expense.two.tripId,
-      },
+      input: newExpense(s.trip.draftA1.id, s.expenseCategory.travel.id),
     })
 
     expect(result.amount).toEqual(new Prisma.Decimal(123.45))
-    expect(result.tripId).toEqual(scenario.expense.two.tripId)
-    expect(result.userId).toEqual(scenario.expense.two.userId)
+    expect(result.tripId).toEqual(s.trip.draftA1.id)
+    expect(result.userId).toEqual(s.user.memberA1.id)
   })
 
   describe('trip status restrictions', () => {
-    scenario(
-      'prevents updating an expense on a PENDING trip',
-      async (scenario: StandardScenario) => {
-        signIn(scenario)
+    scenario('authz', 'prevents updating an expense on a PENDING trip', async (s) => {
+      signInAs(s.user.memberA1)
 
-        const result = await updateExpense({
-          id: scenario.expense.withPendingTrip.id,
-          input: { amount: 9999 },
-        })
+      const result = await updateExpense({
+        id: s.expense.pendingA1.id,
+        input: { amount: 9999 },
+      })
 
-        expect(result).toMatchObject({
-          __typename: 'ExpenseValidationError',
-          message: 'Cannot modify expenses for trips that are pending',
-        })
-      }
-    )
+      expect(result).toMatchObject({
+        __typename: 'ExpenseValidationError',
+        message: 'Cannot modify expenses for trips that are pending',
+      })
+    })
 
-    scenario(
-      'prevents deleting an expense on a REIMBURSED trip',
-      async (scenario: StandardScenario) => {
-        signIn(scenario)
+    scenario('authz', 'prevents deleting an expense on a REIMBURSED trip', async (s) => {
+      await db.trip.update({
+        where: { id: s.trip.pendingA1.id },
+        data: { reimbursementStatus: 'REIMBURSED' },
+      })
+      signInAs(s.user.memberA1)
 
-        const result = await deleteExpense({
-          id: scenario.expense.withReimbursedTrip.id,
-        })
+      const result = await deleteExpense({ id: s.expense.pendingA1.id })
 
-        expect(result).toMatchObject({
-          __typename: 'ExpenseValidationError',
-          message: 'Cannot modify expenses for trips that are reimbursed',
-        })
-      }
-    )
+      expect(result).toMatchObject({
+        __typename: 'ExpenseValidationError',
+        message: 'Cannot modify expenses for trips that are reimbursed',
+      })
+    })
 
-    scenario(
-      'allows updating an expense on a NOT_REQUESTED trip',
-      async (scenario: StandardScenario) => {
-        signIn(scenario)
+    scenario('authz', 'allows updating an expense on a NOT_REQUESTED trip', async (s) => {
+      signInAs(s.user.memberA1)
 
-        const result = await updateExpense({
-          id: scenario.expense.one.id,
-          input: { amount: 7777 },
-        })
+      const result = await updateExpense({
+        id: s.expense.draftA1.id,
+        input: { amount: 7777 },
+      })
 
-        expect(result).toMatchObject({
-          __typename: 'Expense',
-          amount: new Prisma.Decimal(7777),
-        })
-      }
-    )
+      expect(result).toMatchObject({
+        __typename: 'Expense',
+        amount: new Prisma.Decimal(7777),
+      })
+    })
 
-    scenario(
-      'allows deleting an expense on a NOT_REQUESTED trip',
-      async (scenario: StandardScenario) => {
-        signIn(scenario)
+    scenario('authz', 'allows deleting an expense on a NOT_REQUESTED trip', async (s) => {
+      signInAs(s.user.memberA1)
+      const created = await createExpense({
+        input: newExpense(s.trip.draftA1.id, s.expenseCategory.travel.id),
+      })
 
-        const result = await deleteExpense({ id: scenario.expense.two.id })
+      const result = await deleteExpense({ id: created.id })
 
-        expect(result).toMatchObject({
-          __typename: 'Expense',
-          id: scenario.expense.two.id,
-        })
-      }
-    )
+      expect(result).toMatchObject({ __typename: 'Expense', id: created.id })
+    })
   })
 })
 
@@ -165,6 +159,14 @@ describe('access', () => {
         input: { tripId: s.trip.draftB.id },
       })
     ).rejects.toThrow(ForbiddenError)
+  })
+
+  scenario('authz', 'a pending user cannot list expenses', async (s) => {
+    signInAs(s.user.pendingA)
+
+    await expect(async () => expenses()).rejects.toThrow(
+      'Your membership is not active'
+    )
   })
 
   // <slices>
