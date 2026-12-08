@@ -13,7 +13,12 @@ interface ExpenseValidationError {
 
 import { context } from '@redwoodjs/graphql-server'
 
-import { assertExpenseReadable, writableByMe } from 'src/lib/authz'
+import {
+  assertExpenseReadable,
+  assertTripEditable,
+  me,
+  writableByMe,
+} from 'src/lib/authz'
 import { getConversionRate } from 'src/lib/currency'
 import { db } from 'src/lib/db'
 import { logger } from 'src/lib/logger'
@@ -112,10 +117,8 @@ export const expense: QueryResolvers['expense'] = ({ id }) =>
 export const createExpense: MutationResolvers['createExpense'] = async ({
   input,
 }) => {
-  const currentUser = context.currentUser
-
   const { receipt, ...expenseData } = input
-  await assertTripOwner(expenseData.tripId)
+  await assertTripEditable(expenseData.tripId)
 
   // Move freshly uploaded receipts out of the pending prefix (orphan
   // cleanup) and store the permanent URL
@@ -131,7 +134,7 @@ export const createExpense: MutationResolvers['createExpense'] = async ({
       expenseData.currency,
       expenseData.date
     )),
-    userId: currentUser.dbUserId,
+    userId: me().dbUserId,
     Receipt: receiptData
       ? {
           create: receiptData, // Use `create` for nested writes

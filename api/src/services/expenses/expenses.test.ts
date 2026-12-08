@@ -179,5 +179,23 @@ describe('access', () => {
     )
   })
 
+  scenario('authz', 'a user from another organization cannot read an expense', async (s) => {
+    signInAs(s.user.adminB)
+
+    await expect(expense({ id: s.expense.draftA1.id })).rejects.toThrow(
+      ForbiddenError
+    )
+  })
+
+  scenario('authz', 'the owner cannot add an expense to a trip waiting for approval', async (s) => {
+    signInAs(s.user.memberA1)
+
+    await expect(
+      createExpense({
+        input: newExpense(s.trip.pendingA1.id, s.expenseCategory.travel.id),
+      })
+    ).rejects.toThrow('Cannot modify a trip that is pending')
+  })
+
   // <slices>
 })
