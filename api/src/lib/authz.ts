@@ -24,15 +24,16 @@ const IN_ORG = {
 }
 
 /** Prisma `where` for records a user may WRITE in the active organization: always only their own. */
-export const writableByMe = (model: keyof typeof IN_ORG) => {
+export const writableByMe = <M extends keyof typeof IN_ORG>(model: M) => {
   const u = me()
-  return { AND: [IN_ORG[model](u.organizationId), { userId: u.dbUserId }] }
+  const inOrg = IN_ORG[model](u.organizationId) as ReturnType<(typeof IN_ORG)[M]>
+  return { AND: [inOrg, { userId: u.dbUserId }] }
 }
 
 /** Prisma `where` for records a user may READ in the active organization: own, or all if admin. */
-export const readableByMe = (model: keyof typeof IN_ORG) => {
+export const readableByMe = <M extends keyof typeof IN_ORG>(model: M) => {
   const u = me()
-  const inOrg = IN_ORG[model](u.organizationId)
+  const inOrg = IN_ORG[model](u.organizationId) as ReturnType<(typeof IN_ORG)[M]>
   return u.role === 'ADMIN' ? inOrg : { AND: [inOrg, { userId: u.dbUserId }] }
 }
 
