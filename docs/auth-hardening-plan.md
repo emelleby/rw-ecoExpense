@@ -8,7 +8,7 @@ It is written so a developer who is new to the codebase can implement it in orde
 - Testing method: `.claude/skills/tdd/` (read `SKILL.md`, `tests.md`, `mocking.md` before you start).
 - One PR per phase, from a feature branch into `development`. **Read "Start here" first.**
 
-## Start here (state on 2026-12-07)
+## Start here (state on 2026-12-08)
 
 **Next task: Phase 2, PR 2A (section 7).** Phase 2 is split into four PRs (2A–2D, see the start of section 7).
 Branch `auth-phase-2` was created from `development` for it. It holds this version of the plan and is not pushed.
@@ -410,7 +410,7 @@ Slices:
     `updateUserStatus` must set `MEMBER` when the user has no role (and keep an existing one). Without this,
     approved users get no roles at all.
 
-Decisions for this step (proposed in the Phase 2 review; the owner should confirm before 2B starts):
+Decisions for this step (confirmed by the owner on 2026-12-08):
 
 - `cancelJoinRequest` **deletes** the `PENDING` user row (the same as `rejectJoinRequest` in 3.4). Afterwards
   `myMembership` is `null`. It refuses anyone who is not `PENDING`.
