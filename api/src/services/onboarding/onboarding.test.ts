@@ -1,0 +1,50 @@
+import { getCurrentUser } from 'src/lib/auth'
+
+import { onboardCreateOrganization } from './onboarding'
+
+jest.mock('@clerk/express', () => ({
+  clerkClient: {
+    users: {
+      getUser: jest.fn(async (id: string) => ({
+        id,
+        username: null,
+        firstName: 'Nora',
+        lastName: 'New',
+        primaryEmailAddressId: 'email_1',
+        emailAddresses: [
+          { id: 'email_0', emailAddress: 'old@example.com' },
+          { id: 'email_1', emailAddress: 'nora@example.com' },
+        ],
+      })),
+    },
+  },
+}))
+
+// A Clerk user who has never onboarded: no User row yet
+const signInNew = () =>
+  mockCurrentUser({
+    id: 'clerk_new',
+    dbUserId: null,
+    organizationId: null,
+    role: null,
+    isSuperuser: false,
+    status: null,
+    roles: [],
+  })
+
+const seenAs = (clerkId: string) =>
+  getCurrentUser({ id: clerkId }, { token: '', type: 'clerk' }, {} as never)
+
+const newOrg = { regnr: '100000009', name: 'New Org' }
+
+describe('access', () => {
+  scenario('authz', 'a new user can create an organization and becomes its active admin', async () => {
+    signInNew()
+
+    await onboardCreateOrganization({ input: newOrg })
+
+    expect((await seenAs('clerk_new')).roles).toEqual(['admin'])
+  })
+
+  // <slices>
+})
