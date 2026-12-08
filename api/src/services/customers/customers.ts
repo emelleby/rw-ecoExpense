@@ -4,14 +4,18 @@ import type {
   CustomerRelationResolvers,
 } from 'types/graphql'
 
+import { ForbiddenError } from '@redwoodjs/graphql-server'
+
+import { me } from 'src/lib/authz'
 import { db } from 'src/lib/db'
 
-// Customer belongs to an Organization, not a User — scope through the user's org.
-// The guard matters: `some: { id: undefined }` matches every org, not none.
-const ownOrg = () => {
-  const dbUserId = context.currentUser?.dbUserId
-  if (!dbUserId) throw new Error('No database user for the current session')
-  return { organization: { User: { some: { id: dbUserId } } } }
+// Customer belongs to an Organization, not a User — scope to the active organization.
+const ownOrg = () => ({ organizationId: me().organizationId })
+
+const assertCustomerInMyOrg = async (id: number) => {
+  const customer = await db.customer.findFirst({ where: { id, ...ownOrg() } })
+  if (!customer) throw new ForbiddenError('Not found')
+  return customer
 }
 
 export const customers: QueryResolvers['customers'] = () => {
@@ -22,37 +26,30 @@ export const customersByUser: QueryResolvers['customersByUser'] = () => {
   return db.customer.findMany({ where: ownOrg() })
 }
 
-export const customer: QueryResolvers['customer'] = ({ id }) => {
-  return db.customer.findUnique({
-    where: { id },
-  })
-}
+export const customer: QueryResolvers['customer'] = ({ id }) =>
+  assertCustomerInMyOrg(id)
 
-export const createCustomer: MutationResolvers['createCustomer'] = async ({
+export const createCustomer: MutationResolvers['createCustomer'] = ({
   input,
 }) => {
-  const { organizationId } = await db.user.findUniqueOrThrow({
-    where: { id: context.currentUser.dbUserId },
-    select: { organizationId: true },
-  })
-
-  return db.customer.create({ data: { ...input, organizationId } })
+  return db.customer.create({ data: { ...input, ...ownOrg() } })
 }
 
-export const updateCustomer: MutationResolvers['updateCustomer'] = ({
+export const updateCustomer: MutationResolvers['updateCustomer'] = async ({
   id,
   input,
 }) => {
-  return db.customer.update({
-    data: input,
-    where: { id },
-  })
+  await assertCustomerInMyOrg(id)
+
+  return db.customer.update({ data: { ...input, ...ownOrg() }, where: { id } })
 }
 
-export const deleteCustomer: MutationResolvers['deleteCustomer'] = ({ id }) => {
-  return db.customer.delete({
-    where: { id },
-  })
+export const deleteCustomer: MutationResolvers['deleteCustomer'] = async ({
+  id,
+}) => {
+  await assertCustomerInMyOrg(id)
+
+  return db.customer.delete({ where: { id } })
 }
 
 export const Customer: CustomerRelationResolvers = {
