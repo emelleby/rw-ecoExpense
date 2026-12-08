@@ -37,10 +37,11 @@ export const getCurrentUser = async (
     where: { clerkId },
   })
 
-  // Roles come from the database ('admin' | 'member'); only active users get any
-  const roles = (
-    dbUser?.status === 'ACTIVE' && dbUser.role ? [dbUser.role.toLowerCase()] : []
-  ) as string | string[]
+  // Roles come from the database ('admin' | 'member' | 'superuser'); only active users get any
+  const active = dbUser?.status === 'ACTIVE'
+  const roles: string[] = []
+  if (active && dbUser.role) roles.push(dbUser.role.toLowerCase())
+  if (active && dbUser.isSuperuser) roles.push('superuser')
 
   return {
     id: clerkId,

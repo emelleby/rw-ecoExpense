@@ -64,5 +64,21 @@ describe('getCurrentUser', () => {
     expect(result.roles).toEqual(['member'])
   })
 
+  scenario('authz', 'an admin gets the admin role', async () => {
+    const result = await currentUserFor('clerk_adminA')
+
+    expect(result.roles).toEqual(['admin'])
+  })
+
+  scenario(
+    'authz',
+    'a superuser gets the superuser role as well as their organization role',
+    async () => {
+      const result = await currentUserFor('clerk_superuser')
+
+      expect(result.roles).toEqual(['member', 'superuser'])
+    }
+  )
+
   // <slices>
 })
