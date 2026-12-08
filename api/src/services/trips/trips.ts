@@ -6,7 +6,7 @@ import type {
 
 import { getConversionRate } from 'src/lib/currency'
 import { hasRole } from 'src/lib/auth'
-import { assertTripReadable, writableByMe } from 'src/lib/authz'
+import { assertTripReadable, me, writableByMe } from 'src/lib/authz'
 import { db } from 'src/lib/db'
 import { ForbiddenError } from '@redwoodjs/graphql-server'
 
@@ -39,11 +39,19 @@ export const sharedTripReport: QueryResolvers['sharedTripReport'] = ({
   return db.trip.findUnique({ where: { shareToken: token } })
 }
 
-export const createTrip: MutationResolvers['createTrip'] = ({ input }) => {
+export const createTrip: MutationResolvers['createTrip'] = async ({
+  input,
+}) => {
+  const u = me()
+  const project = await db.project.findFirst({
+    where: { id: input.projectId, organizationId: u.organizationId },
+  })
+  if (!project) throw new ForbiddenError('Not found')
+
   return db.trip.create({
     data: {
       ...input,
-      userId: context.currentUser.dbUserId as number,
+      userId: u.dbUserId,
       reimbursementStatus: 'NOT_REQUESTED',
     },
   })

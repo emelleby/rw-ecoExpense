@@ -407,5 +407,20 @@ describe('access', () => {
     )
   })
 
+  scenario('authz', "a member cannot create a trip on another organization's project", async (s) => {
+    signInAs(s.user.memberA1)
+
+    await expect(
+      createTrip({
+        input: {
+          name: 'New',
+          startDate: '2024-11-19T00:00:00.000Z',
+          endDate: '2024-11-20T00:00:00.000Z',
+          projectId: s.project.B.id,
+        },
+      })
+    ).rejects.toThrow(ForbiddenError)
+  })
+
   // <slices>
 })
