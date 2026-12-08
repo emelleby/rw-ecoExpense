@@ -1,5 +1,7 @@
 import { getCurrentUser } from 'src/lib/auth'
 
+import { user } from '../users/users'
+
 import { onboardCreateOrganization } from './onboarding'
 
 jest.mock('@clerk/express', () => ({
@@ -44,6 +46,21 @@ describe('access', () => {
     await onboardCreateOrganization({ input: newOrg })
 
     expect((await seenAs('clerk_new')).roles).toEqual(['admin'])
+  })
+
+  scenario('authz', "the new user's name and email come from Clerk, not the browser", async () => {
+    signInNew()
+    await onboardCreateOrganization({ input: newOrg })
+
+    const me = await seenAs('clerk_new')
+    mockCurrentUser(me)
+    const result = await user({ id: me.dbUserId })
+
+    expect([result.email, result.firstName, result.lastName]).toEqual([
+      'nora@example.com',
+      'Nora',
+      'New',
+    ])
   })
 
   // <slices>
