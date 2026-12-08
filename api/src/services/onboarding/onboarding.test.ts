@@ -108,5 +108,21 @@ describe('access', () => {
     ).rejects.toThrow(ForbiddenError)
   })
 
+  scenario('authz', 'a user waiting to join cannot create an organization (until Phase M)', async (s) => {
+    signInAs(s.user.pendingA)
+
+    await expect(
+      onboardCreateOrganization({ input: newOrg })
+    ).rejects.toThrow(ForbiddenError)
+  })
+
+  scenario('authz', 'a deactivated user cannot ask to join again', async (s) => {
+    signInAs(s.user.inactiveA)
+
+    await expect(
+      requestToJoinOrganization({ organizationId: s.organization.A.id })
+    ).rejects.toThrow(ForbiddenError)
+  })
+
   // <slices>
 })
