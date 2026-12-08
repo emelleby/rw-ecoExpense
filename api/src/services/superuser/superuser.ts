@@ -5,11 +5,12 @@ import { ForbiddenError, UserInputError } from '@redwoodjs/graphql-server'
 
 import { requireAuth } from 'src/lib/auth'
 import { db } from 'src/lib/db'
+import { deleteReceiptObject } from 'src/services/receipts/receipts'
 
 // Superuser tools for cleaning up test data. Deletes are hard and cascade:
 // a user takes their trips, expenses, receipts and time tracking with them;
 // an organization takes its users, projects and everything below them.
-// Receipt files in Cloud Storage are not removed.
+// Receipt files are removed from Cloud Storage once the transaction commits.
 
 const requireSuperuser = () => requireAuth({ roles: 'superuser' })
 
@@ -102,13 +103,29 @@ type Tx = Omit<
 
 // Deletes the users and everything that belongs to them. Rows owned by the
 // users' organization (projects, customers) are left alone.
+// Deletes the receipt rows and returns their file URLs, so the files can be
+// removed from storage after the transaction commits
+const deleteReceipts = async (tx: Tx, where: Prisma.ReceiptWhereInput) => {
+  const receipts = await tx.receipt.findMany({ where, select: { url: true } })
+  await tx.receipt.deleteMany({ where })
+  return receipts.map((r) => r.url)
+}
+
+// Never throws (deleteReceiptObject logs failures); a few at a time to stay
+// gentle on the storage API
+const deleteReceiptFiles = async (urls: string[]) => {
+  for (let i = 0; i < urls.length; i += 10) {
+    await Promise.all(urls.slice(i, i + 10).map(deleteReceiptObject))
+  }
+}
+
 const deleteUsers = async (tx: Tx, userIds: number[]) => {
   const trips = { userId: { in: userIds } }
   const expenses = {
     OR: [{ userId: { in: userIds } }, { Trip: trips }],
   } satisfies Prisma.ExpenseWhereInput
 
-  await tx.receipt.deleteMany({ where: { Expense: expenses } })
+  const receiptUrls = await deleteReceipts(tx, { Expense: expenses })
   const { count: expenseCount } = await tx.expense.deleteMany({
     where: expenses,
   })
@@ -133,7 +150,10 @@ const deleteUsers = async (tx: Tx, userIds: number[]) => {
     where: { id: { in: userIds } },
   })
 
-  return { users: userCount, trips: tripCount, expenses: expenseCount }
+  return {
+    counts: { users: userCount, trips: tripCount, expenses: expenseCount },
+    receiptUrls,
+  }
 }
 
 const audit = (
@@ -164,15 +184,19 @@ export const purgeUser: MutationResolvers['purgeUser'] = async ({ id }) => {
   const user = await db.user.findUnique({ where: { id } })
   if (!user) throw new UserInputError(`User ${id} does not exist`)
 
-  return db.$transaction(async (tx) => {
-    const deleted = await deleteUsers(tx, [id])
-    const result = { ...deleted, projects: 0 }
+  const { result, receiptUrls } = await db.$transaction(async (tx) => {
+    const { counts, receiptUrls } = await deleteUsers(tx, [id])
+    const result = { ...counts, projects: 0 }
     await audit(tx, 'user.purge', 'User', id, {
       email: user.email,
       ...result,
+      receipts: receiptUrls.length,
     })
-    return result
+    return { result, receiptUrls }
   })
+
+  await deleteReceiptFiles(receiptUrls)
+  return result
 }
 
 export const purgeOrganization: MutationResolvers['purgeOrganization'] =
@@ -188,7 +212,7 @@ export const purgeOrganization: MutationResolvers['purgeOrganization'] =
       throw new UserInputError(`Organization ${id} does not exist`)
     }
 
-    return db.$transaction(
+    const { result, receiptUrls } = await db.$transaction(
       async (tx) => {
         const users = await tx.user.findMany({
           where: { organizationId: id },
@@ -202,7 +226,9 @@ export const purgeOrganization: MutationResolvers['purgeOrganization'] =
         const projectExpenses = {
           OR: [projects, { Trip: projects }],
         } satisfies Prisma.ExpenseWhereInput
-        await tx.receipt.deleteMany({ where: { Expense: projectExpenses } })
+        const projectReceiptUrls = await deleteReceipts(tx, {
+          Expense: projectExpenses,
+        })
         const { count: projectExpenseCount } = await tx.expense.deleteMany({
           where: projectExpenses,
         })
@@ -232,10 +258,11 @@ export const purgeOrganization: MutationResolvers['purgeOrganization'] =
         })
         await tx.customer.deleteMany({ where: inOrg })
 
-        const deleted = await deleteUsers(
-          tx,
-          users.map((u) => u.id)
-        )
+        const { counts: deleted, receiptUrls: userReceiptUrls } =
+          await deleteUsers(
+            tx,
+            users.map((u) => u.id)
+          )
 
         const { count: projectCount } = await tx.project.deleteMany({
           where: inOrg,
@@ -256,9 +283,16 @@ export const purgeOrganization: MutationResolvers['purgeOrganization'] =
         await audit(tx, 'organization.purge', 'Organization', id, {
           name: organization.name,
           ...result,
+          receipts: projectReceiptUrls.length + userReceiptUrls.length,
         })
-        return result
+        return {
+          result,
+          receiptUrls: [...projectReceiptUrls, ...userReceiptUrls],
+        }
       },
       { timeout: 30000 }
     )
+
+    await deleteReceiptFiles(receiptUrls)
+    return result
   }

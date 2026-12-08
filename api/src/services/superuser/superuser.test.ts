@@ -1,6 +1,7 @@
 import { ForbiddenError, UserInputError } from '@redwoodjs/graphql-server'
 
 import { db } from 'src/lib/db'
+import { deleteReceiptObject } from 'src/services/receipts/receipts'
 
 import { signInAs } from '../../lib/authz.testHelpers'
 
@@ -11,6 +12,18 @@ import {
   purgeOrganization,
   purgeUser,
 } from './superuser'
+
+jest.mock('src/services/receipts/receipts', () => ({
+  deleteReceiptObject: jest.fn(),
+}))
+
+const deletedFiles = () =>
+  (deleteReceiptObject as jest.Mock).mock.calls.map(([url]) => url)
+
+beforeEach(() => (deleteReceiptObject as jest.Mock).mockClear())
+
+const receiptA1 =
+  'https://storage.googleapis.com/ecoexpense-receipts/receipts/a1.pdf'
 
 // Time tracking rows that hang off a user and their organization
 const addWorkData = async (userId: number, organizationId: number) => {
@@ -116,6 +129,7 @@ describe('superuser user management', () => {
       await db.expense.count({ where: { userId: s.user.memberA1.id } })
     ).toBe(0)
     expect(await db.receipt.count()).toBe(0)
+    expect(deletedFiles()).toEqual([receiptA1])
     expect(await db.workEntry.count()).toBe(0)
     // The project belongs to the organization, so it stays
     expect(
@@ -186,6 +200,23 @@ describe('superuser user management', () => {
         await db.user.count({ where: { organizationId: s.organization.B.id } })
       ).toBe(3)
       expect(await db.trip.count()).toBe(1)
+      expect(deletedFiles()).toEqual([receiptA1])
+    }
+  )
+
+  scenario(
+    'authz',
+    'receipt files are kept when the delete fails',
+    async (s) => {
+      signInAs(s.user.superuser)
+      jest
+        .spyOn(db, '$transaction')
+        .mockRejectedValueOnce(new Error('database down'))
+
+      await expect(purgeUser({ id: s.user.memberA1.id })).rejects.toThrow(
+        'database down'
+      )
+      expect(deletedFiles()).toEqual([])
     }
   )
 
