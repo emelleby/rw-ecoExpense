@@ -142,5 +142,15 @@ describe('access', () => {
     expect((await seenAs('clerk_inactiveA')).status).toEqual('INACTIVE')
   })
 
+  scenario('authz', 'if creating the organization fails, no user is created', async () => {
+    signInNew()
+
+    await expect(
+      onboardCreateOrganization({ input: { regnr: '100000001', name: 'Dup' } })
+    ).rejects.toThrow()
+
+    expect(await myMembership()).toBeNull()
+  })
+
   // <slices>
 })
