@@ -50,6 +50,7 @@ describe('schema access', () => {
     ['Query.usersByOrganization', ['admin', 'superuser']],
     ['Mutation.updateUserStatus', ['admin', 'superuser']],
     ['Mutation.deleteUser', ['admin', 'superuser']],
+    ['Mutation.createOrganization', ['superuser']],
     ['Mutation.updateOrganization', ['superuser']],
     ['Mutation.deleteOrganization', ['superuser']],
     ['Mutation.createSector', ['superuser']],

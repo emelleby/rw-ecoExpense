@@ -3,7 +3,6 @@ import type {
   FindUsersByOrganizationVariables,
 } from 'types/graphql'
 
-import { Link, routes } from '@redwoodjs/router'
 import type {
   CellSuccessProps,
   CellFailureProps,
@@ -40,10 +39,7 @@ export const Loading = PageLoading
 export const Empty = () => {
   return (
     <div className="rw-text-center">
-      No users yet.{' '}
-      <Link to={routes.newUser()} className="rw-link">
-        Create one?
-      </Link>
+      No users yet.
     </div>
   )
 }

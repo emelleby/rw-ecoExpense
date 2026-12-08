@@ -1,4 +1,3 @@
-import { clerkClient } from '@clerk/express'
 import type {
   QueryResolvers,
   MutationResolvers,
@@ -64,74 +63,6 @@ export const updateUserStatus: MutationResolvers['updateUserStatus'] = async ({
   return db.user.update({
     data: { status: 'ACTIVE', role: role ?? 'MEMBER' },
     where: { id },
-  })
-}
-
-// This code block has been added to support updating user roles. /services/users/users.ts
-export const updateUserRole: MutationResolvers['updateUserRole'] = async ({
-  id,
-  role,
-  organizationId,
-}) => {
-  if (id !== context.currentUser.id) {
-    throw new ForbiddenError('You can only set up your own account')
-  }
-
-  if ([].concat(context.currentUser.roles ?? []).length > 0) {
-    throw new ForbiddenError('Your account already has a role')
-  }
-
-  if (role !== 'member' && role !== 'admin') {
-    throw new ForbiddenError('Invalid role')
-  }
-
-  const dbUser = await db.user.findUnique({ where: { clerkId: id } })
-  if (!dbUser || dbUser.organizationId !== organizationId) {
-    throw new ForbiddenError('You are not in this organization')
-  }
-
-  if (role === 'admin') {
-    const others = await db.user.count({
-      where: { organizationId, NOT: { clerkId: id } },
-    })
-    if (others > 0) {
-      throw new ForbiddenError(
-        'Only the creator of a new organization can be its admin'
-      )
-    }
-  }
-
-  // The database is written alongside Clerk until Phase 2 reads roles from it
-  await db.user.update({
-    where: { id: dbUser.id },
-    data:
-      role === 'admin'
-        ? { role: 'ADMIN', status: 'ACTIVE' }
-        : { role: 'MEMBER' },
-  })
-
-  // Update Clerk user metadata
-  await clerkClient.users.updateUser(id, {
-    publicMetadata: {
-      roles: role,
-      organizationId,
-    },
-  })
-
-  // Find and return existing user
-  const user = await db.user.findUnique({
-    where: { clerkId: id },
-  })
-  return user
-}
-
-export const createUser: MutationResolvers['createUser'] = ({ input }) => {
-  return db.user.create({
-    data: {
-      ...input,
-      clerkId: context.currentUser.id as string,
-      status: 'PENDING',
-    },
   })
 }
 
