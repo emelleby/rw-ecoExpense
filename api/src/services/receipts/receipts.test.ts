@@ -415,5 +415,20 @@ describe('access', () => {
     )
   })
 
+  scenario('authz', 'the owner cannot attach a receipt to an expense on a trip waiting for approval', async (s) => {
+    signInAs(s.user.memberA1)
+
+    await expect(
+      createReceipt({
+        input: receiptInput({
+          url: 'x',
+          fileName: 'x',
+          fileType: 'x',
+          expenseId: s.expense.pendingA1.id,
+        }),
+      })
+    ).rejects.toThrow('Cannot modify a trip that is pending')
+  })
+
   // <slices>
 })
