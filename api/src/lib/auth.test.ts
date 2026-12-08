@@ -40,7 +40,7 @@ describe('getCurrentUser', () => {
     expect(result.organizationId).toEqual(s.organization.A.id)
   })
 
-  scenario('authz', 'token claims are not copied into the current user', async () => {
+  scenario('authz', 'the current user has exactly the documented fields', async () => {
     const result = await currentUserFor('clerk_memberA1', {
       email: 'x@example.com',
       sid: 'session',
@@ -50,10 +50,44 @@ describe('getCurrentUser', () => {
     expect(Object.keys(result).sort()).toEqual([
       'dbUserId',
       'id',
+      'isSuperuser',
       'organizationId',
+      'role',
       'roles',
       'status',
     ])
+  })
+
+  scenario('authz', 'roles come from the database, not Clerk', async () => {
+    const result = await currentUserFor('clerk_memberA1', {
+      metadata: { roles: ['admin'] },
+    })
+
+    expect(result.roles).toEqual(['member'])
+  })
+
+  scenario('authz', 'an admin gets the admin role', async () => {
+    const result = await currentUserFor('clerk_adminA')
+
+    expect(result.roles).toEqual(['admin'])
+  })
+
+  scenario(
+    'authz',
+    'a superuser gets the superuser role as well as their organization role',
+    async () => {
+      const result = await currentUserFor('clerk_superuser')
+
+      expect(result.roles).toEqual(['member', 'superuser'])
+    }
+  )
+
+  scenario('authz', 'a deactivated user has no roles', async () => {
+    const result = await currentUserFor('clerk_inactiveA', {
+      metadata: { roles: ['member'] },
+    })
+
+    expect(result).toMatchObject({ roles: [], status: 'INACTIVE' })
   })
 
   // <slices>

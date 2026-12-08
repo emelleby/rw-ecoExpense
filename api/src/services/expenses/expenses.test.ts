@@ -119,13 +119,13 @@ describe('expenses', () => {
 
 describe('access', () => {
   scenario('authz', "a member cannot read another member's expense", async (s) => {
-    signInAs(s.user.memberA2, ['member'])
+    signInAs(s.user.memberA2)
 
     expect(await expense({ id: s.expense.draftA1.id })).toEqual(null)
   })
 
   scenario('authz', "a member cannot add an expense to another member's trip", async (s) => {
-    signInAs(s.user.memberA2, ['member'])
+    signInAs(s.user.memberA2)
 
     await expect(
       createExpense({
@@ -141,7 +141,7 @@ describe('access', () => {
   })
 
   scenario('authz', "a member cannot update another member's expense", async (s) => {
-    signInAs(s.user.memberA2, ['member'])
+    signInAs(s.user.memberA2)
 
     await expect(
       updateExpense({ id: s.expense.draftA1.id, input: { amount: 1 } })
@@ -149,7 +149,7 @@ describe('access', () => {
   })
 
   scenario('authz', "a member cannot delete another member's expense", async (s) => {
-    signInAs(s.user.memberA2, ['member'])
+    signInAs(s.user.memberA2)
 
     await expect(
       deleteExpense({ id: s.expense.draftA1.id })
@@ -157,7 +157,7 @@ describe('access', () => {
   })
 
   scenario('authz', "a member cannot move their expense onto another member's trip", async (s) => {
-    signInAs(s.user.memberA1, ['member'])
+    signInAs(s.user.memberA1)
 
     await expect(
       updateExpense({
