@@ -8,6 +8,7 @@ import { v4 as uuidv4 } from 'uuid'
 
 import { ForbiddenError, SyntaxError } from '@redwoodjs/graphql-server'
 
+import { readableByMe } from 'src/lib/authz'
 import { db } from 'src/lib/db'
 import { logger } from 'src/lib/logger'
 import { storage, bucketName } from 'src/lib/storage'
@@ -15,14 +16,12 @@ import { storage, bucketName } from 'src/lib/storage'
 const UPLOAD_URL_EXPIRY_MS = 15 * 60 * 1000
 
 export const receipts: QueryResolvers['receipts'] = () => {
-  return db.receipt.findMany({
-    where: { Expense: { userId: context.currentUser.dbUserId } },
-  })
+  return db.receipt.findMany({ where: { Expense: readableByMe('expense') } })
 }
 
 export const receipt: QueryResolvers['receipt'] = ({ id }) => {
-  return db.receipt.findUnique({
-    where: { id, Expense: { userId: context.currentUser.dbUserId } },
+  return db.receipt.findFirst({
+    where: { id, Expense: readableByMe('expense') },
   })
 }
 

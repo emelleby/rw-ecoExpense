@@ -24,7 +24,6 @@ import {
   deleteReceipt,
   finalizePendingReceipt,
 } from './receipts'
-import type { StandardScenario } from './receipts.scenarios'
 
 // The service passes `input` straight through to Prisma; the one-to-one
 // link needs expenseId even though the SDL ReceiptInput omits it.
@@ -44,46 +43,39 @@ const file = jest.fn((_path: string) => mockFile)
 const storedAs = (receipt: { id: number }, url: string) =>
   db.receipt.update({ where: { id: receipt.id }, data: { url } })
 
-const signInAsOwner = async (receipt: { expenseId: number }) => {
-  const expense = await db.expense.findUnique({
-    where: { id: receipt.expenseId },
-  })
-  mockCurrentUser({ dbUserId: expense.userId })
-}
-
 describe('receipts', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     mockBucket.mockReturnValue({ file })
   })
 
-  scenario('returns all receipts', async (scenario: StandardScenario) => {
-    await signInAsOwner(scenario.receipt.one)
+  scenario('authz', 'returns all receipts', async (scenario) => {
+    signInAs(scenario.user.memberA1)
 
     const result = await receipts()
 
-    expect(result.map((r) => r.id)).toEqual([scenario.receipt.one.id])
+    expect(result.map((r) => r.id)).toEqual([scenario.receipt.draftA1.id])
   })
 
-  scenario('returns a single receipt', async (scenario: StandardScenario) => {
-    await signInAsOwner(scenario.receipt.one)
+  scenario('authz', 'returns a single receipt', async (scenario) => {
+    signInAs(scenario.user.memberA1)
 
-    const result = await receipt({ id: scenario.receipt.one.id })
+    const result = await receipt({ id: scenario.receipt.draftA1.id })
 
-    expect(result).toEqual(scenario.receipt.one)
+    expect(result).toEqual(scenario.receipt.draftA1)
   })
 
-  scenario('creates a receipt', async (scenario: StandardScenario) => {
-    await signInAsOwner(scenario.receipt.one)
+  scenario('authz', 'creates a receipt', async (scenario) => {
+    signInAs(scenario.user.memberA1)
     // Receipt.one occupies its expense (one-to-one); free it first
-    await db.receipt.delete({ where: { id: scenario.receipt.one.id } })
+    await db.receipt.delete({ where: { id: scenario.receipt.draftA1.id } })
 
     const result = await createReceipt({
       input: receiptInput({
         url: 'String',
         fileName: 'String',
         fileType: 'String',
-        expenseId: scenario.receipt.one.expenseId,
+        expenseId: scenario.receipt.draftA1.expenseId,
         updatedAt: '2024-12-08T17:55:56.485Z',
       }),
     })
@@ -91,7 +83,7 @@ describe('receipts', () => {
     expect(result.url).toEqual('String')
     expect(result.fileName).toEqual('String')
     expect(result.fileType).toEqual('String')
-    expect(result.expenseId).toEqual(scenario.receipt.one.expenseId)
+    expect(result.expenseId).toEqual(scenario.receipt.draftA1.expenseId)
     expect(result.updatedAt).toEqual(new Date('2024-12-08T17:55:56.485Z'))
   })
 })
@@ -218,43 +210,39 @@ describe('deleteReceipt', () => {
     mockBucket.mockReturnValue({ file })
   })
 
-  scenario(
-    'deletes the storage object and the DB row for a GCS receipt',
-    async (scenario: StandardScenario) => {
-      await signInAsOwner(scenario.receipt.one)
+  scenario('authz', 'deletes the storage object and the DB row for a GCS receipt', async (scenario) => {
+      signInAs(scenario.user.memberA1)
       await storedAs(
-        scenario.receipt.one,
+        scenario.receipt.draftA1,
         'https://storage.googleapis.com/ecoexpense-receipts/receipts/abc.jpg'
       )
       mockFile.delete.mockResolvedValueOnce([{}])
 
       const result = await deleteReceipt({
-        id: scenario.receipt.one.id,
+        id: scenario.receipt.draftA1.id,
         url: 'https://storage.googleapis.com/ecoexpense-receipts/receipts/abc.jpg',
       })
 
       expect(mockFile.delete).toHaveBeenCalledWith({ ignoreNotFound: true })
       expect(result).toEqual({
-        id: scenario.receipt.one.id,
+        id: scenario.receipt.draftA1.id,
         success: true,
       })
-      const deleted = await receipt({ id: scenario.receipt.one.id })
+      const deleted = await receipt({ id: scenario.receipt.draftA1.id })
       expect(deleted).toEqual(null)
     }
   )
 
-  scenario(
-    'strips query strings from the URL before deleting the object',
-    async (scenario: StandardScenario) => {
-      await signInAsOwner(scenario.receipt.one)
+  scenario('authz', 'strips query strings from the URL before deleting the object', async (scenario) => {
+      signInAs(scenario.user.memberA1)
       await storedAs(
-        scenario.receipt.one,
+        scenario.receipt.draftA1,
         'https://storage.googleapis.com/ecoexpense-receipts/receipts/abc.jpg?X-Goog-Signature=sig'
       )
       mockFile.delete.mockResolvedValueOnce([{}])
 
       await deleteReceipt({
-        id: scenario.receipt.one.id,
+        id: scenario.receipt.draftA1.id,
         url: 'https://storage.googleapis.com/ecoexpense-receipts/receipts/abc.jpg?X-Goog-Signature=sig',
       })
 
@@ -263,44 +251,44 @@ describe('deleteReceipt', () => {
     }
   )
 
-  scenario(
-    'still deletes the DB row when the storage object cannot be deleted',
-    async (scenario: StandardScenario) => {
-      await signInAsOwner(scenario.receipt.one)
+  scenario('authz', 'still deletes the DB row when the storage object cannot be deleted', async (scenario) => {
+      signInAs(scenario.user.memberA1)
       await storedAs(
-        scenario.receipt.one,
+        scenario.receipt.draftA1,
         'https://storage.googleapis.com/ecoexpense-receipts/receipts/abc.jpg'
       )
       mockFile.delete.mockRejectedValueOnce(new Error('storage down'))
 
       const result = await deleteReceipt({
-        id: scenario.receipt.one.id,
+        id: scenario.receipt.draftA1.id,
         url: 'https://storage.googleapis.com/ecoexpense-receipts/receipts/abc.jpg',
       })
 
       expect(result.success).toEqual(true)
-      const deleted = await receipt({ id: scenario.receipt.one.id })
+      const deleted = await receipt({ id: scenario.receipt.draftA1.id })
       expect(deleted).toEqual(null)
     }
   )
 
-  scenario(
-    'skips storage deletion for legacy Filestack URLs',
-    async (scenario: StandardScenario) => {
-      await signInAsOwner(scenario.receipt.one)
+  scenario('authz', 'skips storage deletion for legacy Filestack URLs', async (scenario) => {
+      signInAs(scenario.user.memberA1)
+      await storedAs(
+        scenario.receipt.draftA1,
+        'https://cdn.filestackcontent.com/AbCdEf123'
+      )
       const result = await deleteReceipt({
-        id: scenario.receipt.one.id,
+        id: scenario.receipt.draftA1.id,
         url: 'https://cdn.filestackcontent.com/AbCdEf123',
       })
 
       expect(mockFile.delete).not.toHaveBeenCalled()
       expect(result.success).toEqual(true)
-      const deleted = await receipt({ id: scenario.receipt.one.id })
+      const deleted = await receipt({ id: scenario.receipt.draftA1.id })
       expect(deleted).toEqual(null)
     }
   )
 
-  scenario(
+  it(
     'only deletes the storage object when the receipt was not saved yet',
     async () => {
       mockFile.delete.mockResolvedValueOnce([{}])
@@ -316,7 +304,7 @@ describe('deleteReceipt', () => {
     }
   )
 
-  scenario('does not touch storage when the url is empty', async () => {
+  it('does not touch storage when the url is empty', async () => {
     const result = await deleteReceipt({ id: 0, url: '' })
 
     expect(mockFile.delete).not.toHaveBeenCalled()
@@ -417,6 +405,14 @@ describe('access', () => {
     )
 
     expect(mockFile.delete).not.toHaveBeenCalled()
+  })
+
+  scenario('authz', "an admin can read a member's receipt in their organization", async (s) => {
+    signInAs(s.user.adminA)
+
+    expect((await receipt({ id: s.receipt.draftA1.id })).fileName).toEqual(
+      'a1.pdf'
+    )
   })
 
   // <slices>
