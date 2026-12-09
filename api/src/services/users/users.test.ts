@@ -11,6 +11,7 @@ import {
   deleteUser,
   updateUserStatus,
   usersByOrganization,
+  User as UserFields,
 } from './users'
 import type { StandardScenario } from './users.scenarios'
 
@@ -158,4 +159,48 @@ describe('access', () => {
   })
 
   // <slices>
+})
+
+describe('relations', () => {
+  const field = (name: string, root: unknown) =>
+    (UserFields[name] as (a: unknown, o: unknown) => unknown)({}, { root })
+
+  scenario('authz', "a member cannot see another member's IBAN", async (s) => {
+    signInAs(s.user.memberA2)
+
+    expect(await field('iban', s.user.memberA1)).toEqual(null)
+  })
+
+  scenario('authz', "an admin can see a member's IBAN in their organization", async (s) => {
+    signInAs(s.user.adminA)
+
+    expect(await field('iban', s.user.memberA1)).toEqual('IBAN-memberA1')
+  })
+
+  scenario('authz', 'an admin cannot see the IBAN of a user in another organization', async (s) => {
+    signInAs(s.user.adminB)
+
+    expect(await field('iban', s.user.memberA1)).toEqual(null)
+  })
+
+  scenario('authz', "a member cannot see another member's home address", async (s) => {
+    signInAs(s.user.memberA2)
+
+    expect(await field('homeAddress', s.user.memberA1)).toEqual(null)
+  })
+
+  scenario('authz', "a member cannot reach another member's trips through the user", async (s) => {
+    signInAs(s.user.memberA2)
+
+    expect(await field('trips', s.user.memberA1)).toEqual([])
+  })
+
+  scenario('authz', 'a member can see their own IBAN and trips', async (s) => {
+    signInAs(s.user.memberA1)
+
+    expect(await field('iban', s.user.memberA1)).toEqual('IBAN-memberA1')
+    expect(
+      ((await field('trips', s.user.memberA1)) as { id: number }[]).map((t) => t.id).sort()
+    ).toEqual([s.trip.draftA1.id, s.trip.pendingA1.id].sort())
+  })
 })
