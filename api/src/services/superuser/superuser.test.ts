@@ -130,7 +130,9 @@ describe('superuser user management', () => {
     ).toBe(0)
     expect(await db.receipt.count()).toBe(0)
     expect(deletedFiles()).toEqual([receiptA1])
-    expect(await db.workEntry.count()).toBe(0)
+    expect(
+      await db.workEntry.count({ where: { userId: s.user.memberA1.id } })
+    ).toBe(0)
     // The project belongs to the organization, so it stays
     expect(
       await db.project.findUnique({ where: { id: s.project.A.id } })
@@ -192,8 +194,9 @@ describe('superuser user management', () => {
       expect(
         await db.user.count({ where: { organizationId: s.organization.A.id } })
       ).toBe(0)
-      expect(await db.customer.count()).toBe(0)
-      expect(await db.rate.count()).toBe(0)
+      // Organization B's customer and rate (from the scenario) stay
+      expect(await db.customer.count()).toBe(1)
+      expect(await db.rate.count()).toBe(1)
       expect(await db.workReport.count()).toBe(0)
       // Organization B is untouched
       expect(

@@ -3,7 +3,6 @@ export const schema = gql`
     id: Int!
     name: String!
     group: String
-    expenses: [Expense]!
   }
 
   type Query {

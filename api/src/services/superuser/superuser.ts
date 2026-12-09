@@ -3,7 +3,7 @@ import type { MutationResolvers, QueryResolvers } from 'types/graphql'
 
 import { ForbiddenError, UserInputError } from '@redwoodjs/graphql-server'
 
-import { requireAuth } from 'src/lib/auth'
+import { audit, requireSuperuser } from 'src/lib/authz'
 import { db } from 'src/lib/db'
 import { deleteReceiptObject } from 'src/services/receipts/receipts'
 
@@ -11,8 +11,6 @@ import { deleteReceiptObject } from 'src/services/receipts/receipts'
 // a user takes their trips, expenses, receipts and time tracking with them;
 // an organization takes its users, projects and everything below them.
 // Receipt files are removed from Cloud Storage once the transaction commits.
-
-const requireSuperuser = () => requireAuth({ roles: 'superuser' })
 
 const userSelect = {
   id: true,
@@ -156,24 +154,6 @@ const deleteUsers = async (tx: Tx, userIds: number[]) => {
   }
 }
 
-const audit = (
-  tx: Tx,
-  action: string,
-  targetType: string,
-  targetId: number,
-  details: object
-) =>
-  tx.auditLog.create({
-    data: {
-      actorUserId: context.currentUser?.dbUserId ?? null,
-      organizationId: context.currentUser?.organizationId ?? null,
-      action,
-      targetType,
-      targetId: String(targetId),
-      details,
-    },
-  })
-
 export const purgeUser: MutationResolvers['purgeUser'] = async ({ id }) => {
   requireSuperuser()
 
@@ -187,11 +167,13 @@ export const purgeUser: MutationResolvers['purgeUser'] = async ({ id }) => {
   const { result, receiptUrls } = await db.$transaction(async (tx) => {
     const { counts, receiptUrls } = await deleteUsers(tx, [id])
     const result = { ...counts, projects: 0 }
-    await audit(tx, 'user.purge', 'User', id, {
-      email: user.email,
-      ...result,
-      receipts: receiptUrls.length,
-    })
+    await audit(
+      'user.purge',
+      'User',
+      id,
+      { email: user.email, ...result, receipts: receiptUrls.length },
+      tx
+    )
     return { result, receiptUrls }
   })
 
@@ -280,11 +262,17 @@ export const purgeOrganization: MutationResolvers['purgeOrganization'] =
           trips: deleted.trips + projectTripCount,
           expenses: deleted.expenses + projectExpenseCount,
         }
-        await audit(tx, 'organization.purge', 'Organization', id, {
-          name: organization.name,
-          ...result,
-          receipts: projectReceiptUrls.length + userReceiptUrls.length,
-        })
+        await audit(
+          'organization.purge',
+          'Organization',
+          id,
+          {
+            name: organization.name,
+            ...result,
+            receipts: projectReceiptUrls.length + userReceiptUrls.length,
+          },
+          tx
+        )
         return {
           result,
           receiptUrls: [...projectReceiptUrls, ...userReceiptUrls],

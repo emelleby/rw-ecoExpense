@@ -4,53 +4,57 @@ import type {
   WorkEntryRelationResolvers,
 } from 'types/graphql'
 
+import { ForbiddenError } from '@redwoodjs/graphql-server'
+
+import {
+  assertRateInMyOrg,
+  me,
+  readableByMe,
+  writableByMe,
+} from 'src/lib/authz'
 import { db } from 'src/lib/db'
 
 export const workEntries: QueryResolvers['workEntries'] = () => {
-  return db.workEntry.findMany()
+  return db.workEntry.findMany({ where: readableByMe('workEntry') })
 }
 
 export const workEntriesByUser: QueryResolvers['workEntriesByUser'] = () => {
-  const currentUser = context.currentUser
-  
-  return db.workEntry.findMany({
-    where: { userId: currentUser.dbUserId },
-  })
+  return db.workEntry.findMany({ where: writableByMe('workEntry') })
 }
 
-export const workEntry: QueryResolvers['workEntry'] = ({ id }) => {
-  return db.workEntry.findUnique({
-    where: { id },
-  })
+const findWorkEntry = async (id: number, where: object) => {
+  const entry = await db.workEntry.findFirst({ where: { id, ...where } })
+  if (!entry) throw new ForbiddenError('Not found')
+  return entry
 }
 
-export const createWorkEntry: MutationResolvers['createWorkEntry'] = ({
+export const workEntry: QueryResolvers['workEntry'] = ({ id }) =>
+  findWorkEntry(id, readableByMe('workEntry'))
+
+export const createWorkEntry: MutationResolvers['createWorkEntry'] = async ({
   input,
 }) => {
-  const currentUser = context.currentUser
-  
-  return db.workEntry.create({
-    data: {
-      ...input,
-      userId: currentUser.dbUserId,
-    },
-  })
+  await assertRateInMyOrg(input.rateId)
+
+  return db.workEntry.create({ data: { ...input, userId: me().dbUserId } })
 }
 
-export const updateWorkEntry: MutationResolvers['updateWorkEntry'] = ({
+export const updateWorkEntry: MutationResolvers['updateWorkEntry'] = async ({
   id,
   input,
 }) => {
-  return db.workEntry.update({
-    data: input,
-    where: { id },
-  })
+  const { userId } = await findWorkEntry(id, writableByMe('workEntry'))
+  if (input.rateId) await assertRateInMyOrg(input.rateId)
+
+  return db.workEntry.update({ data: { ...input, userId }, where: { id } })
 }
 
-export const deleteWorkEntry: MutationResolvers['deleteWorkEntry'] = ({ id }) => {
-  return db.workEntry.delete({
-    where: { id },
-  })
+export const deleteWorkEntry: MutationResolvers['deleteWorkEntry'] = async ({
+  id,
+}) => {
+  await findWorkEntry(id, writableByMe('workEntry'))
+
+  return db.workEntry.delete({ where: { id } })
 }
 
 export const WorkEntry: WorkEntryRelationResolvers = {

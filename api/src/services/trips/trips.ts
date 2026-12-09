@@ -6,38 +6,33 @@ import type {
 
 import { getConversionRate } from 'src/lib/currency'
 import { hasRole } from 'src/lib/auth'
+import {
+  assertProjectInMyOrg,
+  assertTripEditable,
+  assertTripReadable,
+  me,
+  readableByMe,
+  writableByMe,
+} from 'src/lib/authz'
 import { db } from 'src/lib/db'
 import { ForbiddenError } from '@redwoodjs/graphql-server'
 
 export const trips: QueryResolvers['trips'] = () => {
-  return db.trip.findMany({ where: { userId: context.currentUser.dbUserId } })
+  return db.trip.findMany({ where: writableByMe('trip') })
 }
 
-export const trip: QueryResolvers['trip'] = async ({ id }) => {
-  const currentUser = context.currentUser
-  const trip = await db.trip.findUnique({
-    where: { id, userId: currentUser.dbUserId },
-  })
-  return trip
-}
+export const trip: QueryResolvers['trip'] = ({ id }) => assertTripReadable(id)
 
 export const topTripsByUser: QueryResolvers['topTripsByUser'] = () => {
-  const currentUser = context.currentUser
-
   return db.trip.findMany({
-    where: {
-      userId: currentUser.dbUserId,
-    },
+    where: writableByMe('trip'),
     take: 5,
   })
 }
 // Added to only fetch trips for the current user
 export const tripsByUser: QueryResolvers['tripsByUser'] = ({ take }) => {
-  const currentUser = context.currentUser
   return db.trip.findMany({
-    where: {
-      userId: currentUser.dbUserId,
-    },
+    where: writableByMe('trip'),
     take: take || undefined,
     orderBy: {
       startDate: 'desc',
@@ -45,17 +40,83 @@ export const tripsByUser: QueryResolvers['tripsByUser'] = ({ take }) => {
   })
 }
 
-export const sharedTripReport: QueryResolvers['sharedTripReport'] = ({
+// Public: built by hand from one select so nothing outside the report leaks.
+export const sharedTripReport: QueryResolvers['sharedTripReport'] = async ({
   token,
 }) => {
-  return db.trip.findUnique({ where: { shareToken: token } })
+  const trip = await db.trip.findUnique({
+    where: { shareToken: token },
+    select: {
+      name: true,
+      description: true,
+      startDate: true,
+      endDate: true,
+      approvedDate: true,
+      reimbursementStatus: true,
+      transactionId: true,
+      secondaryCurrency: true,
+      Project: { select: { name: true } },
+      User: {
+        select: {
+          firstName: true,
+          lastName: true,
+          email: true,
+          homeAddress: true,
+          workAddress: true,
+          bankAccount: true,
+          iban: true,
+          swiftBic: true,
+          internationalAccountName: true,
+          internationalBankAddress: true,
+        },
+      },
+      Expense: {
+        orderBy: { date: 'asc' },
+        select: {
+          date: true,
+          description: true,
+          merchant: true,
+          nokAmount: true,
+          secondaryAmount: true,
+          kwh: true,
+          scope1Co2Emissions: true,
+          scope2Co2Emissions: true,
+          scope3Co2Emissions: true,
+          category: { select: { name: true } },
+          Receipt: { select: { url: true } },
+        },
+      },
+    },
+  })
+  if (!trip) return null
+
+  const { Project, User, Expense, ...rest } = trip
+  return {
+    ...rest,
+    projectName: Project?.name ?? null,
+    owner: User,
+    expenses: Expense.map(({ category, Receipt, ...e }) => ({
+      ...e,
+      nokAmount: Number(e.nokAmount),
+      secondaryAmount: e.secondaryAmount == null ? null : Number(e.secondaryAmount),
+      totalCo2Emissions:
+        e.scope1Co2Emissions + e.scope2Co2Emissions + e.scope3Co2Emissions,
+      categoryName: category?.name ?? null,
+      receiptUrl: Receipt?.url ?? null,
+    })),
+  }
 }
 
-export const createTrip: MutationResolvers['createTrip'] = ({ input }) => {
+export const createTrip: MutationResolvers['createTrip'] = async ({
+  input,
+}) => {
+  const u = me()
+  await assertProjectInMyOrg(input.projectId)
+
   return db.trip.create({
     data: {
       ...input,
-      userId: context.currentUser.dbUserId as number,
+      userId: u.dbUserId,
       reimbursementStatus: 'NOT_REQUESTED',
     },
   })
@@ -161,12 +222,7 @@ export const updateTrip: MutationResolvers['updateTrip'] = async ({
   id,
   input,
 }) => {
-  await assertTripOwner(id)
-
-  const existing = await db.trip.findUnique({
-    where: { id },
-    select: { secondaryCurrency: true },
-  })
+  const existing = await assertTripEditable(id)
 
   // Owner and approval fields only change through their own flows
   const {
@@ -184,7 +240,7 @@ export const updateTrip: MutationResolvers['updateTrip'] = async ({
 
   if (
     input.secondaryCurrency !== undefined &&
-    input.secondaryCurrency !== existing?.secondaryCurrency
+    input.secondaryCurrency !== existing.secondaryCurrency
   ) {
     await backfillSecondaryCurrency(id, updated.secondaryCurrency)
   }
@@ -271,7 +327,7 @@ export const updateReimbursementStatus: MutationResolvers['updateReimbursementSt
   }
 
 export const deleteTrip: MutationResolvers['deleteTrip'] = async ({ id }) => {
-  await assertTripOwner(id)
+  await assertTripEditable(id)
 
   return db.trip.delete({
     where: { id },
@@ -283,7 +339,9 @@ export const Trip: TripRelationResolvers = {
     return db.trip.findUnique({ where: { id: root?.id } }).User()
   },
   expenses: (_obj, { root }) => {
-    return db.trip.findUnique({ where: { id: root?.id } }).Expense()
+    return db.trip
+      .findUnique({ where: { id: root?.id } })
+      .Expense({ where: readableByMe('expense') })
   },
   project: (_obj, { root }) => {
     return db.trip.findUnique({ where: { id: root?.id } }).Project()

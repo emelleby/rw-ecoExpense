@@ -39,7 +39,19 @@ const expense = (owner: string, tripKey: string) => (scenario) => ({
     nokAmount: 100,
     categoryId: scenario.expenseCategory.travel.id,
     tripId: scenario.trip[tripKey].id,
+    projectId: scenario.project[owner === 'memberB' ? 'B' : 'A'].id,
     userId: scenario.user[owner].id,
+  },
+})
+
+const workEntry = (owner: string, org: 'A' | 'B') => (scenario) => ({
+  data: {
+    date: '2024-11-19T00:00:00.000Z',
+    duration: 2,
+    description: `${owner} work`,
+    userId: scenario.user[owner].id,
+    rateId: scenario.rate[org].id,
+    projectId: scenario.project[org].id,
   },
 })
 
@@ -65,6 +77,34 @@ export const authz = defineScenario({
     B: (scenario) => ({
       data: { name: 'Project B', organizationId: scenario.organization.B.id },
     }),
+  },
+  customer: {
+    A: (scenario) => ({
+      data: { name: 'Customer A', organizationId: scenario.organization.A.id },
+    }),
+    B: (scenario) => ({
+      data: { name: 'Customer B', organizationId: scenario.organization.B.id },
+    }),
+  },
+  rate: {
+    A: (scenario) => ({
+      data: {
+        rateType: 'HOURLY',
+        rateAmount: 1000,
+        customerId: scenario.customer.A.id,
+      },
+    }),
+    B: (scenario) => ({
+      data: {
+        rateType: 'HOURLY',
+        rateAmount: 2000,
+        customerId: scenario.customer.B.id,
+      },
+    }),
+  },
+  workEntry: {
+    A1: workEntry('memberA1', 'A'),
+    B: workEntry('memberB', 'B'),
   },
   expenseCategory: {
     travel: { data: { name: 'Travel', norName: 'Reise' } },

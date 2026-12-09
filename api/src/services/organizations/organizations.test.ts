@@ -1,4 +1,8 @@
-import type { Organization } from '@prisma/client'
+import { ForbiddenError } from '@redwoodjs/graphql-server'
+
+import { db } from 'src/lib/db'
+
+import { signInAs } from '../../lib/authz.testHelpers'
 
 import {
   organizations,
@@ -6,58 +10,111 @@ import {
   createOrganization,
   updateOrganization,
   deleteOrganization,
+  Organization,
 } from './organizations'
-import type { StandardScenario } from './organizations.scenarios'
-
-// Generated boilerplate tests do not account for all circumstances
-// and can fail without adjustments, e.g. Float.
-//           Please refer to the RedwoodJS Testing Docs:
-//       https://redwoodjs.com/docs/testing#testing-services
-// https://redwoodjs.com/docs/testing#jest-expect-type-considerations
 
 describe('organizations', () => {
-  scenario('returns all organizations', async (scenario: StandardScenario) => {
-    const result = await organizations()
+  scenario('authz', 'a superuser creates, updates and deletes an organization', async (s) => {
+    signInAs(s.user.superuser)
 
-    expect(result.length).toEqual(Object.keys(scenario.organization).length)
-  })
-
-  scenario(
-    'returns a single organization',
-    async (scenario: StandardScenario) => {
-      const result = await organization({ id: scenario.organization.one.id })
-
-      expect(result).toEqual(scenario.organization.one)
-    }
-  )
-
-  scenario('creates a organization', async () => {
-    const result = await createOrganization({
-      input: { regnr: 'reg000003', name: 'String4517965' },
+    const created = await createOrganization({
+      input: { regnr: 'reg000003', name: 'Org C' },
     })
-
-    expect(result.regnr).toEqual('reg000003')
-    expect(result.name).toEqual('String4517965')
-  })
-
-  scenario('updates a organization', async (scenario: StandardScenario) => {
-    const original = (await organization({
-      id: scenario.organization.one.id,
-    })) as Organization
-    const result = await updateOrganization({
-      id: original.id,
+    const updated = await updateOrganization({
+      id: created.id,
       input: { regnr: 'reg000004' },
     })
+    await deleteOrganization({ id: created.id })
 
-    expect(result.regnr).toEqual('reg000004')
+    expect(updated.regnr).toEqual('reg000004')
+    expect((await organizations()).map((o) => o.name).sort()).toEqual([
+      'Org A',
+      'Org B',
+    ])
+  })
+})
+
+describe('access', () => {
+  scenario('authz', 'a user without membership can list organizations', async (s) => {
+    signInAs(s.user.pendingA)
+
+    expect((await organizations()).map((o) => o.name).sort()).toEqual([
+      'Org A',
+      'Org B',
+    ])
   })
 
-  scenario('deletes a organization', async (scenario: StandardScenario) => {
-    const original = (await deleteOrganization({
-      id: scenario.organization.one.id,
-    })) as Organization
-    const result = await organization({ id: original.id })
+  scenario('authz', 'listing organizations does not reveal their members', async (s) => {
+    for (const u of [s.user.pendingA, s.user.memberA1, s.user.adminB]) {
+      signInAs(u)
 
-    expect(result).toEqual(null)
+      expect(
+        await Organization.users({}, { root: s.organization.A } as never)
+      ).toEqual([])
+    }
   })
+
+  scenario('authz', 'an admin sees the members of their own organization', async (s) => {
+    signInAs(s.user.adminA)
+
+    const users = (await Organization.users({}, {
+      root: s.organization.A,
+    } as never)) as { id: number }[]
+
+    expect(users.map((u) => u.id)).toContain(s.user.memberA1.id)
+  })
+
+  scenario('authz', 'a user cannot open another organization', async (s) => {
+    signInAs(s.user.adminB)
+
+    await expect(organization({ id: s.organization.A.id })).rejects.toThrow(
+      ForbiddenError
+    )
+    signInAs(s.user.adminA)
+    expect((await organization({ id: s.organization.A.id })).name).toEqual(
+      'Org A'
+    )
+  })
+
+  scenario('authz', 'a member cannot create an organization directly', async (s) => {
+    signInAs(s.user.memberA1)
+
+    await expect(
+      createOrganization({ input: { regnr: 'reg000005', name: 'Mine' } })
+    ).rejects.toThrow(ForbiddenError)
+  })
+
+  scenario('authz', 'an admin cannot change or delete their organization', async (s) => {
+    signInAs(s.user.adminA)
+
+    await expect(
+      updateOrganization({ id: s.organization.A.id, input: { name: 'Hacked' } })
+    ).rejects.toThrow(ForbiddenError)
+    await expect(deleteOrganization({ id: s.organization.A.id })).rejects.toThrow(
+      ForbiddenError
+    )
+    expect((await organization({ id: s.organization.A.id })).name).toEqual(
+      'Org A'
+    )
+  })
+
+  scenario('authz', 'deleting an organization is recorded in the audit log', async (s) => {
+    signInAs(s.user.superuser)
+    const created = await createOrganization({
+      input: { regnr: 'reg000006', name: 'Org D' },
+    })
+
+    await deleteOrganization({ id: created.id })
+
+    expect(await db.auditLog.findMany()).toMatchObject([
+      {
+        action: 'organization.delete',
+        targetType: 'Organization',
+        targetId: String(created.id),
+        actorUserId: s.user.superuser.id,
+      },
+    ])
+  })
+
+  // <slices>
 })

@@ -4,7 +4,6 @@ export const schema = gql`
     name: String!
     factor: Float!
     currency: String!
-    expenses: [Expense]!
   }
 
   type Query {
