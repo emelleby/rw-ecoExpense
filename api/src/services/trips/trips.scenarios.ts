@@ -12,9 +12,6 @@ export const standard = defineScenario<Prisma.TripCreateArgs>({
           create: {
             username: 'String8915191',
             email: 'String729604',
-            Organization: {
-              create: { regnr: '123456789', name: 'String8427115' },
-            },
           },
         },
         Project: {
@@ -31,9 +28,6 @@ export const standard = defineScenario<Prisma.TripCreateArgs>({
           create: {
             username: 'String9835652',
             email: 'String1223250',
-            Organization: {
-              create: { regnr: '987654321', name: 'String1321675' },
-            },
           },
         },
         Project: {
@@ -50,9 +44,6 @@ export const standard = defineScenario<Prisma.TripCreateArgs>({
           create: {
             username: 'String7261543',
             email: 'String9183746',
-            Organization: {
-              create: { regnr: '456789123', name: 'String6392814' },
-            },
           },
         },
         Project: {
