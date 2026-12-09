@@ -8,6 +8,7 @@ import {
   assertCustomerInMyOrg,
   assertRateInMyOrg,
   ratesInMyOrg,
+  readableByMe,
 } from 'src/lib/authz'
 import { db } from 'src/lib/db'
 
@@ -49,6 +50,8 @@ export const Rate: RateRelationResolvers = {
     return db.rate.findUnique({ where: { id: root?.id } }).customer()
   },
   workEntries: (_obj, { root }) => {
-    return db.rate.findUnique({ where: { id: root?.id } }).workEntries()
+    return db.rate
+      .findUnique({ where: { id: root?.id } })
+      .workEntries({ where: readableByMe('workEntry') })
   },
 }

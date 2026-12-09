@@ -9,6 +9,7 @@ import {
   createRate,
   updateRate,
   deleteRate,
+  Rate,
 } from './rates'
 
 describe('access', () => {
@@ -69,6 +70,12 @@ describe('access', () => {
     expect(
       (await ratesByCustomer({ customerId: s.customer.A.id })).map((r) => r.id)
     ).toContain(created.id)
+  })
+
+  scenario('authz', 'a rate shows a member only their own work entries', async (s) => {
+    signInAs(s.user.memberA2)
+
+    expect(await Rate.workEntries({}, { root: s.rate.A } as never)).toEqual([])
   })
 
   // <slices>
