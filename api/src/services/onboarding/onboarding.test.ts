@@ -2,16 +2,14 @@ import { clerkClient } from '@clerk/express'
 
 import { ForbiddenError } from '@redwoodjs/graphql-server'
 
-import { getCurrentUser } from 'src/lib/auth'
-
-import { signInAs } from '../../lib/authz.testHelpers'
+import { seenAs, signInAs } from '../../lib/authz.testHelpers'
 
 import { organizations } from '../organizations/organizations'
 import { updateUserStatus, user } from '../users/users'
 
 import {
   cancelJoinRequest,
-  myMembership,
+  myMemberships,
   onboardCreateOrganization,
   requestToJoinOrganization,
 } from './onboarding'
@@ -46,9 +44,6 @@ const signInNew = () =>
     roles: [],
   })
 
-const seenAs = (clerkId: string) =>
-  getCurrentUser({ id: clerkId }, { token: '', type: 'clerk' }, {} as never)
-
 const newOrg = { regnr: '100000009', name: 'New Org' }
 
 describe('access', () => {
@@ -80,7 +75,7 @@ describe('access', () => {
 
     await requestToJoinOrganization({ organizationId: s.organization.A.id })
 
-    const result = await myMembership()
+    const [result] = await myMemberships()
     expect([result.status, result.role, result.organization.name]).toEqual([
       'PENDING',
       null,
@@ -104,22 +99,6 @@ describe('access', () => {
     ).rejects.toThrow(ForbiddenError)
   })
 
-  scenario('authz', 'an active member cannot create another organization (until Phase M)', async (s) => {
-    signInAs(s.user.memberA1)
-
-    await expect(
-      onboardCreateOrganization({ input: newOrg })
-    ).rejects.toThrow(ForbiddenError)
-  })
-
-  scenario('authz', 'a user waiting to join cannot create an organization (until Phase M)', async (s) => {
-    signInAs(s.user.pendingA)
-
-    await expect(
-      onboardCreateOrganization({ input: newOrg })
-    ).rejects.toThrow(ForbiddenError)
-  })
-
   scenario('authz', 'a deactivated user cannot ask to join again', async (s) => {
     signInAs(s.user.inactiveA)
 
@@ -132,17 +111,19 @@ describe('access', () => {
     signInNew()
     await requestToJoinOrganization({ organizationId: s.organization.A.id })
 
-    await cancelJoinRequest()
+    await cancelJoinRequest({ organizationId: s.organization.A.id })
     await requestToJoinOrganization({ organizationId: s.organization.B.id })
 
-    expect((await myMembership()).organization.name).toEqual('Org B')
+    expect((await myMemberships()).map((m) => m.organization.name)).toEqual(['Org B'])
   })
 
   scenario('authz', 'a deactivated user cannot cancel their way back into onboarding', async (s) => {
     signInAs(s.user.inactiveA)
 
-    await expect(cancelJoinRequest()).rejects.toThrow(ForbiddenError)
-    expect((await seenAs('clerk_inactiveA')).status).toEqual('INACTIVE')
+    await expect(
+      cancelJoinRequest({ organizationId: s.organization.A.id })
+    ).rejects.toThrow(ForbiddenError)
+    expect((await myMemberships()).map((m) => m.status)).toEqual(['INACTIVE'])
   })
 
   scenario('authz', 'if creating the organization fails, no user is created', async () => {
@@ -152,7 +133,7 @@ describe('access', () => {
       onboardCreateOrganization({ input: { regnr: '100000001', name: 'Dup' } })
     ).rejects.toThrow()
 
-    expect(await myMembership()).toBeNull()
+    expect(await myMemberships()).toEqual([])
   })
 
   scenario('authz', 'if creating the user fails, no organization is created', async (s) => {
@@ -182,6 +163,17 @@ describe('access', () => {
     await updateUserStatus({ id: waiting.dbUserId })
 
     expect((await seenAs('clerk_new')).roles).toEqual(['member'])
+  })
+
+  scenario('authz', 'an active member can create a second organization, which becomes active', async (s) => {
+    signInAs(s.user.memberA1)
+
+    const created = await onboardCreateOrganization({ input: newOrg })
+
+    expect(await seenAs('clerk_memberA1')).toMatchObject({
+      organizationId: created.id,
+      roles: ['admin'],
+    })
   })
 
   // <slices>

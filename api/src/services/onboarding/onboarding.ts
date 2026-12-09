@@ -22,58 +22,79 @@ const profileFromClerk = async (clerkId: string) => {
   }
 }
 
-// ponytail: one User row = one membership until Phase M moves this to the Membership table
-const membershipOf = async (clerkId: string) => {
-  const u = await db.user.findUnique({
-    where: { clerkId },
-    select: { status: true, role: true, Organization: true },
-  })
-  return u && { status: u.status, role: u.role, organization: u.Organization }
-}
+const clerkIdOf = () => context.currentUser.id as string
 
-// ponytail: until Phase M a user holds one membership, whatever its status
+const membershipsOf = (clerkId: string) =>
+  db.membership.findMany({
+    where: { User: { clerkId } },
+    include: { Organization: true },
+    orderBy: { createdAt: 'asc' },
+  })
+
+const toMembership = (m: Awaited<ReturnType<typeof membershipsOf>>[number]) => ({
+  status: m.status,
+  role: m.role,
+  organization: m.Organization,
+})
+
+// ponytail: until Phase M slices land, a user holds one membership, whatever its status
 const assertNoMembership = async (clerkId: string) => {
-  if (await membershipOf(clerkId)) {
+  if ((await membershipsOf(clerkId)).length) {
     throw new ForbiddenError('You already belong to an organization')
   }
 }
 
-export const myMembership: QueryResolvers['myMembership'] = () =>
-  membershipOf(context.currentUser.id as string)
+/** Adds a membership to the signed-in user, creating their User row from Clerk on first use. */
+const addMembership = async (
+  tx: Pick<typeof db, 'user'>,
+  clerkId: string,
+  membership: { organizationId: number; role?: 'ADMIN'; status?: 'ACTIVE' },
+  activate = false
+) => {
+  const data = {
+    Membership: { create: membership },
+    ...(activate && { activeOrganizationId: membership.organizationId }),
+  }
+  const existing = await tx.user.findUnique({ where: { clerkId } })
+  return existing
+    ? tx.user.update({ where: { id: existing.id }, data })
+    : tx.user.create({ data: { ...(await profileFromClerk(clerkId)), ...data } })
+}
+
+export const myMemberships: QueryResolvers['myMemberships'] = async () =>
+  (await membershipsOf(clerkIdOf())).map(toMembership)
 
 export const onboardCreateOrganization: MutationResolvers['onboardCreateOrganization'] =
   async ({ input }) => {
-    const clerkId = context.currentUser.id as string
-    await assertNoMembership(clerkId)
-    // One nested create: the organization and its admin exist together or not at all
-    const admin = await db.user
-      .create({
-        data: {
-          ...(await profileFromClerk(clerkId)),
-          role: 'ADMIN',
-          status: 'ACTIVE',
-          Organization: { create: input },
-        },
-        select: { Organization: true },
+    const clerkId = clerkIdOf()
+    // Anyone signed in may create an organization at any time (§7b). The organization and its admin exist together or not at all
+    return db
+      .$transaction(async (tx) => {
+        const organization = await tx.organization.create({ data: input })
+        await addMembership(
+          tx,
+          clerkId,
+          { organizationId: organization.id, role: 'ADMIN', status: 'ACTIVE' },
+          true
+        )
+        return organization
       })
       .catch(handleUniqueConstraintError)
-    return admin.Organization
   }
 
 export const requestToJoinOrganization: MutationResolvers['requestToJoinOrganization'] =
   async ({ organizationId }) => {
-    const clerkId = context.currentUser.id as string
+    const clerkId = clerkIdOf()
     await assertNoMembership(clerkId)
-    await db.user.create({
-      data: { ...(await profileFromClerk(clerkId)), organizationId },
-    })
-    return membershipOf(clerkId)
+    await addMembership(db, clerkId, { organizationId })
+    const memberships = await membershipsOf(clerkId)
+    return toMembership(memberships.find((m) => m.organizationId === organizationId))
   }
 
 export const cancelJoinRequest: MutationResolvers['cancelJoinRequest'] =
-  async () => {
-    const { count } = await db.user.deleteMany({
-      where: { clerkId: context.currentUser.id as string, status: 'PENDING' },
+  async ({ organizationId }) => {
+    const { count } = await db.membership.deleteMany({
+      where: { User: { clerkId: clerkIdOf() }, organizationId, status: 'PENDING' },
     })
     if (count === 0) throw new ForbiddenError('You have no request to cancel')
     return true
