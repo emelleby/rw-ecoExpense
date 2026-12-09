@@ -20,8 +20,6 @@ export const schema = gql`
     fuelAmountLiters: Float!
     sectorId: Int
     Sector: Sector
-    supplierId: Int
-    supplier: Supplier
     tripId: Int!
     trip: Trip!
     projectId: Int
@@ -61,7 +59,6 @@ export const schema = gql`
     fuelType: String!
     fuelAmountLiters: Float!
     sectorId: Int
-    supplierId: Int
     tripId: Int!
     projectId: Int
     scope1Co2Emissions: Float!
@@ -86,7 +83,6 @@ export const schema = gql`
     fuelType: String
     fuelAmountLiters: Float
     sectorId: Int
-    supplierId: Int
     tripId: Int
     projectId: Int
     scope1Co2Emissions: Float
