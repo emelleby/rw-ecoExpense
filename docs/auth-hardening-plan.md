@@ -10,13 +10,13 @@ It is written so a developer who is new to the codebase can implement it in orde
 
 ## Start here (state on 2026-12-09, after M1)
 
-**Next task: review and merge PR M1, then M2 (web switcher, section 7b "Web (M2)").** M1 (API + expand migration) is
+**Next task: Phase MR (section 7c, fixes from the M1 review) on `auth-phase-m1`, then merge M1, then M2 (web switcher, section 7b "Web (M2)").** M1 (API + expand migration) is
 done on branch `auth-phase-m1`, not merged. All of Phase 2 (2A–2D, PRs #67, #68, #70) is merged into `development`
 and browser-checked by the owner. It is not on `master` yet.
 
 **Releasing Phase 2 to `master`** (owner)
 
-1. Run the backfill one last time on `main` and `dev`, then the check query from "Phase 2 done when → 2A".
+1. **Done (owner, 2026-12-09):** run the backfill one last time on `main` and `dev`, then the check query from "Phase 2 done when → 2A".
    **Do this before M1's migration reaches that database** (a deploy preview of M1 migrates `dev`): the migration
    copies `User.role`/`status` into `Membership` once; a backfill after it writes columns nothing reads.
 2. Merge `development` → `test` → `master`. After that, never run the backfill again.
@@ -64,7 +64,7 @@ and browser-checked by the owner. It is not on `master` yet.
 | Phase 0 (emergency fixes) | **Live in production** (PRs #59, #60) |
 | Phase 1 (membership in the database) | **Live in production** (PRs #61–#63). Backfill run on `dev`, and on `main` by the owner. |
 | Phase 2 (database is trusted, every service checks access) | **Done in `development`** (PRs #67, #68, #70), browser-checked. Not on `master` yet: see "Releasing Phase 2" above |
-| Phase M (several organizations per user, section 7b) | **M1 done on `auth-phase-m1`** (not merged). Next: M2. Before 3.4 |
+| Phase M (several organizations per user, section 7b) | **M1 done on `auth-phase-m1`** (not merged). Next: MR (section 7c), then M2. Before 3.4 |
 | Phases 3–4 | Not started |
 
 **What the app does today**
@@ -921,6 +921,75 @@ Slices, in this order:
 
 ---
 
+## 7c. Phase MR – Fixes from the M1 review
+
+Found by the review of `auth-phase-m1` (2026-12-09), each checked against the code. Do these **on the M1 branch,
+before M1 is merged** (1–4 at least): 1 and 3 are cross-organization leaks that M1 opened. Same loop as section 4:
+one test per behaviour, seen red, then the fix.
+
+### Bugs — seam A unless noted
+
+1. **User-owned rates leak across organizations** (`api/src/lib/authz.ts`, `rateInOrg`). The user branch is
+   `{ user: { Membership: { some: { organizationId: o } } } }`, any status. A rate owned by user U counts as "in" every
+   organization U has a membership in, even a `PENDING` one. Any active member of A can then read, update and delete
+   U's rate (`rates.ts` has no admin check), and an admin of A reads U's org-B work entries through it
+   (`IN_ORG.workEntry`). The record's organization must come from the record, not the owner (comment above `rateInOrg`).
+   Decide: a user-owned rate needs its own organization (e.g. set `Rate.organizationId` when created), or drop the user
+   branch.
+   Slices: `'a member cannot see a rate owned by a user who only asked to join their organization'`,
+   `'an admin cannot read work entries another organization owns through a user rate'`.
+2. **Superusers lose the Users page outside their active organization** (`users.ts`, `User.status` /
+   `User.organizationId` / `User.organization`, and `assertCanManage` / `updateUserStatus` via `membershipHere`).
+   These resolve against the caller's active organization, so a superuser listing another organization through
+   `usersByOrganization` gets `status: null` for everyone and `Users.tsx` filters them all out. A superuser can also no
+   longer approve outside their active organization, although the matrix says "✓ any org". Fix: resolve against the
+   organization being viewed (`usersByOrganization` passes it down, or return the membership as its own field), and let
+   a superuser act on the membership in a named organization.
+   Slices: `'a superuser sees the status of users in any organization'`,
+   `'a superuser can approve a join request in any organization'`.
+3. **A join request exposes the requester to the admin** (`users.ts`, `membershipHere` accepts any status). An admin
+   of A can read the bank details and home address (`canSeePrivate`) of a user who only *asked* to join A while working
+   in B, and overwrite their person-level `email`, `username`, addresses through `updateUser`, which B then sees.
+   Fix: require an `ACTIVE` membership for private fields and `updateUser`; allow `PENDING` only for approval
+   (and the name/email the admin needs to decide).
+   Slices: `'an admin cannot see the bank details of someone who only asked to join'`,
+   `'an admin cannot change the profile of someone who only asked to join'`.
+4. **Organization counts double up** (`superuser.ts`, `managedOrganizations`). Trip and expense counts follow the
+   owner's memberships, so a user in two organizations is counted in both. Count by the record's organization
+   (`IN_ORG.trip` / `IN_ORG.expense`: the project's organization).
+   Slice: `'organization counts include only trips filed in that organization'`.
+5. **Approval can move a user mid-work** (`users.ts`, `updateUserStatus`, rule 3). A stale stored active organization
+   counts as "none", even when rule 4's fallback would give a usable one. Fix: "usable" = what `getCurrentUser` would
+   resolve to (share that logic).
+   Slice: `'approving a join request does not move a user whose fallback organization is usable'`.
+6. **Double-submitted join request returns a raw database error** (`onboarding.ts`, `requestToJoinOrganization`).
+   Check-then-insert races; the second insert hits `Membership_userId_organizationId_key` (P2002, a 500). Catch it and
+   throw the same `ForbiddenError`. No test (a race); fix by inspection.
+
+### Smaller things — no new tests unless noted
+
+7. **Too many queries per user row** (`users.ts`): up to ~11 identical `membershipHere` lookups per `User` (8 private
+   fields + `organizationId`, `status`, `organization`). Look the membership up once per root (memoize per request,
+   or fetch with the user).
+8. **Repeated code**: `orderBy: [{ createdAt: 'asc' }, { id: 'asc' }]` in five places (`auth.ts`, `onboarding.ts`,
+   `superuser.ts` ×2, `scripts/makeSuperuser.ts`) → one constant. "Is there an `ACTIVE` membership in org X" is worked
+   out in `auth.ts`, `switchOrganization` and `updateUserStatus` → one helper (pairs with 5). In
+   `requestToJoinOrganization`, `membershipsOf` runs twice.
+9. **`signInAs` drifts from `getCurrentUser`** (`authz.testHelpers.ts`): for a deactivated user it returns
+   `status: 'INACTIVE'` where seam B gives `null`, and it skips the rule-4 fallback. No test depends on it today. Make
+   it mirror rule 5, or build it from `getCurrentUser`.
+10. **Docs and naming**: section 4.4 still describes `signInAs(user, clerkRoles)`; add `multi`, `seenAs` and the new
+    `signInAs(user, organizationId?)`. Rename `onboardCreateOrganization` to `createMyOrganization` in M2 (the web is
+    touched there anyway).
+
+### Phase MR done when
+
+- [ ] 1–4 fixed with their slices seen red, before M1 is merged.
+- [ ] 5–6 fixed.
+- [ ] 7–10 done or moved to section 11 with a reason.
+
+---
+
 ## 8. Phase 3 – Server-owned flows
 
 ### 3.1 Reimbursement review — seam A, then seam C
@@ -1077,7 +1146,7 @@ No new behaviour, so no new tests. The whole suite must stay green after each it
 | 4 | PR 2A (roles from the database). Last backfill right before it reaches `master`. | In `development` |
 | 5 | PR 2B (onboarding, directives) and PR 2C (service access), in either order | In `development` |
 | 6 | PR 2D (closed shared report, graph) | In `development` |
-| 7 | Phase M: M1 (API + expand migration), M2 (web switcher). 3.1 may go before this. | M1 in review; next M2 |
+| 7 | Phase M: M1 (API + expand migration), MR (review fixes, section 7c, on the M1 branch), M2 (web switcher). 3.1 may go before this. | M1 done; next MR |
 | 8 | Phase 3 PRs (reimbursement review, then user management 3.4, which needs Phase M). Can be split. | |
 | 9 | M3 contract migration, once M1–M2 are live and checked. | |
 | 10 | Phase 4 cleanup, and the Clerk metadata removal one week after step 6 (all of Phase 2 live). | |
