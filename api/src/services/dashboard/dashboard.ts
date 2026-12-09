@@ -1,11 +1,10 @@
 import type { QueryResolvers } from 'types/graphql'
 
+import { me } from 'src/lib/authz'
 import { db } from 'src/lib/db'
 
 export const dashboard: QueryResolvers['dashboard'] = async () => {
-  if (!context.currentUser?.dbUserId) {
-    throw new Error('User not authenticated')
-  }
+  me()
 
   // Check if the user has ANY expenses. If not, return null to trigger Empty component.
   const firstExpense = await db.expense.findFirst({

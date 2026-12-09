@@ -31,6 +31,8 @@ const Routes = () => {
             <Route path="/test" page={TestPage} name="test" />
             <Route path="/home" page={HomePage} name="homey" />
             <Route path="/profile" page={ProfilePage} name="profile" />
+            <Route path="/organizations/new" page={CreateOrganizationPage} name="createOrganization" />
+            <Route path="/organizations/join" page={JoinOrganizationPage} name="joinOrganization" />
             <Route path="/add-expense" page={AddExpensePage} name="addExpense" />
             <Route path="/projects" page={ProjectProjectsPage} name="projects" />
             <Route path="/projects/new" page={ProjectNewProjectPage} name="newProject" />
@@ -50,11 +52,15 @@ const Routes = () => {
           </Set>
 
           <Set whileLoadingPage={PageLoading} wrap={(props) => <AppshellLayout {...props} title="Users" titleTo="users" />}>
-            <Route path="/users/new" page={UserNewUserPage} name="newUser" />
             <Route path="/users/{id:Int}/edit" page={UserEditUserPage} name="editUser" />
             <Route path="/users/{id:Int}" page={UserUserPage} name="user" />
             <Route path="/users" page={UserUsersPage} name="users" />
           </Set>
+          <PrivateSet unauthenticated="homey" roles={['admin']}>
+            <Set whileLoadingPage={PageLoading} wrap={(props) => <AppshellLayout {...props} title="Organization" titleTo="myOrganization" />}>
+              <Route path="/organization" page={MyOrganizationPage} name="myOrganization" />
+            </Set>
+          </PrivateSet>
           <Set wrap={ReportLayout}>
             <Route path="/trip/{id:Int}/report" page={TripReportPage} name="tripReport" />
           </Set>
@@ -68,6 +74,9 @@ const Routes = () => {
       </PrivateSet>
       <PrivateSet wrap={(props) => <TasksLayout {...props} title="Tasks" />} whileLoadingPage={LoaderSpinner} unauthenticated="homey" roles={['superuser']}>
         <Route path="/admin/tasks" page={TasksPage} name="tasks" />
+      </PrivateSet>
+      <PrivateSet wrap={(props) => <AppshellLayout {...props} title="Manage users" />} whileLoadingPage={PageLoading} unauthenticated="homey" roles={['superuser']}>
+        <Route path="/admin/manage-users" page={SuperuserManageUsersPage} name="manageUsers" />
       </PrivateSet>
       <PrivateSet wrap={(props) => <ScaffoldLayout {...props} title="Organizations" titleTo="organizations" buttonLabel="New Organization" buttonTo="newOrganization" />} whileLoadingPage={LoaderSpinner} unauthenticated="homey" roles={['superuser']}>
         <Route path="/admin/organizations/new" page={OrganizationNewOrganizationPage} name="newOrganization" />

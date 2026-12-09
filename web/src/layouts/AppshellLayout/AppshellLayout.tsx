@@ -1,4 +1,3 @@
-import { UserButton } from '@clerk/clerk-react'
 import { Moon, Sun } from 'lucide-react'
 
 import { Link, routes, useLocation } from '@redwoodjs/router'
@@ -84,7 +83,6 @@ const AppshellLayout = ({ title, titleTo, children }: AppshellLayoutProps) => {
 
           <div className="flex items-center gap-x-2">
             <ThemeToggle />
-            <UserButton />
             <Toaster toastOptions={{ className: 'rw-toast', duration: 6000 }} />
           </div>
         </header>

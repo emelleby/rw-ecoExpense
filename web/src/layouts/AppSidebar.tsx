@@ -1,6 +1,7 @@
 import * as React from 'react'
 
 // import { UserButton } from '@clerk/clerk-react'
+import { useApolloClient } from '@apollo/client'
 import {
   AudioWaveform,
   Home,
@@ -16,20 +17,19 @@ import {
   SquareTerminal,
   FolderOpenDot,
   FlaskRound,
-  User2Icon,
-  UserCircle
+  UserCircle,
 } from 'lucide-react'
 
 import { NavLink, Link, routes } from '@redwoodjs/router'
 import { useLocation } from '@redwoodjs/router'
-import { useApolloClient } from '@apollo/client'
-
-import { QUERY as EXPENSES_QUERY } from 'src/components/Expense/ExpensesCell/ExpensesCell'
-import { QUERY as NEW_EXPENSE_QUERY } from 'src/components/Expense/NewExpenseCell/NewExpenseCell'
 
 import { useAuth } from 'src/auth'
+import { QUERY as EXPENSES_QUERY } from 'src/components/Expense/ExpensesCell/ExpensesCell'
+import { QUERY as NEW_EXPENSE_QUERY } from 'src/components/Expense/NewExpenseCell/NewExpenseCell'
 import { NavMain } from 'src/components/NavMain'
 import { NavProjects } from 'src/components/NavProjects'
+import { NavUser } from 'src/components/NavUser'
+import OrganizationSwitcher from 'src/components/OrganizationSwitcher/OrganizationSwitcher'
 import { TeamSwitcher } from 'src/components/TeamSwitcher'
 import {
   Sidebar,
@@ -101,6 +101,10 @@ const data = {
           title: 'Users',
           url: 'users',
         },
+        {
+          title: 'Organization',
+          url: 'myOrganization',
+        },
         // {
         //   title: 'New Trip',
         //   url: 'newTrip',
@@ -117,6 +121,10 @@ const data = {
         {
           title: 'Test',
           url: 'test',
+        },
+        {
+          title: 'Manage users',
+          url: 'manageUsers',
         },
         {
           title: 'Organizations',
@@ -153,17 +161,9 @@ const data = {
 }
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
-  const { setOpenMobile, state } = useSidebar()
+  const { setOpenMobile } = useSidebar()
   const { pathname } = useLocation()
-  const { hasRole, userMetadata } = useAuth()
-  // console.log('userMetadata', userMetadata)
-  const user = {
-    name: userMetadata.firstName
-      ? userMetadata.firstName
-      : userMetadata.username,
-    email: userMetadata.emailAddresses[0].emailAddress,
-  }
-
+  const { hasRole } = useAuth()
   const client = useApolloClient()
 
   // Warm the page chunk (and Apollo cache where cheap) so navigation is instant
@@ -186,25 +186,12 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
 
   return (
     <Sidebar collapsible="icon" {...props}>
-      <SidebarHeader className="gap-0">
-        {/* <TeamSwitcher teams={data.teams} /> */}
-        {state === 'expanded' ? (
-          <>
-            <h1 className="mt-2 px-2 text-lg font-semibold">
-              Welcome, {user.name}
-            </h1>
-            <p className="mb-4 px-2 text-sm text-muted-foreground">
-              {user.email}
-            </p>
-          </>
-        ) : (
-          <div
-            className="flex h-16 items-center justify-center"
-            aria-label={`Welcome ${user.name}`}
-          >
-            <User2Icon size={32} />
-          </div>
-        )}
+      <SidebarHeader>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <OrganizationSwitcher />
+          </SidebarMenuItem>
+        </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
         <SidebarMenu>
@@ -232,12 +219,13 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           )}
         </SidebarMenu>
         <UserSidebarGroupCell />
-        {hasRole('admin') && <NavMain items={data.navMain} />}
+        {(hasRole('admin') || hasRole('superuser')) && (
+          <NavMain items={data.navMain} />
+        )}
         {/* <NavProjects projects={data.projects} /> */}
       </SidebarContent>
       <SidebarFooter>
-        {/* <UserButton /> */}
-        {/* <NavUser user={data.user} /> */}
+        <NavUser />
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>

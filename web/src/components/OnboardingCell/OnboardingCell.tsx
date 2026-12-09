@@ -1,13 +1,11 @@
 import { useState } from 'react'
 
-import { useUser } from '@clerk/clerk-react'
 import { ChevronsUpDown } from 'lucide-react'
 import type {
   FindOrganizationsQuery,
   FindOrganizationsQueryVariables,
 } from 'types/graphql'
 
-import { navigate, routes } from '@redwoodjs/router'
 import type {
   CellSuccessProps,
   CellFailureProps,
@@ -16,9 +14,11 @@ import type {
 import { useMutation } from '@redwoodjs/web'
 import { toast } from '@redwoodjs/web/toast'
 
+import { useAuth } from 'src/auth'
+import PageLoading from 'src/components/ui/PageLoading'
+
 import NewOrganization from '../Organization/NewOrganization/NewOrganization'
 
-// import { useAuth } from '@/auth'
 import { Button } from '@/components/ui/Button'
 import {
   Command,
@@ -34,7 +34,6 @@ import {
   PopoverTrigger,
 } from '@/components/ui/Popover'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/Tabs'
-import PageLoading from 'src/components/ui/PageLoading'
 
 export const QUERY: TypedDocumentNode<
   FindOrganizationsQuery,
@@ -49,22 +48,9 @@ export const QUERY: TypedDocumentNode<
     }
   }
 `
-const UPDATE_USER_ROLE = gql`
-  mutation UpdateUserRole($id: String!, $role: String!, $organizationId: Int!) {
-    updateUserRole(id: $id, role: $role, organizationId: $organizationId) {
-      id
-    }
-  }
-`
-const CREATE_USER = gql`
-  mutation CreateUser($input: CreateUserInput!) {
-    createUser(input: $input) {
-      id
-      username
-      firstName
-      lastName
-      email
-      organizationId
+const REQUEST_TO_JOIN = gql`
+  mutation RequestToJoinOrganization($organizationId: Int!) {
+    requestToJoinOrganization(organizationId: $organizationId) {
       status
     }
   }
@@ -78,7 +64,7 @@ export const Empty = () => (
     <h3 className="text-xl font-semibold">No Organizations Found</h3>
     <p className="mt-2">Create your first organization to get started!</p>
     {/* We'll add the CreateOrganization component here later */}
-    <NewOrganization />
+    <NewOrganization onboarding />
   </div>
 )
 
@@ -93,9 +79,11 @@ export const Success = ({
 }: CellSuccessProps<FindOrganizationsQuery>) => {
   const [open, setOpen] = useState(false)
   const [selectedOrg, setSelectedOrg] = useState<string>('')
-  const { user } = useUser()
-  const [updateUserRole] = useMutation(UPDATE_USER_ROLE)
-  const [createUser] = useMutation(CREATE_USER)
+  const { reauthenticate } = useAuth()
+  const [requestToJoin] = useMutation(REQUEST_TO_JOIN, {
+    refetchQueries: ['MyMembershipsQuery'],
+    awaitRefetchQueries: true,
+  })
 
   const handleJoinOrganization = async (selectedOrg: string) => {
     const selectedOrgData = organizations?.find(
@@ -106,38 +94,15 @@ export const Success = ({
       return
     }
     try {
-      await createUser({
-        variables: {
-          input: {
-            // We should probably change this to use the currentUser
-            clerkId: user.id,
-            username: user.username,
-            firstName: user.firstName,
-            lastName: user.lastName,
-            email: user.primaryEmailAddress.emailAddress,
-            organizationId: selectedOrgData.id,
-            status: 'PENDING',
-          },
-        },
+      await requestToJoin({
+        variables: { organizationId: selectedOrgData.id },
       })
-
-      // Then update Clerk role
-      await updateUserRole({
-        variables: {
-          id: user.id,
-          role: 'member',
-          organizationId: selectedOrgData.id,
-        },
-      })
-      // Reload the session to get new metadata
-      await user.reload()
-      // Redirect to home after successful join
-      navigate(routes.homey())
-      toast.success('Successfully joined organization')
-      // Update Clerk metadata next
+      await reauthenticate()
+      toast.success(
+        'Request sent. An admin of the organization must approve it.'
+      )
     } catch (error) {
-      toast.error('Failed to create user')
-      console.error(error)
+      toast.error(error.message)
     }
   }
 
@@ -203,7 +168,7 @@ export const Success = ({
         </TabsContent>
         <TabsContent value="create">
           {/* Create form coming next */}
-          <NewOrganization />
+          <NewOrganization onboarding />
         </TabsContent>
       </Tabs>
     </div>

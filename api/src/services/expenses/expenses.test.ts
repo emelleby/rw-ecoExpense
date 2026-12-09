@@ -1,6 +1,16 @@
+jest.mock('src/lib/storage', () => {
+  const file = { copy: jest.fn(async () => [{}]), delete: jest.fn(async () => [{}]) }
+  return {
+    storage: { bucket: () => ({ file: () => file }) },
+    bucketName: 'ecoexpense-receipts',
+  }
+})
+
 import { Prisma } from '@prisma/client'
 
 import { ForbiddenError } from '@redwoodjs/graphql-server'
+
+import { db } from 'src/lib/db'
 
 import { signInAs } from '../../lib/authz.testHelpers'
 
@@ -11,121 +21,106 @@ import {
   updateExpense,
   deleteExpense,
 } from './expenses'
-import type { StandardScenario } from './expenses.scenarios'
 
-const signIn = (scenario) => mockCurrentUser({ dbUserId: scenario.user.one.id })
+const newExpense = (tripId: number, categoryId: number) =>
+  ({
+    categoryId,
+    amount: 123.45,
+    currency: 'NOK',
+    nokAmount: 123.45,
+    tripId,
+  }) as never
 
 describe('expenses', () => {
-  scenario('returns all expenses', async (scenario: StandardScenario) => {
-    signIn(scenario)
+  scenario('authz', 'returns all my expenses', async (s) => {
+    signInAs(s.user.memberA1)
 
     const result = await expenses()
 
-    expect(result.length).toEqual(4)
+    expect(result.map((e) => e.id).sort()).toEqual(
+      [s.expense.draftA1.id, s.expense.pendingA1.id].sort()
+    )
   })
 
-  scenario('returns a single expense', async (scenario: StandardScenario) => {
-    signIn(scenario)
+  scenario('authz', 'returns a single expense', async (s) => {
+    signInAs(s.user.memberA1)
 
-    const result = await expense({ id: scenario.expense.one.id })
+    const result = await expense({ id: s.expense.draftA1.id })
 
-    expect(result).toMatchObject(scenario.expense.one)
+    expect(result.id).toEqual(s.expense.draftA1.id)
   })
 
-  scenario('creates a expense', async (scenario: StandardScenario) => {
-    signIn(scenario)
+  scenario('authz', 'creates a expense', async (s) => {
+    signInAs(s.user.memberA1)
 
     const result = await createExpense({
-      input: {
-        categoryId: scenario.expense.two.categoryId,
-        amount: 123.45,
-        currency: 'NOK',
-        nokAmount: 123.45,
-        tripId: scenario.expense.two.tripId,
-      },
+      input: newExpense(s.trip.draftA1.id, s.expenseCategory.travel.id),
     })
 
     expect(result.amount).toEqual(new Prisma.Decimal(123.45))
-    expect(result.tripId).toEqual(scenario.expense.two.tripId)
-    expect(result.userId).toEqual(scenario.expense.two.userId)
+    expect(result.tripId).toEqual(s.trip.draftA1.id)
+    expect(result.userId).toEqual(s.user.memberA1.id)
   })
 
   describe('trip status restrictions', () => {
-    scenario(
-      'prevents updating an expense on a PENDING trip',
-      async (scenario: StandardScenario) => {
-        signIn(scenario)
+    scenario('authz', 'prevents updating an expense on a PENDING trip', async (s) => {
+      signInAs(s.user.memberA1)
 
-        const result = await updateExpense({
-          id: scenario.expense.withPendingTrip.id,
-          input: { amount: 9999 },
-        })
+      await expect(
+        updateExpense({ id: s.expense.pendingA1.id, input: { amount: 9999 } })
+      ).rejects.toThrow('Cannot modify a trip that is pending')
+    })
 
-        expect(result).toMatchObject({
-          __typename: 'ExpenseValidationError',
-          message: 'Cannot modify expenses for trips that are pending',
-        })
-      }
-    )
+    scenario('authz', 'prevents deleting an expense on a REIMBURSED trip', async (s) => {
+      await db.trip.update({
+        where: { id: s.trip.pendingA1.id },
+        data: { reimbursementStatus: 'REIMBURSED' },
+      })
+      signInAs(s.user.memberA1)
 
-    scenario(
-      'prevents deleting an expense on a REIMBURSED trip',
-      async (scenario: StandardScenario) => {
-        signIn(scenario)
+      await expect(
+        deleteExpense({ id: s.expense.pendingA1.id })
+      ).rejects.toThrow('Cannot modify a trip that is reimbursed')
+    })
 
-        const result = await deleteExpense({
-          id: scenario.expense.withReimbursedTrip.id,
-        })
+    scenario('authz', 'allows updating an expense on a NOT_REQUESTED trip', async (s) => {
+      signInAs(s.user.memberA1)
 
-        expect(result).toMatchObject({
-          __typename: 'ExpenseValidationError',
-          message: 'Cannot modify expenses for trips that are reimbursed',
-        })
-      }
-    )
+      const result = await updateExpense({
+        id: s.expense.draftA1.id,
+        input: { amount: 7777 },
+      })
 
-    scenario(
-      'allows updating an expense on a NOT_REQUESTED trip',
-      async (scenario: StandardScenario) => {
-        signIn(scenario)
+      expect(result).toMatchObject({
+        __typename: 'Expense',
+        amount: new Prisma.Decimal(7777),
+      })
+    })
 
-        const result = await updateExpense({
-          id: scenario.expense.one.id,
-          input: { amount: 7777 },
-        })
+    scenario('authz', 'allows deleting an expense on a NOT_REQUESTED trip', async (s) => {
+      signInAs(s.user.memberA1)
+      const created = await createExpense({
+        input: newExpense(s.trip.draftA1.id, s.expenseCategory.travel.id),
+      })
 
-        expect(result).toMatchObject({
-          __typename: 'Expense',
-          amount: new Prisma.Decimal(7777),
-        })
-      }
-    )
+      const result = await deleteExpense({ id: created.id })
 
-    scenario(
-      'allows deleting an expense on a NOT_REQUESTED trip',
-      async (scenario: StandardScenario) => {
-        signIn(scenario)
-
-        const result = await deleteExpense({ id: scenario.expense.two.id })
-
-        expect(result).toMatchObject({
-          __typename: 'Expense',
-          id: scenario.expense.two.id,
-        })
-      }
-    )
+      expect(result).toMatchObject({ __typename: 'Expense', id: created.id })
+    })
   })
 })
 
 describe('access', () => {
   scenario('authz', "a member cannot read another member's expense", async (s) => {
-    signInAs(s.user.memberA2, ['member'])
+    signInAs(s.user.memberA2)
 
-    expect(await expense({ id: s.expense.draftA1.id })).toEqual(null)
+    await expect(expense({ id: s.expense.draftA1.id })).rejects.toThrow(
+      ForbiddenError
+    )
   })
 
   scenario('authz', "a member cannot add an expense to another member's trip", async (s) => {
-    signInAs(s.user.memberA2, ['member'])
+    signInAs(s.user.memberA2)
 
     await expect(
       createExpense({
@@ -141,7 +136,7 @@ describe('access', () => {
   })
 
   scenario('authz', "a member cannot update another member's expense", async (s) => {
-    signInAs(s.user.memberA2, ['member'])
+    signInAs(s.user.memberA2)
 
     await expect(
       updateExpense({ id: s.expense.draftA1.id, input: { amount: 1 } })
@@ -149,7 +144,7 @@ describe('access', () => {
   })
 
   scenario('authz', "a member cannot delete another member's expense", async (s) => {
-    signInAs(s.user.memberA2, ['member'])
+    signInAs(s.user.memberA2)
 
     await expect(
       deleteExpense({ id: s.expense.draftA1.id })
@@ -157,12 +152,206 @@ describe('access', () => {
   })
 
   scenario('authz', "a member cannot move their expense onto another member's trip", async (s) => {
-    signInAs(s.user.memberA1, ['member'])
+    signInAs(s.user.memberA1)
 
     await expect(
       updateExpense({
         id: s.expense.draftA1.id,
         input: { tripId: s.trip.draftB.id },
+      })
+    ).rejects.toThrow(ForbiddenError)
+  })
+
+  scenario('authz', 'a pending user cannot list expenses', async (s) => {
+    signInAs(s.user.pendingA)
+
+    await expect(async () => expenses()).rejects.toThrow(
+      'Your membership is not active'
+    )
+  })
+
+  scenario('authz', "an admin can read a member's expense in their organization", async (s) => {
+    signInAs(s.user.adminA)
+
+    expect((await expense({ id: s.expense.draftA1.id })).id).toEqual(
+      s.expense.draftA1.id
+    )
+  })
+
+  scenario('authz', 'a user from another organization cannot read an expense', async (s) => {
+    signInAs(s.user.adminB)
+
+    await expect(expense({ id: s.expense.draftA1.id })).rejects.toThrow(
+      ForbiddenError
+    )
+  })
+
+  scenario('authz', 'the owner cannot add an expense to a trip waiting for approval', async (s) => {
+    signInAs(s.user.memberA1)
+
+    await expect(
+      createExpense({
+        input: newExpense(s.trip.pendingA1.id, s.expenseCategory.travel.id),
+      })
+    ).rejects.toThrow('Cannot modify a trip that is pending')
+  })
+
+  scenario('authz', 'a new expense always belongs to the signed-in user', async (s) => {
+    signInAs(s.user.memberA1)
+
+    const result = await createExpense({
+      input: {
+        ...(newExpense(s.trip.draftA1.id, s.expenseCategory.travel.id) as object),
+        userId: s.user.memberA2.id,
+      } as never,
+    })
+
+    expect(result.userId).toEqual(s.user.memberA1.id)
+  })
+
+  scenario('authz', 'the owner cannot change an expense once the money was received', async (s) => {
+    await db.trip.update({
+      where: { id: s.trip.pendingA1.id },
+      data: { reimbursementStatus: 'RECEIVED' },
+    })
+    signInAs(s.user.memberA1)
+
+    await expect(
+      updateExpense({ id: s.expense.pendingA1.id, input: { amount: 1 } })
+    ).rejects.toThrow('Cannot modify a trip that is received')
+  })
+
+  scenario('authz', 'a user from another organization cannot change or delete an expense', async (s) => {
+    signInAs(s.user.memberB)
+
+    await expect(
+      updateExpense({ id: s.expense.draftA1.id, input: { amount: 1 } })
+    ).rejects.toThrow(ForbiddenError)
+    await expect(deleteExpense({ id: s.expense.draftA1.id })).rejects.toThrow(
+      ForbiddenError
+    )
+  })
+
+  scenario('authz', "an admin cannot update a member's expense", async (s) => {
+    signInAs(s.user.adminA)
+
+    await expect(
+      updateExpense({ id: s.expense.draftA1.id, input: { amount: 1 } })
+    ).rejects.toThrow(ForbiddenError)
+  })
+
+  scenario('authz', "an admin cannot delete a member's expense", async (s) => {
+    signInAs(s.user.adminA)
+
+    await expect(deleteExpense({ id: s.expense.draftA1.id })).rejects.toThrow(
+      ForbiddenError
+    )
+
+    signInAs(s.user.memberA1)
+    expect((await expense({ id: s.expense.draftA1.id })).id).toEqual(
+      s.expense.draftA1.id
+    )
+  })
+
+  scenario('authz', 'the owner can change an expense on a rejected trip', async (s) => {
+    await db.trip.update({
+      where: { id: s.trip.pendingA1.id },
+      data: { reimbursementStatus: 'REJECTED' },
+    })
+    signInAs(s.user.memberA1)
+
+    const result = await updateExpense({
+      id: s.expense.pendingA1.id,
+      input: { amount: 55 },
+    })
+
+    expect(result).toMatchObject({ amount: new Prisma.Decimal(55) })
+  })
+
+  scenario('authz', 'the owner cannot move an expense onto their own trip that is waiting for approval', async (s) => {
+    signInAs(s.user.memberA1)
+
+    await expect(
+      updateExpense({
+        id: s.expense.draftA1.id,
+        input: { tripId: s.trip.pendingA1.id },
+      })
+    ).rejects.toThrow('Cannot modify a trip that is pending')
+  })
+
+  scenario('authz', "a member cannot attach another receipt's file to their expense", async (s) => {
+    signInAs(s.user.memberB)
+    const a1File = {
+      url: 'https://storage.googleapis.com/ecoexpense-receipts/receipts/a1.pdf',
+      fileName: 'a1.pdf',
+      fileType: 'application/pdf',
+    }
+
+    await expect(
+      createExpense({
+        input: {
+          ...(newExpense(s.trip.draftB.id, s.expenseCategory.travel.id) as object),
+          receipt: a1File,
+        } as never,
+      })
+    ).rejects.toThrow(ForbiddenError)
+    await expect(
+      updateExpense({ id: s.expense.draftB.id, input: { receipt: a1File } })
+    ).rejects.toThrow(ForbiddenError)
+  })
+
+  scenario('authz', 'the owner keeps their receipt when editing an expense', async (s) => {
+    signInAs(s.user.memberA1)
+
+    const result = await updateExpense({
+      id: s.expense.draftA1.id,
+      input: {
+        amount: 5,
+        receipt: {
+          url: 'https://storage.googleapis.com/ecoexpense-receipts/receipts/a1.pdf',
+          fileName: 'a1.pdf',
+          fileType: 'application/pdf',
+        },
+      },
+    })
+
+    expect(result).toMatchObject({ amount: new Prisma.Decimal(5) })
+  })
+
+  scenario('authz', 'a fresh upload is stored with the new expense', async (s) => {
+    signInAs(s.user.memberA1)
+
+    const result = await createExpense({
+      input: {
+        ...(newExpense(s.trip.draftA1.id, s.expenseCategory.travel.id) as object),
+        receipt: {
+          url: 'https://storage.googleapis.com/ecoexpense-receipts/receipts/pending/new.pdf',
+          fileName: 'new.pdf',
+          fileType: 'application/pdf',
+        },
+      } as never,
+    })
+
+    expect(result.Receipt.url).toEqual(
+      'https://storage.googleapis.com/ecoexpense-receipts/receipts/new.pdf'
+    )
+  })
+
+  scenario('authz', "a member cannot put an expense on another organization's project", async (s) => {
+    signInAs(s.user.memberA1)
+
+    await expect(
+      createExpense({
+        input: {
+          ...(newExpense(s.trip.draftA1.id, s.expenseCategory.travel.id) as object),
+          projectId: s.project.B.id,
+        } as never,
+      })
+    ).rejects.toThrow(ForbiddenError)
+    await expect(
+      updateExpense({
+        id: s.expense.draftA1.id,
+        input: { projectId: s.project.B.id },
       })
     ).rejects.toThrow(ForbiddenError)
   })

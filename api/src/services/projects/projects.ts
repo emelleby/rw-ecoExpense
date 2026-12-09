@@ -4,6 +4,7 @@ import type {
   ProjectRelationResolvers,
 } from 'types/graphql'
 
+import { assertProjectInMyOrg, me, readableByMe } from 'src/lib/authz'
 import { db } from 'src/lib/db'
 
 export const projects: QueryResolvers['projects'] = ({
@@ -11,13 +12,8 @@ export const projects: QueryResolvers['projects'] = ({
 }: {
   take?: number
 }) => {
-  const currentUser = context.currentUser
-  console.log('Current user:', currentUser)
-  console.log('Organization ID:', currentUser.organizationId)
-  const result = db.project.findMany({
-    where: {
-      organizationId: currentUser.organizationId,
-    },
+  return db.project.findMany({
+    where: { organizationId: me().organizationId },
     include: {
       createdBy: true,
     },
@@ -26,49 +22,40 @@ export const projects: QueryResolvers['projects'] = ({
       id: 'desc',
     },
   })
-
-  console.log('Service - Query result:', result)
-  return result
 }
 
-export const project: QueryResolvers['project'] = ({ id }) => {
-  return db.project.findUnique({
-    where: { id },
-  })
-}
+export const project: QueryResolvers['project'] = ({ id }) =>
+  assertProjectInMyOrg(id)
 
 export const createProject: MutationResolvers['createProject'] = ({
   input,
 }) => {
-  const currentUser = context.currentUser
+  const u = me()
 
   return db.project.create({
     data: {
       ...input,
-      organizationId: currentUser.organizationId,
-      createdById: currentUser.dbUserId,
+      organizationId: u.organizationId,
+      createdById: u.dbUserId,
     },
-    // include: {
-    //   createdBy: true,
-    //   organization: true,
-    // },
   })
 }
 
-export const updateProject: MutationResolvers['updateProject'] = ({
+export const updateProject: MutationResolvers['updateProject'] = async ({
   id,
   input,
 }) => {
-  return db.project.update({
-    data: input,
-    where: { id },
-  })
+  const { organizationId } = await assertProjectInMyOrg(id)
+
+  return db.project.update({ data: { ...input, organizationId }, where: { id } })
 }
 
-export const deleteProject: MutationResolvers['deleteProject'] = ({ id }) => {
-  return db.project.delete({
-    where: { id },
-  })
+export const deleteProject: MutationResolvers['deleteProject'] = async ({
+  id,
+}) => {
+  await assertProjectInMyOrg(id)
+
+  return db.project.delete({ where: { id } })
 }
 
 export const Project: ProjectRelationResolvers = {
@@ -79,9 +66,13 @@ export const Project: ProjectRelationResolvers = {
     return db.project.findUnique({ where: { id: root?.id } }).createdBy()
   },
   expenses: (_obj, { root }) => {
-    return db.project.findUnique({ where: { id: root?.id } }).Expense()
+    return db.project
+      .findUnique({ where: { id: root?.id } })
+      .Expense({ where: readableByMe('expense') })
   },
   trips: (_obj, { root }) => {
-    return db.project.findUnique({ where: { id: root?.id } }).Trip()
+    return db.project
+      .findUnique({ where: { id: root?.id } })
+      .Trip({ where: readableByMe('trip') })
   },
 }

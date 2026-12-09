@@ -9,6 +9,19 @@ import {
 } from './sectors'
 import type { StandardScenario } from './sectors.scenarios'
 
+import { ForbiddenError } from '@redwoodjs/graphql-server'
+
+import { signInAs } from '../../lib/authz.testHelpers'
+
+// The generated write tests run as a superuser (platform admin).
+const asSuperuser = () =>
+  signInAs({
+    id: 1,
+    clerkId: 'clerk_superuser',
+    isSuperuser: true,
+    Membership: [{ organizationId: 1, role: 'MEMBER', status: 'ACTIVE' }],
+  })
+
 // Generated boilerplate tests do not account for all circumstances
 // and can fail without adjustments, e.g. Float.
 //           Please refer to the RedwoodJS Testing Docs:
@@ -29,6 +42,7 @@ describe('sectors', () => {
   })
 
   scenario('creates a sector', async () => {
+    asSuperuser()
     const result = await createSector({
       input: {
         name: 'String4318309',
@@ -43,6 +57,7 @@ describe('sectors', () => {
   })
 
   scenario('updates a sector', async (scenario: StandardScenario) => {
+    asSuperuser()
     const original = (await sector({ id: scenario.sector.one.id })) as Sector
     const result = await updateSector({
       id: original.id,
@@ -53,6 +68,7 @@ describe('sectors', () => {
   })
 
   scenario('deletes a sector', async (scenario: StandardScenario) => {
+    asSuperuser()
     const original = (await deleteSector({
       id: scenario.sector.one.id,
     })) as Sector
@@ -61,3 +77,31 @@ describe('sectors', () => {
     expect(result).toEqual(null)
   })
 })
+
+describe('access', () => {
+  scenario('authz', 'a member cannot change sectors', async (s) => {
+    signInAs(s.user.memberA1)
+
+    await expect(
+      createSector({ input: { name: 'Mine', factor: 1, currency: 'NOK' } })
+    ).rejects.toThrow(ForbiddenError)
+  })
+
+  scenario('authz', 'an admin cannot change sectors', async (s) => {
+    const existing = await createSectorAsSuperuser()
+    signInAs(s.user.adminA)
+
+    await expect(
+      updateSector({ id: existing.id, input: { name: 'Hacked' } })
+    ).rejects.toThrow(ForbiddenError)
+    await expect(deleteSector({ id: existing.id })).rejects.toThrow(ForbiddenError)
+    expect((await sector({ id: existing.id })).name).toEqual('Fuel')
+  })
+
+  // <slices>
+})
+
+const createSectorAsSuperuser = () => {
+  asSuperuser()
+  return createSector({ input: { name: 'Fuel', factor: 2, currency: 'NOK' } })
+}

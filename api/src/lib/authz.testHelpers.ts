@@ -1,17 +1,36 @@
-// Phase 0 shape. Update it in Phase 2 (2.1) to match the new CurrentUser type.
+import { getCurrentUser } from 'src/lib/auth'
+import { statusWithout, usableMembership } from 'src/lib/memberships'
+
+// Signs in a scenario user the way getCurrentUser would see them (same membership rules).
+// Pass an organization id to act in another of their memberships.
 export const signInAs = (
   u: {
     id: number
     clerkId: string | null
-    organizationId: number
-    status: string
+    isSuperuser: boolean
+    activeOrganizationId?: number | null
+    Membership: {
+      organizationId: number
+      role: 'ADMIN' | 'MEMBER' | null
+      status: 'PENDING' | 'ACTIVE' | 'INACTIVE'
+    }[]
   },
-  clerkRoles: string[] = []
-) =>
-  mockCurrentUser({
+  organizationId = u.activeOrganizationId
+) => {
+  const m = usableMembership(u.Membership, organizationId)
+  return mockCurrentUser({
     id: u.clerkId,
     dbUserId: u.id,
-    organizationId: u.organizationId,
-    status: u.status,
-    roles: u.status === 'ACTIVE' ? clerkRoles : [],
+    organizationId: m?.organizationId ?? null,
+    role: m?.role ?? null,
+    isSuperuser: u.isSuperuser,
+    status: m ? 'ACTIVE' : statusWithout(u.Membership),
+    roles: m
+      ? [m.role?.toLowerCase(), u.isSuperuser && 'superuser'].filter(Boolean)
+      : [],
   })
+}
+
+// What getCurrentUser (seam B) makes of a Clerk user right now
+export const seenAs = (clerkId: string) =>
+  getCurrentUser({ id: clerkId }, { token: '', type: 'clerk' }, {} as never)

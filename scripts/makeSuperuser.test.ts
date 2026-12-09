@@ -8,9 +8,10 @@ describe('makeSuperuser', () => {
 
     const result = await db.user.findUnique({
       where: { id: s.user.pendingA.id },
+      include: { Membership: true },
     })
     expect(result.isSuperuser).toEqual(true)
-    expect(result.status).toEqual('ACTIVE')
+    expect(result.Membership[0].status).toEqual('ACTIVE')
   })
 
 
@@ -20,7 +21,7 @@ describe('makeSuperuser', () => {
     ).rejects.toThrow()
 
     expect(await db.user.count({ where: { isSuperuser: true } })).toEqual(1)
-    expect(await db.user.count({ where: { status: 'PENDING' } })).toEqual(1)
+    expect(await db.membership.count({ where: { status: 'PENDING' } })).toEqual(1)
   })
 
   scenario('authz', 'granting superuser is recorded in the audit log', async (s) => {

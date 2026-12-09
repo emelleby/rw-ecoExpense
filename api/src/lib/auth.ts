@@ -4,6 +4,11 @@ import { AuthenticationError, ForbiddenError } from '@redwoodjs/graphql-server'
 
 import { db } from 'src/lib/db'
 import { logger } from 'src/lib/logger'
+import {
+  OLDEST_FIRST,
+  statusWithout,
+  usableMembership,
+} from 'src/lib/memberships'
 
 /**
  * getCurrentUser returns the user information.
@@ -17,13 +22,28 @@ import { logger } from 'src/lib/logger'
  *
  * @see https://github.com/redwoodjs/redwood/tree/main/packages/auth for examples
  */
+/**
+ * The signed-in user as the API sees it. Clerk supplies only `id` (identity); everything else comes from the
+ * database. `organizationId`, `role` and `status` describe the membership in the active organization
+ * (docs/auth-hardening-plan.md, D1 and D10). Services read them through `me()`, never from `User` directly.
+ */
+export type CurrentUser = {
+  id: string // Clerk user id
+  dbUserId: number | null
+  organizationId: number | null
+  role: 'MEMBER' | 'ADMIN' | null
+  isSuperuser: boolean
+  status: 'PENDING' | 'ACTIVE' | 'INACTIVE' | null
+  roles: string[] // derived; used by @requireAuth(roles) and the web hasRole()
+}
+
 export const getCurrentUser = async (
   decoded,
   /* eslint-disable-next-line @typescript-eslint/no-unused-vars */
   { token, type },
   /* eslint-disable-next-line @typescript-eslint/no-unused-vars */
   { event, context }
-) => {
+): Promise<CurrentUser | null> => {
   if (!decoded) {
     logger.warn('Missing decoded user')
     return null
@@ -32,23 +52,40 @@ export const getCurrentUser = async (
   // Here we are trying to get the user from the database.
   const { id: clerkId } = decoded
 
-  // Get DB user if exists
   const dbUser = await db.user.findUnique({
     where: { clerkId },
+    select: {
+      id: true,
+      isSuperuser: true,
+      activeOrganizationId: true,
+      Membership: {
+        select: {
+          organizationId: true,
+          role: true,
+          status: true,
+          Organization: { select: { status: true } },
+        },
+        orderBy: OLDEST_FIRST,
+      },
+    },
   })
 
-  // Clerk stores one role as a string, several as an array; only active users get any
-  const roles = (
-    dbUser?.status === 'ACTIVE'
-      ? [].concat(decoded.metadata?.roles ?? [])
-      : []
-  ) as string | string[]
+  // The active organization (docs/auth-hardening-plan.md §7b, rules 4 and 5). Nothing is written here.
+  const memberships = dbUser?.Membership ?? []
+  const membership = usableMembership(memberships, dbUser?.activeOrganizationId)
+
+  // Roles come from the database ('admin' | 'member' | 'superuser'); only active members get any
+  const roles: string[] = []
+  if (membership?.role) roles.push(membership.role.toLowerCase())
+  if (membership && dbUser.isSuperuser) roles.push('superuser')
 
   return {
     id: clerkId,
     dbUserId: dbUser?.id ?? null,
-    organizationId: dbUser?.organizationId ?? null,
-    status: dbUser?.status ?? null,
+    organizationId: membership?.organizationId ?? null,
+    role: membership?.role ?? null,
+    isSuperuser: !!dbUser?.isSuperuser,
+    status: membership ? 'ACTIVE' : statusWithout(memberships),
     roles,
   }
 }
@@ -126,6 +163,11 @@ export const hasRole = (roles: AllowedRoles): boolean => {
 export const requireAuth = ({ roles }: { roles?: AllowedRoles } = {}) => {
   if (!isAuthenticated()) {
     throw new AuthenticationError("You don't have permission to do that.")
+  }
+
+  // Signed-in users without an active membership use @requireSignedIn fields only
+  if (context.currentUser.status !== 'ACTIVE') {
+    throw new ForbiddenError('Your membership is not active')
   }
 
   if (roles && !hasRole(roles)) {

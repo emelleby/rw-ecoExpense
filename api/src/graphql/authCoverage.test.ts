@@ -50,8 +50,11 @@ describe('schema access', () => {
     ['Query.usersByOrganization', ['admin', 'superuser']],
     ['Mutation.updateUserStatus', ['admin', 'superuser']],
     ['Mutation.deleteUser', ['admin', 'superuser']],
+    ['Mutation.createOrganization', ['superuser']],
     ['Mutation.updateOrganization', ['superuser']],
     ['Mutation.deleteOrganization', ['superuser']],
+    ['Mutation.updateMyOrganization', ['admin']],
+    ['Mutation.deactivateMyOrganization', ['admin']],
     ['Mutation.createSector', ['superuser']],
     ['Mutation.updateSector', ['superuser']],
     ['Mutation.deleteSector', ['superuser']],
@@ -59,8 +62,31 @@ describe('schema access', () => {
     ['Mutation.updateExpenseCategory', ['superuser']],
     ['Mutation.deleteExpenseCategory', ['superuser']],
     ['Query.tasks', ['superuser']],
+    ['Query.managedUsers', ['superuser']],
+    ['Query.managedOrganizations', ['superuser']],
+    ['Mutation.manageUser', ['superuser']],
+    ['Mutation.purgeUser', ['superuser']],
+    ['Mutation.purgeOrganization', ['superuser']],
   ])('%s requires roles %j', (name, roles) => {
     expect(rolesOf(findField(name))).toEqual(roles)
+  })
+
+  test('only onboarding and membership fields allow signed-in users without an active membership', () => {
+    const signedInFields = fields()
+      .filter(({ field }) =>
+        field.directives?.some((d) => d.name.value === 'requireSignedIn')
+      )
+      .map(({ name }) => name)
+      .sort()
+
+    expect(signedInFields).toEqual([
+      'Mutation.cancelJoinRequest',
+      'Mutation.createMyOrganization',
+      'Mutation.requestToJoinOrganization',
+      'Mutation.switchOrganization',
+      'Query.myMemberships',
+      'Query.organizations',
+    ])
   })
 
   // <slices>
