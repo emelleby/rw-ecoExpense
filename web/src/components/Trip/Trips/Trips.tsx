@@ -2,7 +2,6 @@ import type {
   DeleteTripMutation,
   DeleteTripMutationVariables,
   TripsByUser,
-  UpdateReimbursementStatusInput,
 } from 'types/graphql'
 
 import { Link, routes } from '@redwoodjs/router'
@@ -35,15 +34,11 @@ const DELETE_TRIP_MUTATION: TypedDocumentNode<
   }
 `
 
-const Update_Reimbursement_Status: TypedDocumentNode<UpdateReimbursementStatusInput> = gql`
-  mutation UpdateReimbursementStatus(
-    $reimbursementStatus: ReimbursementStatus!
-    $id: Int!
-  ) {
-    updateReimbursementStatus(
-      reimbursementStatus: $reimbursementStatus
-      id: $id
-    )
+const Update_Reimbursement_Status: TypedDocumentNode = gql`
+  mutation WithdrawReimbursementRequest($id: Int!) {
+    withdrawReimbursementRequest(id: $id) {
+      id
+    }
   }
 `
 
@@ -83,7 +78,7 @@ const TripsList = ({ tripsByUser }: TripsByUser) => {
   const handleOpenTrip = async (id: number) => {
     try {
       const data = await updateReimbursementStatus({
-        variables: { reimbursementStatus: 'NOT_REQUESTED', id },
+        variables: { id },
       })
 
       console.log(data)

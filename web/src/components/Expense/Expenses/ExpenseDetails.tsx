@@ -1,4 +1,3 @@
-import type { UpdateReimbursementStatusInput } from 'types/graphql'
 
 import { TypedDocumentNode, useMutation } from '@redwoodjs/web'
 import { toast } from '@redwoodjs/web/toast'
@@ -31,17 +30,15 @@ interface Expense {
 interface ExpenseDetailsProps {
   data: Expense[]
   reimbursementStatus: string
+  rejectionReason?: string | null
   tripId: number
+  isOwner?: boolean
 }
-const Update_Reimbursement_Status: TypedDocumentNode<UpdateReimbursementStatusInput> = gql`
-  mutation UpdateReimbursementStatus(
-    $reimbursementStatus: ReimbursementStatus!
-    $id: Int!
-  ) {
-    updateReimbursementStatus(
-      reimbursementStatus: $reimbursementStatus
-      id: $id
-    )
+const Update_Reimbursement_Status: TypedDocumentNode = gql`
+  mutation WithdrawReimbursementRequest($id: Int!) {
+    withdrawReimbursementRequest(id: $id) {
+      id
+    }
   }
 `
 
@@ -53,6 +50,7 @@ const getBadgeVariant = (status: string) => {
     case 'PENDING':
       return 'warning'
     case 'NOT_REQUESTED':
+    case 'REJECTED':
       return 'destructive'
     default:
       return 'default'
@@ -62,11 +60,14 @@ const getBadgeVariant = (status: string) => {
 export function ExpenseDetails({
   data,
   reimbursementStatus,
+  rejectionReason,
   tripId,
+  isOwner = true,
 }: ExpenseDetailsProps) {
   console.log('Expense Details Data:', data)
   const showReimburseButton =
-    reimbursementStatus === 'NOT_REQUESTED' && data.length > 0
+    isOwner &&
+    ['NOT_REQUESTED', 'REJECTED'].includes(reimbursementStatus) && data.length > 0
   console.log('Data in Table; ', data)
 
   // TODO
@@ -85,7 +86,7 @@ export function ExpenseDetails({
   const handleOpenTrip = async (tripId: number) => {
     try {
       const data = await updateReimbursementStatus({
-        variables: { reimbursementStatus: 'NOT_REQUESTED', id: tripId },
+        variables: { id: tripId },
       })
 
       console.log(data)
@@ -113,13 +114,19 @@ export function ExpenseDetails({
           <Button
             variant="outline"
             size="sm"
-            disabled={reimbursementStatus !== 'PENDING'}
+            disabled={!isOwner || reimbursementStatus !== 'PENDING'}
             onClick={() => handleOpenTrip(tripId)}
           >
             Open
           </Button>
         </div>
       </div>
+
+      {reimbursementStatus === 'REJECTED' && (
+        <p className="px-2 text-destructive">
+          Rejected: {rejectionReason}
+        </p>
+      )}
 
       <ExpenseTable
         data={data}
