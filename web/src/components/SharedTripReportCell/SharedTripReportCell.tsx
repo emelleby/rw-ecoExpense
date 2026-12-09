@@ -19,23 +19,16 @@ export const QUERY: TypedDocumentNode<
 > = gql`
   query FindSharedTripByToken($token: String!) {
     trip: sharedTripReport(token: $token) {
-      id
       name
       description
       startDate
       endDate
-      userId
       approvedDate
       reimbursementStatus
       transactionId
       secondaryCurrency
-      projectId
-      project {
-        id
-        name
-      }
-      user {
-        id
+      projectName
+      owner {
         firstName
         lastName
         email
@@ -48,24 +41,18 @@ export const QUERY: TypedDocumentNode<
         internationalBankAddress
       }
       expenses {
-        id
+        date
+        description
+        merchant
+        categoryName
+        nokAmount
+        secondaryAmount
+        kwh
         scope1Co2Emissions
         scope2Co2Emissions
         scope3Co2Emissions
         totalCo2Emissions
-        description
-        merchant
-        receipt {
-          url
-        }
-        categoryId
-        nokAmount
-        secondaryAmount
-        kwh
-        date
-        category {
-          name
-        }
+        receiptUrl
       }
     }
   }
@@ -84,5 +71,23 @@ export const Failure = ({
 export const Success = ({
   trip,
 }: CellSuccessProps<FindSharedTripByToken, FindSharedTripByTokenVariables>) => {
-  return <TripReport trip={trip} />
+  // The shared report has no ids or relations; shape it the way TripReport reads a trip.
+  return (
+    <TripReport
+      trip={{
+        ...trip,
+        id: 0,
+        project: trip.projectName ? { id: 0, name: trip.projectName } : null,
+        user: { id: 0, ...trip.owner, email: trip.owner.email ?? '' },
+        expenses: trip.expenses.map((e, i) => ({
+          ...e,
+          id: i,
+          categoryId: 0,
+          kwh: e.kwh ?? 0,
+          category: { name: e.categoryName ?? '' },
+          receipt: e.receiptUrl ? { url: e.receiptUrl } : null,
+        })),
+      }}
+    />
+  )
 }
