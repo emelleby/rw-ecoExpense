@@ -8,13 +8,37 @@ It is written so a developer who is new to the codebase can implement it in orde
 - Testing method: `.claude/skills/tdd/` (read `SKILL.md`, `tests.md`, `mocking.md` before you start).
 - One PR per phase, from a feature branch into `development`. **Read "Start here" first.**
 
-## Start here (state on 2026-12-10, after 3.4)
+## Start here (state on 2026-12-09, after Phase 4)
 
 **All of Phase 2 (PRs #67, #68, #70) and Phase M (M1 + MR #71, M2 #72, M3 #73) are merged into `development`**, with
 the organization page and the sidebar user menu. Browser-checked by the owner (M3 not re-clicked). Neon `dev` has all
-migrations through `20261210120000_membership_contract`. **None of it is on `master` yet.** Next: release to
-`master` (below). **3.1 is open as PR #77** (`auth-phase-3-1`, not merged). 3.2 is in the same PR. **3.4 is on branch
-`auth-phase-3-4`** (branched from `auth-phase-3-1`; no PR yet). Next: the manual checks in "Phase 3 done when", then Phase 4.
+migrations through `20261210120000_membership_contract`.
+
+**On `master` (released 2026-12-09, PRs #74 → #75): Phase 2, M1, MR, M2 and the organization page. Not M3**: #73
+was merged into `development` 35 seconds after #74 (`development` → `test`) was merged. So `main` has the expand
+migration but still has `User.organizationId`, `role`, `status`. M3 now reaches `main` in a later release, on its
+own, and its guard *can* trip: before that release, run on `main` (read-only)
+`select u.id from "User" u where u."organizationId" is not null and not exists (select 1 from "Membership" m where m."userId" = u.id and m."organizationId" = u."organizationId");`
+It must return no rows; otherwise see "M3 state".
+
+**3.1 is open as PR #77** (`auth-phase-3-1`, not merged). 3.2 is in the same PR. **3.4 is on branch
+`auth-phase-3-4`** (branched from `auth-phase-3-1`; no PR yet). **Phase 4 is on branch `auth-phase-4`** (branched
+from `auth-phase-3-4`; no PR yet). Still open: the manual checks in "Phase 3 done when", running the tests against
+Neon `test`, and the Clerk metadata removal (Phase 4, not before 2026-12-16).
+
+**Phase 4 state**
+
+- Deleted `roles.sdl.ts`, `suppliers.sdl.ts`, `services/suppliers/`, `Organization.suppliers`, `Expense.supplier`,
+  `supplierId` (SDL, inputs, and the two web queries that asked for it). Emptied `services/.keep` and `graphql/.keep`.
+- `services/flights/flight.ts` and `flights.ts` were both in use: `flights.ts` is the `submitFutureFlights`
+  resolver and called `flight.ts`, the Google Travel Impact Model client. Because Redwood treats every export under
+  `services/` as a resolver, the client moved to `api/src/lib/travelImpactModel.ts` (`computeFlightEmissions`).
+- The `console.log` of `currentUser` in `projects.ts` was already gone. Other `console.log`s in `expenses.ts` and
+  `dashboard.ts` log numbers only; left as they are.
+- `graphql.ts`: `loggerConfig.options.data` is `false`.
+- `CLAUDE.md` "Accessing authentication" rewritten; ADR `docs/adr/0001-membership-in-database.md` records D1/D10.
+- API tests 325/325 (local PostgreSQL). Web tests 94/95: `TestPage.test.tsx` fails the same way on `master`
+  (`roles.join is not a function`), not caused by this work. `yarn rw type-check`: 170 (was 192).
 
 **3.4 state**
 
@@ -65,7 +89,7 @@ migrations through `20261210120000_membership_contract`. **None of it is on `mas
   The guard cannot trip (nothing runs between the copy and the drop), but there is no point to roll back to pre-M1
   code afterwards: only a Neon restore.
 
-**Releasing Phase 2 to `master`** (owner)
+**Releasing Phase 2 to `master`** (owner; the merge was done 2026-12-09 without M3, see above. Steps 2 and 4 not confirmed)
 
 1. **Done (owner, 2026-12-09):** run the backfill one last time on `main` and `dev`, then the check query from "Phase 2 done when → 2A".
    **Do this before M1's migration reaches that database** (a deploy preview of M1 migrates `dev`): the migration
@@ -137,12 +161,13 @@ migrations through `20261210120000_membership_contract`. **None of it is on `mas
 | Step T (test harness) | Done |
 | Phase 0 (emergency fixes) | **Live in production** (PRs #59, #60) |
 | Phase 1 (membership in the database) | **Live in production** (PRs #61–#63). Backfill run on `dev`, and on `main` by the owner. |
-| Phase 2 (database is trusted, every service checks access) | **Done in `development`** (PRs #67, #68, #70), browser-checked. Not on `master` yet: see "Releasing Phase 2" above |
-| Phase M (several organizations per user, section 7b) | **M1, MR, M2 merged into `development`** (PRs #71, #72). M3 (#73) merged into `development`. Not on `master` |
+| Phase 2 (database is trusted, every service checks access) | **Live in production** (PRs #67, #68, #70; released with #75) |
+| Phase M (several organizations per user, section 7b) | **M1, MR, M2 live in production** (#75). M3 (#73) only in `development` |
 | Phase 3.1 (reimbursement review) | **PR #77 open** (API 303/303; web not browser-checked) |
 | Phase 3.2 (admin read-only view) | In PR #77 (web only) |
 | Phase 3.4 (user and membership management) | **Branch `auth-phase-3-4`** (API 325/325; web not browser-checked) |
-| Phases 3.3, 4 | 3.3 moved to 2.1b; 4 not started |
+| Phase 3.3 | Moved to 2.1b |
+| Phase 4 (cleanup) | **Branch `auth-phase-4`**, all items done except the Clerk metadata removal (not before 2026-12-16) |
 
 **What the app does today**
 
@@ -182,7 +207,7 @@ migrations through `20261210120000_membership_contract`. **None of it is on `mas
 
 **Working in this repo**
 
-- Tests: `yarn rw test api --no-watch`. Last result: 325/325 (on `auth-phase-3-4`).
+- Tests: `yarn rw test api --no-watch`. Last result: 325/325 (on `auth-phase-4`).
 - `yarn rw type-check` already reports 167 errors on `development` (169 on `auth-phase-2b`: the new onboarding
   service has the same Redwood relation-type errors as the other services). Compare against that; do not expect zero.
 - The owner's local `yarn rw dev` runs from the working folder. Checking out a branch with new migrations there
@@ -1208,6 +1233,8 @@ email (only superusers, via Manage users); `deleteUser` no longer removes a memb
 
 No new behaviour, so no new tests. The whole suite must stay green after each item.
 
+**Done on branch `auth-phase-4`** (see "Phase 4 state" in Start here), except the Clerk metadata item.
+
 - Delete `api/src/graphql/roles.sdl.ts` (the `Role` table was dropped).
 - Delete `api/src/graphql/suppliers.sdl.ts`, `api/src/services/suppliers/` and every remaining `Supplier`
   reference, including `Organization.suppliers` and `Expense.supplier`: there is no `Supplier` model. Run `yarn rw type-check` after.
@@ -1234,13 +1261,13 @@ No new behaviour, so no new tests. The whole suite must stay green after each it
 | 1 | Phase 0 (emergency fixes) | Done |
 | 2 | Phase 1 (migrations, scripts, dual-write) | Done |
 | 3 | Backfill on production | Done |
-| 4 | PR 2A (roles from the database). Last backfill right before it reaches `master`. | In `development` |
-| 5 | PR 2B (onboarding, directives) and PR 2C (service access), in either order | In `development` |
-| 6 | PR 2D (closed shared report, graph) | In `development` |
-| 7 | Phase M: M1 (API + expand migration), MR (review fixes, section 7c, on the M1 branch), M2 (web switcher). 3.1 may go before this. | M1, MR, M2 in `development` |
-| 8 | Phase 3 PRs (reimbursement review, then user management 3.4, which needs Phase M). Can be split. | |
-| 9 | M3 contract migration, once M1–M2 are live and checked. | In `development` (#73) |
-| 10 | Phase 4 cleanup, and the Clerk metadata removal one week after step 6 (all of Phase 2 live). | |
+| 4 | PR 2A (roles from the database). Last backfill right before it reaches `master`. | Live (2026-12-09) |
+| 5 | PR 2B (onboarding, directives) and PR 2C (service access), in either order | Live (2026-12-09) |
+| 6 | PR 2D (closed shared report, graph) | Live (2026-12-09) |
+| 7 | Phase M: M1 (API + expand migration), MR (review fixes, section 7c, on the M1 branch), M2 (web switcher). 3.1 may go before this. | Live (2026-12-09) |
+| 8 | Phase 3 PRs (reimbursement review, then user management 3.4, which needs Phase M). Can be split. | 3.1/3.2 PR #77; 3.4 on its branch |
+| 9 | M3 contract migration, once M1–M2 are live and checked. | In `development` (#73); run the guard query on `main` first |
+| 10 | Phase 4 cleanup, and the Clerk metadata removal one week after step 6 (all of Phase 2 live, so not before 2026-12-16). | Cleanup on `auth-phase-4` |
 
 Every PR description lists the slices it adds (test names). A reviewer checks that each behaviour change
 in the diff has a matching test.

@@ -114,7 +114,10 @@ Required variables (see redwood.toml):
 
 **Accessing authentication:**
 - Web side: `import { useAuth } from 'src/auth'`
-- API side: Use `@requireAuth` directive in SDL or check `context.currentUser`
+- API side: roles, organization and status come from our database (`Membership`, `User.isSuperuser`), never from Clerk metadata (`docs/adr/0001-membership-in-database.md`). `getCurrentUser` in `api/src/lib/auth.ts` builds `context.currentUser` for the active organization.
+- SDL: `@requireAuth` means an active membership; add `roles: [...]` for admin/superuser; `@requireSignedIn` for onboarding only; `@skipAuth` only on `sharedTripReport`.
+- Services must check access themselves with the helpers in `api/src/lib/authz.ts` (`me()`, `readableByMe`, `writableByMe`, `assert…`, `audit`): service tests do not run SDL directives.
+- Auth changes are test first, at the seams in `docs/auth-hardening-plan.md` section 4; that document is the plan and its current state.
 
 **File uploads:**
 - API: GCS signed upload URLs are generated in the receipts service (/api/src/services/receipts/receipts.ts)
