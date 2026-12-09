@@ -7,18 +7,12 @@ export const standard = defineScenario<Prisma.UserCreateArgs>({
       data: {
         username: 'String8387936',
         email: 'String5516340',
-        Organization: {
-          create: { regnr: 'reg000001', name: 'String5411843' },
-        },
       },
     },
     two: {
       data: {
         username: 'String4743954',
         email: 'String8934535',
-        Organization: {
-          create: { regnr: 'reg000002', name: 'String8407518' },
-        },
       },
     },
   },

@@ -12,15 +12,30 @@ It is written so a developer who is new to the codebase can implement it in orde
 
 **M1 + MR (PR #71) and M2 (PR #72) are merged into `development`, followed by the organization page and the sidebar
 user menu (committed straight to `development`).** Phase 2 (2A–2D, PRs #67, #68, #70) is there too, browser-checked
-by the owner. None of it is on `master` yet. **M3 (contract migration) is not started.** Next: finish "Phase M done
-when" (section 7b), release to `master` (below), then Phase 3.1.
+by the owner, and the owner has clicked through M2. None of it is on `master` yet. **M3 (contract migration) is built
+on `auth-phase-m3`, not pushed** (see "M3 state"). Next: release `development` to `master` (below), check the row
+counts on `main`, then open the M3 PR and merge it promptly. Then Phase 3.1.
+
+**M3 state**
+
+- Migration `20261210120000_membership_contract` drops `User.organizationId`, `User.role`, `User.status` (and the
+  FK). It first refuses (raises) if any user's `organizationId` has no matching `Membership` row. Checked on `dev`
+  (2026-12-10): 0 such rows. A member an admin removed after M1 would trip it (stale `organizationId`); then set that
+  user's `organizationId` to null and re-run. No drift against the schema.
+- No service or resolver change was needed; only the `users` and `trips` standard scenarios (dropped their unused
+  `Organization` create) and `scripts/backfillRolesFromClerk.*` (deleted: it wrote `User.role`). Tests 290/290.
+- **Open the M3 PR only when ready to merge it.** Its deploy preview contracts the shared Neon `dev`, and every
+  branch without M3 (including `development`) then fails on `User` queries: its Prisma client still selects the
+  dropped columns. The owner's local `yarn rw dev` on such a branch fails the same way.
+- If M3 reaches `master` in the same release as M1, `main` runs expand and contract in one deploy: the guard cannot
+  trip, but there is no window to roll back to pre-M1 code. Safer: release first, check counts, then M3.
 
 **Releasing Phase 2 to `master`** (owner)
 
 1. **Done (owner, 2026-12-09):** run the backfill one last time on `main` and `dev`, then the check query from "Phase 2 done when → 2A".
    **Do this before M1's migration reaches that database** (a deploy preview of M1 migrates `dev`): the migration
    copies `User.role`/`status` into `Membership` once; a backfill after it writes columns nothing reads.
-2. Merge `development` → `test` → `master`. After that, never run the backfill again.
+2. Merge `development` → `test` → `master`. (The backfill script is deleted in M3.)
 
 **M1 state**
 
@@ -84,7 +99,7 @@ when" (section 7b), release to `master` (below), then Phase 3.1.
 | Phase 0 (emergency fixes) | **Live in production** (PRs #59, #60) |
 | Phase 1 (membership in the database) | **Live in production** (PRs #61–#63). Backfill run on `dev`, and on `main` by the owner. |
 | Phase 2 (database is trusted, every service checks access) | **Done in `development`** (PRs #67, #68, #70), browser-checked. Not on `master` yet: see "Releasing Phase 2" above |
-| Phase M (several organizations per user, section 7b) | **M1, MR, M2 merged into `development`** (PRs #71, #72). M3 not started. Before 3.4 |
+| Phase M (several organizations per user, section 7b) | **M1, MR, M2 merged into `development`** (PRs #71, #72). M3 built on `auth-phase-m3`. Before 3.4 |
 | Phases 3–4 | Not started |
 
 **What the app does today**
@@ -125,7 +140,7 @@ when" (section 7b), release to `master` (below), then Phase 3.1.
 
 **Working in this repo**
 
-- Tests: `yarn rw test api --no-watch`. Last result: 285/285 (on `auth-phase-m1`; not re-run after M2).
+- Tests: `yarn rw test api --no-watch`. Last result: 290/290 (on `auth-phase-m3`).
 - `yarn rw type-check` already reports 167 errors on `development` (169 on `auth-phase-2b`: the new onboarding
   service has the same Redwood relation-type errors as the other services). Compare against that; do not expect zero.
 - The owner's local `yarn rw dev` runs from the working folder. Checking out a branch with new migrations there
@@ -942,8 +957,8 @@ Slices, in this order:
 - [x] No service or resolver reads `User.organizationId`, `User.role` or `User.status`
       (`grep -rn "organizationId" api/src/services` reviewed).
 - [ ] Migration checked on `dev` and `main` (row counts above).
-- [ ] Manual checks above done. (M2 merged, PR #72: `OrganizationSwitcher` in `AppSidebar`, routes `/organizations/new` and `/organizations/join`, `createMyOrganization` rename. Click-through not recorded.)
-- [ ] M3 (contract migration) planned as its own PR.
+- [x] Manual checks above done (M2 merged, PR #72; clicked through by the owner).
+- [x] M3 (contract migration) built as its own PR on `auth-phase-m3` (see "M3 state" at the top); not merged.
 
 ---
 
@@ -1149,7 +1164,7 @@ No new behaviour, so no new tests. The whole suite must stay green after each it
 - Remove the code from `api/src/services/.keep` and `api/src/graphql/.keep`.
 - `api/src/services/flights/` has both `flight.ts` and `flights.ts`, each exporting `submitFutureFlights`. Find
   out which one is used and delete the other.
-- Delete `scripts/backfillRolesFromClerk.ts` with its test and scenarios.
+- ~~Delete `scripts/backfillRolesFromClerk.ts` with its test and scenarios.~~ Done in M3.
 - Remove the `console.log` of `currentUser` in `api/src/services/projects/projects.ts`.
 - Set `loggerConfig.options.data` to `false` in `api/src/functions/graphql.ts` so mutation inputs (bank
   details) are not logged in production.
@@ -1174,7 +1189,7 @@ No new behaviour, so no new tests. The whole suite must stay green after each it
 | 6 | PR 2D (closed shared report, graph) | In `development` |
 | 7 | Phase M: M1 (API + expand migration), MR (review fixes, section 7c, on the M1 branch), M2 (web switcher). 3.1 may go before this. | M1, MR, M2 in `development` |
 | 8 | Phase 3 PRs (reimbursement review, then user management 3.4, which needs Phase M). Can be split. | |
-| 9 | M3 contract migration, once M1–M2 are live and checked. | |
+| 9 | M3 contract migration, once M1–M2 are live and checked. | Built on `auth-phase-m3`, not pushed |
 | 10 | Phase 4 cleanup, and the Clerk metadata removal one week after step 6 (all of Phase 2 live). | |
 
 Every PR description lists the slices it adds (test names). A reviewer checks that each behaviour change
