@@ -8,11 +8,12 @@ It is written so a developer who is new to the codebase can implement it in orde
 - Testing method: `.claude/skills/tdd/` (read `SKILL.md`, `tests.md`, `mocking.md` before you start).
 - One PR per phase, from a feature branch into `development`. **Read "Start here" first.**
 
-## Start here (state on 2026-12-09, after MR)
+## Start here (state on 2026-12-09, after M2)
 
-**M2 (web switcher, section 7b "Web (M2)") is built on `auth-phase-m2`; next: the owner's manual check, then merge.** (M1 is merged.) M1 (API + expand
-migration) and MR (fixes from the M1 review, section 7c) are done on that branch, not merged. All of Phase 2 (2A–2D,
-PRs #67, #68, #70) is merged into `development` and browser-checked by the owner. It is not on `master` yet.
+**M1 + MR (PR #71) and M2 (PR #72) are merged into `development`, followed by the organization page and the sidebar
+user menu (committed straight to `development`).** Phase 2 (2A–2D, PRs #67, #68, #70) is there too, browser-checked
+by the owner. None of it is on `master` yet. **M3 (contract migration) is not started.** Next: finish "Phase M done
+when" (section 7b), release to `master` (below), then Phase 3.1.
 
 **Releasing Phase 2 to `master`** (owner)
 
@@ -24,7 +25,7 @@ PRs #67, #68, #70) is merged into `development` and browser-checked by the owner
 **M1 state**
 
 - Migration `20261209120000_membership_expand` (hand-written; checked on Neon `test`: row copy, no schema drift).
-  Not yet applied to `dev` or `main`. Until `dev` is migrated, the owner's local `yarn rw dev` on this branch fails.
+  Applied to `dev` by the `development` deploy previews; not yet on `main` (reaches it with the merge to `master`).
   After migrating each: `select (select count(*) from "Membership"), (select count(*) from "User" where "organizationId" is not null)` must match.
 - All 11 slices are in. Slices 1–5 and "deactivating … other memberships" were seen red first; slices 6–9 and 11
   passed on first run because the refactor commit (moving every read to `Membership`) already did the work.
@@ -83,7 +84,7 @@ PRs #67, #68, #70) is merged into `development` and browser-checked by the owner
 | Phase 0 (emergency fixes) | **Live in production** (PRs #59, #60) |
 | Phase 1 (membership in the database) | **Live in production** (PRs #61–#63). Backfill run on `dev`, and on `main` by the owner. |
 | Phase 2 (database is trusted, every service checks access) | **Done in `development`** (PRs #67, #68, #70), browser-checked. Not on `master` yet: see "Releasing Phase 2" above |
-| Phase M (several organizations per user, section 7b) | **M1 and MR done on `auth-phase-m1`** (not merged). Next: M2. Before 3.4 |
+| Phase M (several organizations per user, section 7b) | **M1, MR, M2 merged into `development`** (PRs #71, #72). M3 not started. Before 3.4 |
 | Phases 3–4 | Not started |
 
 **What the app does today**
@@ -124,7 +125,7 @@ PRs #67, #68, #70) is merged into `development` and browser-checked by the owner
 
 **Working in this repo**
 
-- Tests: `yarn rw test api --no-watch`. Last result: 285/285 (on `auth-phase-m1`).
+- Tests: `yarn rw test api --no-watch`. Last result: 285/285 (on `auth-phase-m1`; not re-run after M2).
 - `yarn rw type-check` already reports 167 errors on `development` (169 on `auth-phase-2b`: the new onboarding
   service has the same Redwood relation-type errors as the other services). Compare against that; do not expect zero.
 - The owner's local `yarn rw dev` runs from the working folder. Checking out a branch with new migrations there
@@ -941,7 +942,7 @@ Slices, in this order:
 - [x] No service or resolver reads `User.organizationId`, `User.role` or `User.status`
       (`grep -rn "organizationId" api/src/services` reviewed).
 - [ ] Migration checked on `dev` and `main` (row counts above).
-- [ ] Manual checks above done. (M2 built: `OrganizationSwitcher` in `AppSidebar`, routes `/organizations/new` and `/organizations/join`, `createMyOrganization` rename; not yet clicked through.)
+- [ ] Manual checks above done. (M2 merged, PR #72: `OrganizationSwitcher` in `AppSidebar`, routes `/organizations/new` and `/organizations/join`, `createMyOrganization` rename. Click-through not recorded.)
 - [ ] M3 (contract migration) planned as its own PR.
 
 ---
@@ -1171,7 +1172,7 @@ No new behaviour, so no new tests. The whole suite must stay green after each it
 | 4 | PR 2A (roles from the database). Last backfill right before it reaches `master`. | In `development` |
 | 5 | PR 2B (onboarding, directives) and PR 2C (service access), in either order | In `development` |
 | 6 | PR 2D (closed shared report, graph) | In `development` |
-| 7 | Phase M: M1 (API + expand migration), MR (review fixes, section 7c, on the M1 branch), M2 (web switcher). 3.1 may go before this. | M1 and MR done; next M2 |
+| 7 | Phase M: M1 (API + expand migration), MR (review fixes, section 7c, on the M1 branch), M2 (web switcher). 3.1 may go before this. | M1, MR, M2 in `development` |
 | 8 | Phase 3 PRs (reimbursement review, then user management 3.4, which needs Phase M). Can be split. | |
 | 9 | M3 contract migration, once M1–M2 are live and checked. | |
 | 10 | Phase 4 cleanup, and the Clerk metadata removal one week after step 6 (all of Phase 2 live). | |
