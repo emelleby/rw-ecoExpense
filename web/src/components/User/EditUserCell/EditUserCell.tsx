@@ -1,8 +1,4 @@
-import type {
-  EditUserById,
-  UpdateUserInput,
-  UpdateUserMutationVariables,
-} from 'types/graphql'
+import type { EditUserById, EditUserByIdVariables } from 'types/graphql'
 
 import { navigate, routes } from '@redwoodjs/router'
 import type {
@@ -10,45 +6,31 @@ import type {
   CellFailureProps,
   TypedDocumentNode,
 } from '@redwoodjs/web'
-import { useMutation } from '@redwoodjs/web'
-import { toast } from '@redwoodjs/web/toast'
 
-import UserForm from 'src/components/User/UserForm'
-import useLoader from 'src/hooks/useLoader'
+import { useAuth } from 'src/auth'
 import PageLoading from 'src/components/ui/PageLoading'
+import UserForm from 'src/components/User/UserForm'
+import {
+  type MemberRole,
+  useMembershipActions,
+} from 'src/hooks/useMembershipActions'
 
-export const QUERY: TypedDocumentNode<EditUserById> = gql`
-  query EditUserById($id: Int!) {
-    user: user(id: $id) {
-      id
-      clerkId
-      username
-      email
-      firstName
-      lastName
-      status
-      organizationId
+export const QUERY: TypedDocumentNode<EditUserById, EditUserByIdVariables> =
+  gql`
+    query EditUserById($id: Int!) {
+      user: user(id: $id) {
+        id
+        clerkId
+        username
+        email
+        firstName
+        lastName
+        status
+        role
+        organizationId
+      }
     }
-  }
-`
-
-const UPDATE_USER_MUTATION: TypedDocumentNode<
-  EditUserById,
-  UpdateUserMutationVariables
-> = gql`
-  mutation UpdateUserMutation($id: Int!, $input: UpdateUserInput!) {
-    updateUser(id: $id, input: $input) {
-      id
-      clerkId
-      username
-      email
-      firstName
-      lastName
-      status
-      organizationId
-    }
-  }
-`
+  `
 
 export const Loading = PageLoading
 
@@ -57,38 +39,43 @@ export const Failure = ({ error }: CellFailureProps) => (
 )
 
 export const Success = ({ user }: CellSuccessProps<EditUserById>) => {
-  // const { showLoader, hideLoader, Loader } = useLoader()
-
-  const [updateUser, { loading, error }] = useMutation(UPDATE_USER_MUTATION, {
-    onCompleted: () => {
-      toast.success('User updated')
-      navigate(routes.users())
-    },
-    onError: (error) => {
-      toast.error(error.message)
-    },
+  const { currentUser } = useAuth()
+  const { setRole, loading } = useMembershipActions({
+    refetchQueries: [{ query: QUERY, variables: { id: user.id } }],
   })
 
-  const onSave = async (
-    input: UpdateUserInput,
-    id: EditUserById['user']['id']
-  ) => {
-    // showLoader()
-    await updateUser({ variables: { id, input } })
-    // hideLoader()
+  const onSave = async (role: MemberRole) => {
+    if (role === user.role) {
+      navigate(routes.user({ id: user.id }))
+      return
+    }
+    if (await setRole(user, role)) {
+      navigate(routes.user({ id: user.id }))
+    }
+  }
+
+  let disabledReason: string | undefined
+  if (user.id === currentUser?.dbUserId) {
+    disabledReason = 'You cannot change your own role.'
+  } else if (user.status !== 'ACTIVE') {
+    disabledReason = 'Only active members can have their role changed.'
   }
 
   return (
     <div className="rw-segment">
       <header className="rw-segment-header">
         <h2 className="rw-heading rw-heading-secondary">
-          Edit User {user?.id}
+          Change role for user {user.id}
         </h2>
       </header>
       <div className="rw-segment-main">
-        <UserForm user={user} onSave={onSave} error={error} loading={loading} />
+        <UserForm
+          user={user}
+          onSave={onSave}
+          loading={loading}
+          disabledReason={disabledReason}
+        />
       </div>
-      {/* {Loader()} */}
     </div>
   )
 }

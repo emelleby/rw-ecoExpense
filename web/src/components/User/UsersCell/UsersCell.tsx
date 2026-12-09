@@ -24,6 +24,7 @@ export const QUERY: TypedDocumentNode<
       firstName
       lastName
       status
+      role
       organizationId
     }
     organization(id: $organizationId) {
