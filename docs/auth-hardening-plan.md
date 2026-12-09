@@ -8,18 +8,18 @@ It is written so a developer who is new to the codebase can implement it in orde
 - Testing method: `.claude/skills/tdd/` (read `SKILL.md`, `tests.md`, `mocking.md` before you start).
 - One PR per phase, from a feature branch into `development`. **Read "Start here" first.**
 
-## Start here (state on 2026-12-08)
+## Start here (state on 2026-12-09)
 
-**Next task: PR 2B is written; the owner does the manual browser check ("Phase 2 done when", 2B), then open the PRs
-for 2A and 2B, then start 2C (section 7).** Branch `auth-phase-2b` (from `auth-phase-2a`) has 2B. None of the three
-branches is pushed. Before 2A reaches `master`, the owner runs the last backfill and the check query.
+**Next task: the owner reviews and checks PR 2C in the browser (branch `auth-phase-2c`, not pushed), opens the PR,
+then start 2D (2.4b, then 2.5).** 2A and 2B are merged into `development` (PR #67). Before 2A reaches `master`, the
+owner runs the last backfill and the check query.
 
 | Part | State |
 |---|---|
 | Step T (test harness) | Done |
 | Phase 0 (emergency fixes) | **Live in production** (PRs #59, #60) |
 | Phase 1 (membership in the database) | **Live in production** (PRs #61–#63). Backfill run on `dev`, and on `main` by the owner. |
-| Phase 2 (database is trusted, every service checks access) | Split into PRs 2A–2D (section 7). **2A written** on `auth-phase-2a`, **2B written** on `auth-phase-2b`, not pushed; 2C–2D not started |
+| Phase 2 (database is trusted, every service checks access) | Split into PRs 2A–2D (section 7). 2A and 2B merged into `development`; **2C written** on `auth-phase-2c`, not pushed; 2D not started |
 | Phase M (several organizations per user, section 7b) | Not started. After Phase 2, before 3.4 |
 | Phases 3–4 | Not started |
 
@@ -34,9 +34,15 @@ branches is pushed. Before 2A reaches `master`, the owner runs the last backfill
   `api/src/services/onboarding/` (`onboardCreateOrganization`, `requestToJoinOrganization`, `cancelJoinRequest`,
   `myMembership`, all `@requireSignedIn`), writes only the database, and takes name and email from Clerk.
   `updateUserRole` and `createUser` are gone. `@requireAuth` means an active membership.
-- Still open after 2B, fixed by 2C: `organizations { users { iban } }` is readable by any signed-in user, now
-  including users without a membership (this was already true before 2B).
-- Services touched in Phase 0 check ownership. Many others still look records up by `id` only (section 7).
+- With 2C, every service applies the access matrix through `api/src/lib/authz.ts`. `Organization.users` is
+  visible only to that organization's admins and superusers.
+- Still open, fixed by 2D: relation resolvers (`Project.trips`, `Project.expenses`, `User.iban`, …) return
+  other members' rows, and `sharedTripReport` returns a `Trip`.
+- Known gaps after 2C: `suppliers` (removed in Phase 4); `users()` has no check inside the service, only the
+  SDL role; creating a work entry through GraphQL probably fails (input has no `description`, the column is
+  required), which was already broken before 2C; `updateReimbursementStatus` checks the owner's organization
+  until 3.1. A work entry's organization comes from its rate (`IN_ORG.workEntry`), not its project or customer:
+  the input only carries a rate.
 
 **Facts about this project that change how to weigh risk**
 
@@ -55,8 +61,7 @@ branches is pushed. Before 2A reaches `master`, the owner runs the last backfill
 
 **Working in this repo**
 
-- Tests: `yarn rw test api --no-watch`. Last result: 163/163 (on `auth-phase-2b`). One run before that had 1 failure that was not
-  captured; if it shows up again, find out which test it is.
+- Tests: `yarn rw test api --no-watch`. Last result: 254/254 (on `auth-phase-2c`).
 - `yarn rw type-check` already reports 167 errors on `development` (169 on `auth-phase-2b`: the new onboarding
   service has the same Redwood relation-type errors as the other services). Compare against that; do not expect zero.
 - The owner's local `yarn rw dev` runs from the working folder. Checking out a branch with new migrations there
@@ -727,11 +732,12 @@ works in the browser.
 
 **2C**
 
-- [ ] Every row in the 2.4 table has its listed slices.
-- [ ] `grep -rn "where: { id }" api/src/services` reviewed: every remaining hit is on a non-user-owned
+- [x] Every row in the 2.4 table has its listed slices.
+- [x] `grep -rn "where: { id }" api/src/services` reviewed: every remaining hit is on a non-user-owned
       model (sector, expense category), inside a helper that already checked access, or in `suppliers.ts`
       (removed in Phase 4).
-- [ ] No service reads `userId` or `organizationId` from `input`.
+- [x] No service reads `userId` or `organizationId` from `input` (except `suppliers` and superuser user management).
+- [ ] Manual: submit and withdraw a trip; edit an expense; upload and delete a receipt; an admin opens a member's trip.
 
 **2D**
 
