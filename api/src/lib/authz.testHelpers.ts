@@ -11,7 +11,7 @@ export const signInAs = (
     Membership: {
       organizationId: number
       role: 'ADMIN' | 'MEMBER' | null
-      status: string
+      status: 'PENDING' | 'ACTIVE' | 'INACTIVE'
     }[]
   },
   organizationId = u.activeOrganizationId ?? u.Membership[0]?.organizationId
