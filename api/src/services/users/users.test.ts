@@ -206,6 +206,32 @@ describe('access', () => {
     })
   })
 
+  scenario('authz', 'a superuser sees the status of users in any organization', async (s) => {
+    signInAs(s.user.superuser) // working in B
+
+    const listed = await usersByOrganization({ organizationId: s.organization.A.id })
+    const root = listed.find((u) => u.username === 'pendingA')
+    const status = UserFields.status as (a: unknown, o: unknown) => unknown
+
+    expect(await status({}, { root })).toEqual('PENDING')
+  })
+
+  scenario('authz', 'a superuser can approve a join request in any organization', async (s) => {
+    signInAs(s.user.superuser) // working in B
+
+    await updateUserStatus({ id: s.user.pendingA.id, organizationId: s.organization.A.id })
+
+    expect((await seenAs('clerk_pendingA')).roles).toEqual(['member'])
+  })
+
+  scenario('authz', 'an admin cannot approve a join request in another organization by naming it', async (s) => {
+    signInAs(s.user.adminB)
+
+    await expect(
+      updateUserStatus({ id: s.user.pendingA.id, organizationId: s.organization.A.id })
+    ).rejects.toThrow(ForbiddenError)
+  })
+
   // <slices>
 })
 
