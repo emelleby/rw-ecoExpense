@@ -4,31 +4,15 @@ import type {
   RateRelationResolvers,
 } from 'types/graphql'
 
-import { ForbiddenError } from '@redwoodjs/graphql-server'
-
-import { assertCustomerInMyOrg, me } from 'src/lib/authz'
+import {
+  assertCustomerInMyOrg,
+  assertRateInMyOrg,
+  ratesInMyOrg,
+} from 'src/lib/authz'
 import { db } from 'src/lib/db'
 
-// A Rate has three optional owners: an organization, a customer or a user.
-const inMyOrg = () => {
-  const o = me().organizationId
-  return {
-    OR: [
-      { organizationId: o },
-      { customer: { organizationId: o } },
-      { user: { organizationId: o } },
-    ],
-  }
-}
-
-const assertRateInMyOrg = async (id: number) => {
-  const rate = await db.rate.findFirst({ where: { id, ...inMyOrg() } })
-  if (!rate) throw new ForbiddenError('Not found')
-  return rate
-}
-
 export const rates: QueryResolvers['rates'] = () => {
-  return db.rate.findMany({ where: inMyOrg() })
+  return db.rate.findMany({ where: ratesInMyOrg() })
 }
 
 export const ratesByCustomer: QueryResolvers['ratesByCustomer'] = async ({

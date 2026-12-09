@@ -18,9 +18,20 @@ export const me = () => {
  * Where a user-owned record gets its organization from: the RECORD's organization (via its project),
  * never the owner's. A user can be in several organizations (D10).
  */
+/** A Rate has three optional owners: an organization, a customer or a user. */
+const rateInOrg = (o: number) => ({
+  OR: [
+    { organizationId: o },
+    { customer: { organizationId: o } },
+    { user: { organizationId: o } },
+  ],
+})
+
 const IN_ORG = {
   trip: (o: number) => ({ Project: { organizationId: o } }),
   expense: (o: number) => ({ Trip: { Project: { organizationId: o } } }),
+  // ponytail: a work entry's rate is its only required link to an organization (project and customer are optional)
+  workEntry: (o: number) => ({ rate: rateInOrg(o) }),
 }
 
 /** Prisma `where` for records a user may WRITE in the active organization: always only their own. */
@@ -44,6 +55,15 @@ export const assertProjectInMyOrg = async (id: number) => {
   })
   if (!project) throw new ForbiddenError(NOT_FOUND)
   return project
+}
+
+/** Prisma `where` for rates in the active organization. */
+export const ratesInMyOrg = () => rateInOrg(me().organizationId)
+
+export const assertRateInMyOrg = async (id: number) => {
+  const rate = await db.rate.findFirst({ where: { id, ...ratesInMyOrg() } })
+  if (!rate) throw new ForbiddenError(NOT_FOUND)
+  return rate
 }
 
 /** The customer is in the active organization. */
