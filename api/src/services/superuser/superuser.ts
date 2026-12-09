@@ -19,21 +19,25 @@ const userSelect = {
   email: true,
   firstName: true,
   lastName: true,
-  role: true,
   isSuperuser: true,
-  status: true,
-  organizationId: true,
-  Organization: { select: { name: true } },
+  Membership: {
+    orderBy: { createdAt: 'asc' },
+    include: { Organization: { select: { name: true } } },
+  },
   _count: { select: { Trip: true, Expense: true } },
 } satisfies Prisma.UserSelect
 
+// ponytail: one row per user showing their oldest membership; 3.4 brings per-membership management
 const toManagedUser = ({
-  Organization,
+  Membership: [m],
   _count,
   ...user
 }: Prisma.UserGetPayload<{ select: typeof userSelect }>) => ({
   ...user,
-  organizationName: Organization.name,
+  role: m?.role ?? null,
+  status: m?.status ?? null,
+  organizationId: m?.organizationId ?? null,
+  organizationName: m?.Organization.name ?? null,
   tripCount: _count.Trip,
   expenseCount: _count.Expense,
 })
@@ -43,7 +47,7 @@ export const managedUsers: QueryResolvers['managedUsers'] = async () => {
 
   const users = await db.user.findMany({
     select: userSelect,
-    orderBy: [{ organizationId: 'asc' }, { username: 'asc' }],
+    orderBy: { username: 'asc' },
   })
   return users.map(toManagedUser)
 }
@@ -54,19 +58,21 @@ export const managedOrganizations: QueryResolvers['managedOrganizations'] =
 
     const organizations = await db.organization.findMany({
       orderBy: { name: 'asc' },
-      include: { _count: { select: { User: true, Project: true } } },
+      include: { _count: { select: { Membership: true, Project: true } } },
     })
 
     return Promise.all(
       organizations.map(async ({ _count, ...organization }) => {
-        const inOrg = { User: { organizationId: organization.id } }
+        const inOrg = {
+          User: { Membership: { some: { organizationId: organization.id } } },
+        }
         const [tripCount, expenseCount] = await Promise.all([
           db.trip.count({ where: inOrg }),
           db.expense.count({ where: inOrg }),
         ])
         return {
           ...organization,
-          userCount: _count.User,
+          userCount: _count.Membership,
           projectCount: _count.Project,
           tripCount,
           expenseCount,
@@ -85,9 +91,28 @@ export const manageUser: MutationResolvers['manageUser'] = async ({
     throw new ForbiddenError('You cannot change your own account here')
   }
 
+  // role, status and organization belong to a membership: the one in that organization, else the oldest one
+  // (which moves there). A user without memberships gets one.
+  const { role, status, organizationId, ...profile } = input
+  const memberships = await db.membership.findMany({
+    where: { userId: id },
+    orderBy: { createdAt: 'asc' },
+  })
+  const target =
+    memberships.find((m) => m.organizationId === organizationId) ??
+    memberships[0]
+  const membership = { role, status, organizationId: organizationId ?? undefined }
+
   const user = await db.user.update({
     where: { id },
-    data: input,
+    data: {
+      ...profile,
+      Membership: target
+        ? { update: { where: { id: target.id }, data: membership } }
+        : organizationId
+          ? { create: membership }
+          : undefined,
+    },
     select: userSelect,
   })
   return toManagedUser(user)
@@ -196,10 +221,17 @@ export const purgeOrganization: MutationResolvers['purgeOrganization'] =
 
     const { result, receiptUrls } = await db.$transaction(
       async (tx) => {
+        // Users who belong to no other organization go with it; the others only lose this membership
         const users = await tx.user.findMany({
-          where: { organizationId: id },
+          where: {
+            Membership: {
+              some: { organizationId: id },
+              every: { organizationId: id },
+            },
+          },
           select: { id: true },
         })
+        await tx.membership.deleteMany({ where: { organizationId: id } })
         const inOrg = { organizationId: id }
         const projects = { Project: inOrg }
 

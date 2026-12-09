@@ -87,7 +87,7 @@ describe('getCurrentUser', () => {
       metadata: { roles: ['member'] },
     })
 
-    expect(result).toMatchObject({ roles: [], status: 'INACTIVE' })
+    expect(result).toMatchObject({ roles: [], status: null, organizationId: null })
   })
 
   // <slices>

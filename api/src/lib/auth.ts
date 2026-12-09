@@ -47,31 +47,46 @@ export const getCurrentUser = async (
   // Here we are trying to get the user from the database.
   const { id: clerkId } = decoded
 
-  // Get DB user if exists
   const dbUser = await db.user.findUnique({
     where: { clerkId },
     select: {
       id: true,
-      organizationId: true,
-      role: true,
       isSuperuser: true,
-      status: true,
+      activeOrganizationId: true,
+      Membership: {
+        select: { organizationId: true, role: true, status: true },
+        orderBy: { createdAt: 'asc' },
+      },
     },
   })
 
-  // Roles come from the database ('admin' | 'member' | 'superuser'); only active users get any
-  const active = dbUser?.status === 'ACTIVE'
+  // The active organization (docs/auth-hardening-plan.md §7b, rules 4 and 5). The stored one if it is still an
+  // ACTIVE membership, else the oldest one where they are admin, else the oldest active one. Nothing is written here.
+  // ponytail: "oldest admin membership" stands in for "the organization they created"; add Organization.createdById
+  // if those ever differ in practice
+  const memberships = dbUser?.Membership ?? []
+  const active = memberships.filter((m) => m.status === 'ACTIVE')
+  const membership =
+    active.find((m) => m.organizationId === dbUser.activeOrganizationId) ??
+    active.find((m) => m.role === 'ADMIN') ??
+    active[0]
+
+  // Roles come from the database ('admin' | 'member' | 'superuser'); only active members get any
   const roles: string[] = []
-  if (active && dbUser.role) roles.push(dbUser.role.toLowerCase())
-  if (active && dbUser.isSuperuser) roles.push('superuser')
+  if (membership?.role) roles.push(membership.role.toLowerCase())
+  if (membership && dbUser.isSuperuser) roles.push('superuser')
 
   return {
     id: clerkId,
     dbUserId: dbUser?.id ?? null,
-    organizationId: dbUser?.organizationId ?? null,
-    role: dbUser?.role ?? null,
+    organizationId: membership?.organizationId ?? null,
+    role: membership?.role ?? null,
     isSuperuser: !!dbUser?.isSuperuser,
-    status: dbUser?.status ?? null,
+    status: membership
+      ? 'ACTIVE'
+      : memberships.some((m) => m.status === 'PENDING')
+        ? 'PENDING'
+        : null,
     roles,
   }
 }

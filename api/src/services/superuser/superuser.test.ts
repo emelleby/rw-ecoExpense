@@ -72,7 +72,7 @@ describe('superuser user management', () => {
     const orgA = result.find((o) => o.id === s.organization.A.id)
 
     expect(orgA).toMatchObject({
-      userCount: 5,
+      userCount: 6,
       projectCount: 1,
       tripCount: 2,
       expenseCount: 2,
@@ -192,7 +192,7 @@ describe('superuser user management', () => {
         await db.organization.findUnique({ where: { id: s.organization.A.id } })
       ).toBeNull()
       expect(
-        await db.user.count({ where: { organizationId: s.organization.A.id } })
+        await db.membership.count({ where: { organizationId: s.organization.A.id } })
       ).toBe(0)
       // Organization B's customer and rate (from the scenario) stay
       expect(await db.customer.count()).toBe(1)
@@ -200,8 +200,8 @@ describe('superuser user management', () => {
       expect(await db.workReport.count()).toBe(0)
       // Organization B is untouched
       expect(
-        await db.user.count({ where: { organizationId: s.organization.B.id } })
-      ).toBe(3)
+        await db.membership.count({ where: { organizationId: s.organization.B.id } })
+      ).toBe(4)
       expect(await db.trip.count()).toBe(1)
       expect(deletedFiles()).toEqual([receiptA1])
     }

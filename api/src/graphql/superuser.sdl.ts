@@ -10,9 +10,9 @@ export const schema = gql`
     lastName: String
     role: USER_ROLE
     isSuperuser: Boolean!
-    status: USER_STATUS!
-    organizationId: Int!
-    organizationName: String!
+    status: USER_STATUS
+    organizationId: Int
+    organizationName: String
     tripCount: Int!
     expenseCount: Int!
   }

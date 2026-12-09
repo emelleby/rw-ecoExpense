@@ -2,7 +2,7 @@ import type { User } from '@prisma/client'
 
 import { ForbiddenError } from '@redwoodjs/graphql-server'
 
-import { signInAs } from '../../lib/authz.testHelpers'
+import { seenAs, signInAs } from '../../lib/authz.testHelpers'
 
 import {
   users,
@@ -112,9 +112,9 @@ describe('access', () => {
   scenario('authz', 'an admin can activate a pending user in their organization', async (s) => {
     signInAs(s.user.adminA)
 
-    const result = await updateUserStatus({ id: s.user.pendingA.id })
+    await updateUserStatus({ id: s.user.pendingA.id })
 
-    expect(result.status).toEqual('ACTIVE')
+    expect((await seenAs('clerk_pendingA')).status).toEqual('ACTIVE')
   })
 
   scenario('authz', 'an admin cannot delete a user in another organization', async (s) => {
@@ -145,6 +145,7 @@ describe('access', () => {
       'inactiveA',
       'memberA1',
       'memberA2',
+      'multi',
       'pendingA',
     ])
   })
@@ -154,8 +155,7 @@ describe('access', () => {
 
     await updateUserStatus({ id: s.user.pendingA.id })
 
-    const result = await user({ id: s.user.pendingA.id })
-    expect(result.status).toEqual('ACTIVE')
+    expect((await seenAs('clerk_pendingA')).roles).toEqual(['member'])
   })
 
   // <slices>

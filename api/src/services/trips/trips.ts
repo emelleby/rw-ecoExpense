@@ -287,13 +287,8 @@ export const updateReimbursementStatus: MutationResolvers['updateReimbursementSt
       throw new ForbiddenError('Only an admin can mark a trip as reimbursed')
     }
     if (reimbursementStatus === 'REIMBURSED') {
-      const target = await db.trip.findUnique({
-        where: { id },
-        select: { User: { select: { organizationId: true } } },
-      })
-      if (target?.User.organizationId !== context.currentUser.organizationId) {
-        throw new ForbiddenError('This trip is not in your organization')
-      }
+      // An admin reads every trip in their active organization
+      await assertTripReadable(id)
     } else {
       await assertTripOwner(id)
     }

@@ -36,7 +36,7 @@ const rateInOrg = (o: number) => ({
   OR: [
     { organizationId: o },
     { customer: { organizationId: o } },
-    { user: { organizationId: o } },
+    { user: { Membership: { some: { organizationId: o } } } },
   ],
 })
 

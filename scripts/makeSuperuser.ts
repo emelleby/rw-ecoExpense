@@ -8,12 +8,21 @@ export default async ({ args }: { args: { email?: string } }) => {
     // Throws for a missing or unknown email
     const user = await tx.user.update({
       where: { email: args.email },
-      data: { isSuperuser: true, status: 'ACTIVE' },
+      data: { isSuperuser: true },
+      include: { Membership: { orderBy: { createdAt: 'asc' } } },
     })
+    // Superuser roles come with an active membership: activate the oldest one if none is active
+    const [oldest] = user.Membership
+    if (oldest && !user.Membership.some((m) => m.status === 'ACTIVE')) {
+      await tx.membership.update({
+        where: { id: oldest.id },
+        data: { status: 'ACTIVE' },
+      })
+    }
     await tx.auditLog.create({
       data: {
         actorUserId: null,
-        organizationId: user.organizationId,
+        organizationId: oldest?.organizationId ?? null,
         action: 'user.superuser.grant',
         targetType: 'User',
         targetId: String(user.id),

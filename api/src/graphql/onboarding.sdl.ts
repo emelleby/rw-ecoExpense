@@ -6,7 +6,7 @@ export const schema = gql`
   }
 
   type Query {
-    myMembership: Membership @requireSignedIn
+    myMemberships: [Membership!]! @requireSignedIn
   }
 
   type Mutation {
@@ -14,6 +14,6 @@ export const schema = gql`
       @requireSignedIn
     requestToJoinOrganization(organizationId: Int!): Membership!
       @requireSignedIn
-    cancelJoinRequest: Boolean! @requireSignedIn
+    cancelJoinRequest(organizationId: Int!): Boolean! @requireSignedIn
   }
 `

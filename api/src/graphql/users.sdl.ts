@@ -11,15 +11,15 @@ export const schema = gql`
     swiftBic: String
     internationalAccountName: String
     internationalBankAddress: String
-    status: USER_STATUS!
+    status: USER_STATUS
     homeAddress: String
     workAddress: String
     homeLatitude: Float
     homeLongitude: Float
     workLatitude: Float
     workLongitude: Float
-    organizationId: Int!
-    organization: Organization!
+    organizationId: Int
+    organization: Organization
     expenses: [Expense]!
     trips: [Trip]!
     projects: [Project]!

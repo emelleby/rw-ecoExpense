@@ -81,7 +81,7 @@ describe('schema access', () => {
       'Mutation.cancelJoinRequest',
       'Mutation.onboardCreateOrganization',
       'Mutation.requestToJoinOrganization',
-      'Query.myMembership',
+      'Query.myMemberships',
       'Query.organizations',
     ])
   })

@@ -1,25 +1,43 @@
 // Two organizations and one user per role. See docs/auth-hardening-plan.md §4.4.
 // Redwood loads the .scenarios file named after the test file, so test files
 // use this by re-exporting `authz` from their own scenarios file.
+type Org = 'A' | 'B'
+type Status = 'ACTIVE' | 'PENDING' | 'INACTIVE'
+type Role = 'ADMIN' | 'MEMBER' | null
+
+// A user and their memberships; the first ACTIVE one is their active organization.
+const userIn =
+  (key: string, memberships: [Org, Status, Role][], isSuperuser = false) =>
+  (scenario) => {
+    const active = memberships.find(([, status]) => status === 'ACTIVE')
+    return {
+      data: {
+        isSuperuser,
+        clerkId: `clerk_${key}`,
+        username: key,
+        email: `${key}@example.com`,
+        homeAddress: `${key} home`,
+        iban: `IBAN-${key}`,
+        activeOrganizationId: active ? scenario.organization[active[0]].id : null,
+        Membership: {
+          create: memberships.map(([org, status, role]) => ({
+            organizationId: scenario.organization[org].id,
+            status,
+            role,
+          })),
+        },
+      },
+      include: { Membership: { orderBy: { id: 'asc' } } },
+    }
+  }
+
 const user = (
   key: string,
-  org: 'A' | 'B',
-  status = 'ACTIVE',
-  role: 'ADMIN' | 'MEMBER' | null = 'MEMBER',
+  org: Org,
+  status: Status = 'ACTIVE',
+  role: Role = 'MEMBER',
   isSuperuser = false
-) => (scenario) => ({
-  data: {
-    role,
-    isSuperuser,
-    clerkId: `clerk_${key}`,
-    username: key,
-    email: `${key}@example.com`,
-    status: status as 'ACTIVE' | 'PENDING' | 'INACTIVE',
-    organizationId: scenario.organization[org].id,
-    homeAddress: `${key} home`,
-    iban: `IBAN-${key}`,
-  },
-})
+) => userIn(key, [[org, status, role]], isSuperuser)
 
 const trip = (owner: string, status = 'NOT_REQUESTED') => (scenario) => ({
   data: {
@@ -69,6 +87,10 @@ export const authz = defineScenario({
     adminB: user('adminB', 'B', 'ACTIVE', 'ADMIN'),
     memberB: user('memberB', 'B'),
     superuser: user('superuser', 'B', 'ACTIVE', 'MEMBER', true),
+    multi: userIn('multi', [
+      ['A', 'ACTIVE', 'MEMBER'],
+      ['B', 'ACTIVE', 'ADMIN'],
+    ]),
   },
   project: {
     A: (scenario) => ({
