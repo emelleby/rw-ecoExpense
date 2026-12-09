@@ -8,24 +8,35 @@ It is written so a developer who is new to the codebase can implement it in orde
 - Testing method: `.claude/skills/tdd/` (read `SKILL.md`, `tests.md`, `mocking.md` before you start).
 - One PR per phase, from a feature branch into `development`. **Read "Start here" first.**
 
-## Start here (state on 2026-12-09)
+## Start here (state on 2026-12-09, after M1)
 
-**Next task: Phase M, PR M1 (section 7b, "API (M1)").** All of Phase 2 (2A–2D, PRs #67, #68, #70) is merged into
-`development` and browser-checked by the owner. It is not on `master` yet.
+**Next task: review and merge PR M1, then M2 (web switcher, section 7b "Web (M2)").** M1 (API + expand migration) is
+done on branch `auth-phase-m1`, not merged. All of Phase 2 (2A–2D, PRs #67, #68, #70) is merged into `development`
+and browser-checked by the owner. It is not on `master` yet.
 
-**Releasing Phase 2 to `master`** (owner, can happen while M1 is in progress)
+**Releasing Phase 2 to `master`** (owner)
 
 1. Run the backfill one last time on `main` and `dev`, then the check query from "Phase 2 done when → 2A".
+   **Do this before M1's migration reaches that database** (a deploy preview of M1 migrates `dev`): the migration
+   copies `User.role`/`status` into `Membership` once; a backfill after it writes columns nothing reads.
 2. Merge `development` → `test` → `master`. After that, never run the backfill again.
 
-**Starting M1**
+**M1 state**
 
-- Branch `auth-phase-m1` from `development` (it exists locally with only this plan update on it).
-- M1 adds a migration. Run `migrate dev` only against Neon `dev` (`docs/database-workflow.md`). Checking out the
-  branch in the owner's working folder breaks their `yarn rw dev` until `dev` is migrated: say so first. A Netlify
-  deploy preview also migrates `dev`.
-- 2D's `canSeePrivate` (`api/src/services/users/users.ts`) and 2C's `Organization.users` guard still use
-  `root.organizationId` / `User.role`; M1 moves them to `Membership` (listed in 7b).
+- Migration `20261209120000_membership_expand` (hand-written; checked on Neon `test`: row copy, no schema drift).
+  Not yet applied to `dev` or `main`. Until `dev` is migrated, the owner's local `yarn rw dev` on this branch fails.
+  After migrating each: `select (select count(*) from "Membership"), (select count(*) from "User" where "organizationId" is not null)` must match.
+- All 11 slices are in. Slices 1–5 and "deactivating … other memberships" were seen red first; slices 6–9 and 11
+  passed on first run because the refactor commit (moving every read to `Membership`) already did the work.
+- Beyond the slice list: an admin's `deleteUser` removes only the membership in their active organization (the
+  user may belong to others); superuser `manageUser` edits the membership in the given organization (else moves
+  the oldest one); `purgeOrganization` deletes only users with no other membership; `User.organizationId`,
+  `status`, `organization` (GraphQL) describe the membership in the caller's active organization and are nullable.
+- "The organization they created" (fallback rule 4) is approximated by the oldest `ADMIN` membership: there is no
+  `Organization.createdById`.
+- A user with no active membership and no waiting request now gets `status: null` (rule 5), also when deactivated.
+- Web: only `OnboardingPage` changed (to `myMemberships`, `cancelJoinRequest(organizationId)`). The rest is M2.
+- `yarn rw type-check`: 183 errors (was 167). The new ones are the same Redwood resolver-type errors as elsewhere.
 
 **2D notes**
 
@@ -53,7 +64,7 @@ It is written so a developer who is new to the codebase can implement it in orde
 | Phase 0 (emergency fixes) | **Live in production** (PRs #59, #60) |
 | Phase 1 (membership in the database) | **Live in production** (PRs #61–#63). Backfill run on `dev`, and on `main` by the owner. |
 | Phase 2 (database is trusted, every service checks access) | **Done in `development`** (PRs #67, #68, #70), browser-checked. Not on `master` yet: see "Releasing Phase 2" above |
-| Phase M (several organizations per user, section 7b) | **Next: M1.** Before 3.4 |
+| Phase M (several organizations per user, section 7b) | **M1 done on `auth-phase-m1`** (not merged). Next: M2. Before 3.4 |
 | Phases 3–4 | Not started |
 
 **What the app does today**
@@ -94,7 +105,7 @@ It is written so a developer who is new to the codebase can implement it in orde
 
 **Working in this repo**
 
-- Tests: `yarn rw test api --no-watch`. Last result: 267/267 (on `auth-phase-2d`).
+- Tests: `yarn rw test api --no-watch`. Last result: 276/276 (on `auth-phase-m1`).
 - `yarn rw type-check` already reports 167 errors on `development` (169 on `auth-phase-2b`: the new onboarding
   service has the same Redwood relation-type errors as the other services). Compare against that; do not expect zero.
 - The owner's local `yarn rw dev` runs from the working folder. Checking out a branch with new migrations there
@@ -901,8 +912,8 @@ Slices, in this order:
 
 ### Phase M done when
 
-- [ ] All slices green, each seen red first; seam C lists updated.
-- [ ] No service or resolver reads `User.organizationId`, `User.role` or `User.status`
+- [x] All slices green (some green on first run, see "M1 state"); seam C lists updated.
+- [x] No service or resolver reads `User.organizationId`, `User.role` or `User.status`
       (`grep -rn "organizationId" api/src/services` reviewed).
 - [ ] Migration checked on `dev` and `main` (row counts above).
 - [ ] Manual checks above done.
@@ -1066,7 +1077,7 @@ No new behaviour, so no new tests. The whole suite must stay green after each it
 | 4 | PR 2A (roles from the database). Last backfill right before it reaches `master`. | In `development` |
 | 5 | PR 2B (onboarding, directives) and PR 2C (service access), in either order | In `development` |
 | 6 | PR 2D (closed shared report, graph) | In `development` |
-| 7 | Phase M: M1 (API + expand migration), M2 (web switcher). 3.1 may go before this. | **Next: M1** |
+| 7 | Phase M: M1 (API + expand migration), M2 (web switcher). 3.1 may go before this. | M1 in review; next M2 |
 | 8 | Phase 3 PRs (reimbursement review, then user management 3.4, which needs Phase M). Can be split. | |
 | 9 | M3 contract migration, once M1–M2 are live and checked. | |
 | 10 | Phase 4 cleanup, and the Clerk metadata removal one week after step 6 (all of Phase 2 live). | |
