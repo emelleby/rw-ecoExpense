@@ -218,5 +218,17 @@ describe('access', () => {
     expect((await seenAs('clerk_memberA1')).organizationId).toEqual(s.organization.A.id)
   })
 
+  scenario("authz", "cancelling a join request leaves the user's other memberships alone", async (s) => {
+    signInAs(s.user.memberA1)
+    await requestToJoinOrganization({ organizationId: s.organization.B.id })
+
+    await cancelJoinRequest({ organizationId: s.organization.B.id })
+
+    expect((await myMemberships()).map((m) => [m.organization.name, m.status])).toEqual([
+      ['Org A', 'ACTIVE'],
+    ])
+    expect((await seenAs('clerk_memberA1')).roles).toEqual(['member'])
+  })
+
   // <slices>
 })

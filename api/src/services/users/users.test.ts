@@ -181,6 +181,31 @@ describe('access', () => {
     ])
   })
 
+  scenario('authz', 'approving a join request makes it the active organization only if the user had none', async (s) => {
+    // Had none: pendingA waits for A and has no active organization
+    signInAs(s.user.adminA)
+    await updateUserStatus({ id: s.user.pendingA.id })
+    expect((await seenAs('clerk_pendingA')).organizationId).toEqual(s.organization.A.id)
+
+    // Had one: memberB works in B and asks to join A
+    signInAs(s.user.memberB)
+    await requestToJoinOrganization({ organizationId: s.organization.A.id })
+    signInAs(s.user.adminA)
+    await updateUserStatus({ id: s.user.memberB.id })
+    expect((await seenAs('clerk_memberB')).organizationId).toEqual(s.organization.B.id)
+  })
+
+  scenario('authz', 'an admin removing a user leaves their other memberships alone', async (s) => {
+    signInAs(s.user.adminA)
+
+    await deleteUser({ id: s.user.multi.id })
+
+    expect(await seenAs('clerk_multi')).toMatchObject({
+      organizationId: s.organization.B.id,
+      roles: ['admin'],
+    })
+  })
+
   // <slices>
 })
 

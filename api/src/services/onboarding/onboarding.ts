@@ -28,7 +28,7 @@ const membershipsOf = (clerkId: string) =>
   db.membership.findMany({
     where: { User: { clerkId } },
     include: { Organization: true },
-    orderBy: { createdAt: 'asc' },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   })
 
 const toMembership = (m: Awaited<ReturnType<typeof membershipsOf>>[number]) => ({

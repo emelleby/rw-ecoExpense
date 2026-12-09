@@ -9,7 +9,7 @@ export default async ({ args }: { args: { email?: string } }) => {
     const user = await tx.user.update({
       where: { email: args.email },
       data: { isSuperuser: true },
-      include: { Membership: { orderBy: { createdAt: 'asc' } } },
+      include: { Membership: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } },
     })
     // Superuser roles come with an active membership: activate the oldest one if none is active
     const [oldest] = user.Membership

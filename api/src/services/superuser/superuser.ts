@@ -21,7 +21,7 @@ const userSelect = {
   lastName: true,
   isSuperuser: true,
   Membership: {
-    orderBy: { createdAt: 'asc' },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     include: { Organization: { select: { name: true } } },
   },
   _count: { select: { Trip: true, Expense: true } },
@@ -96,7 +96,7 @@ export const manageUser: MutationResolvers['manageUser'] = async ({
   const { role, status, organizationId, ...profile } = input
   const memberships = await db.membership.findMany({
     where: { userId: id },
-    orderBy: { createdAt: 'asc' },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   })
   const target =
     memberships.find((m) => m.organizationId === organizationId) ??

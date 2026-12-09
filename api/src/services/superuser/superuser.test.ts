@@ -4,6 +4,7 @@ import { db } from 'src/lib/db'
 import { deleteReceiptObject } from 'src/services/receipts/receipts'
 
 import { signInAs } from '../../lib/authz.testHelpers'
+import { myMemberships } from '../onboarding/onboarding'
 
 import {
   managedOrganizations,
@@ -102,6 +103,23 @@ describe('superuser user management', () => {
       })
     }
   )
+
+  scenario('authz', 'deactivating a member in one organization leaves their other memberships alone', async (s) => {
+    signInAs(s.user.superuser)
+
+    await manageUser({
+      id: s.user.multi.id,
+      input: { organizationId: s.organization.A.id, status: 'INACTIVE' },
+    })
+
+    signInAs(s.user.multi)
+    expect(
+      (await myMemberships()).map((m) => [m.organization.name, m.role, m.status])
+    ).toEqual([
+      ['Org A', 'MEMBER', 'INACTIVE'],
+      ['Org B', 'ADMIN', 'ACTIVE'],
+    ])
+  })
 
   scenario('authz', 'a superuser cannot change their own access', async (s) => {
     signInAs(s.user.superuser)

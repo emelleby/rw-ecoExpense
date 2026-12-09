@@ -55,7 +55,7 @@ export const getCurrentUser = async (
       activeOrganizationId: true,
       Membership: {
         select: { organizationId: true, role: true, status: true },
-        orderBy: { createdAt: 'asc' },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       },
     },
   })
