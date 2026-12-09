@@ -103,7 +103,8 @@ migrations through `20261210120000_membership_contract`. **None of it is on `mas
 | Phase 1 (membership in the database) | **Live in production** (PRs #61–#63). Backfill run on `dev`, and on `main` by the owner. |
 | Phase 2 (database is trusted, every service checks access) | **Done in `development`** (PRs #67, #68, #70), browser-checked. Not on `master` yet: see "Releasing Phase 2" above |
 | Phase M (several organizations per user, section 7b) | **M1, MR, M2 merged into `development`** (PRs #71, #72). M3 (#73) merged into `development`. Not on `master` |
-| Phases 3–4 | Not started |
+| Phase 3.1 (reimbursement review) | **Done on branch `auth-phase-3-1`** (API 303/303; web not browser-checked, review page uses `window.prompt` for the reject reason). Not committed yet |
+| Phases 3.2–4 | Not started |
 
 **What the app does today**
 

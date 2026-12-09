@@ -1,4 +1,3 @@
-import type { UpdateReimbursementStatusInput } from 'types/graphql'
 
 import { Link, routes } from '@redwoodjs/router'
 import { TypedDocumentNode, useMutation } from '@redwoodjs/web'
@@ -55,15 +54,11 @@ interface ExpenseChartProps {
   tripStatus: string
 }
 
-const Update_Reimbursement_Status: TypedDocumentNode<UpdateReimbursementStatusInput> = gql`
-  mutation UpdateReimbursementStatus(
-    $reimbursementStatus: ReimbursementStatus!
-    $id: Int!
-  ) {
-    updateReimbursementStatus(
-      reimbursementStatus: $reimbursementStatus
-      id: $id
-    )
+const Update_Reimbursement_Status: TypedDocumentNode = gql`
+  mutation SubmitTripForReimbursement($id: Int!) {
+    submitTripForReimbursement(id: $id) {
+      id
+    }
   }
 `
 
@@ -90,7 +85,7 @@ export function ExpenseTable({
   const handleReimburse = async () => {
     try {
       const data = await updateReimbursementStatus({
-        variables: { reimbursementStatus: 'PENDING', id: tripId },
+        variables: { id: tripId },
       })
 
       console.log(data)
@@ -118,7 +113,7 @@ export function ExpenseTable({
             {data.map((expense) => {
               // Use each expense's individual trip status
               const expenseTripStatus = expense.tripStatus || tripStatus
-              const isModificationDisabled = expenseTripStatus === 'PENDING' || expenseTripStatus === 'REIMBURSED'
+              const isModificationDisabled = !['NOT_REQUESTED', 'REJECTED'].includes(expenseTripStatus)
               const disabledReason = isModificationDisabled
                 ? expenseTripStatus === 'PENDING'
                   ? 'This expense cannot be modified because the trip is pending reimbursement'
@@ -179,7 +174,7 @@ export function ExpenseTable({
                   size="sm"
                   onClick={() => handleReimburse()}
                 >
-                  Reimburse
+                  {tripStatus === 'REJECTED' ? 'Resubmit' : 'Reimburse'}
                 </Button>
               )}
               <Button variant="link" size="sm" asChild>

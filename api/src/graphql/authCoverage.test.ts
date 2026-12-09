@@ -67,6 +67,9 @@ describe('schema access', () => {
     ['Mutation.manageUser', ['superuser']],
     ['Mutation.purgeUser', ['superuser']],
     ['Mutation.purgeOrganization', ['superuser']],
+    ['Mutation.approveReimbursement', ['admin']],
+    ['Mutation.rejectReimbursement', ['admin']],
+    ['Query.tripsForReview', ['admin']],
   ])('%s requires roles %j', (name, roles) => {
     expect(rolesOf(findField(name))).toEqual(roles)
   })

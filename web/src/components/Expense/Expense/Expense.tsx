@@ -51,7 +51,7 @@ const Expense = ({ expense }: Props) => {
   }
 
   const isExpenseEditable = (tripStatus: string) => {
-    return !['PENDING', 'REIMBURSED'].includes(tripStatus)
+    return ['NOT_REQUESTED', 'REJECTED'].includes(tripStatus)
   }
 
   // `|| null` hides zero-default fields (kilometers, fuel, kWh, scopes) that

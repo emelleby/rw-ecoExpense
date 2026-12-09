@@ -113,6 +113,7 @@ const Trip = ({ trip }: Props) => {
           data={expenses}
           tripId={trip?.id}
           reimbursementStatus={trip?.reimbursementStatus ?? ''}
+          rejectionReason={trip?.rejectionReason}
         />
       </div>
     </div>

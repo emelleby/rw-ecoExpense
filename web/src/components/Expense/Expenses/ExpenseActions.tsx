@@ -41,7 +41,7 @@ interface ExpenseActionsProps {
 }
 
 const isExpenseEditable = (tripStatus: string) => {
-  return !['PENDING', 'REIMBURSED'].includes(tripStatus)
+  return ['NOT_REQUESTED', 'REJECTED'].includes(tripStatus)
 }
 
 export function ExpenseActions({ id, tripStatus }: ExpenseActionsProps) {

@@ -21,6 +21,7 @@ export const QUERY: TypedDocumentNode<FindTripById, FindTripByIdVariables> =
         userId
         approvedDate
         reimbursementStatus
+        rejectionReason
         transactionId
         secondaryCurrency
         expenses {
