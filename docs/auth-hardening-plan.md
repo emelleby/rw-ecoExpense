@@ -10,10 +10,22 @@ It is written so a developer who is new to the codebase can implement it in orde
 
 ## Start here (state on 2026-12-09)
 
-**Next task: Phase M (section 7b), after #68 and #70 are merged.** 2A and 2B are merged into `development` (PR #67).
-2C is open as PR #68 (branch `auth-phase-2c`), waiting for the owner's browser check and merge. 2D is open as PR #70
-(branch `auth-phase-2d`, base `auth-phase-2c`; retarget to `development` once #68 is merged), browser-checked by the owner. Before 2A reaches `master`, the
-owner runs the last backfill and the check query.
+**Next task: Phase M, PR M1 (section 7b, "API (M1)").** All of Phase 2 (2A–2D, PRs #67, #68, #70) is merged into
+`development` and browser-checked by the owner. It is not on `master` yet.
+
+**Releasing Phase 2 to `master`** (owner, can happen while M1 is in progress)
+
+1. Run the backfill one last time on `main` and `dev`, then the check query from "Phase 2 done when → 2A".
+2. Merge `development` → `test` → `master`. After that, never run the backfill again.
+
+**Starting M1**
+
+- Branch `auth-phase-m1` from `development` (it exists locally with only this plan update on it).
+- M1 adds a migration. Run `migrate dev` only against Neon `dev` (`docs/database-workflow.md`). Checking out the
+  branch in the owner's working folder breaks their `yarn rw dev` until `dev` is migrated: say so first. A Netlify
+  deploy preview also migrates `dev`.
+- 2D's `canSeePrivate` (`api/src/services/users/users.ts`) and 2C's `Organization.users` guard still use
+  `root.organizationId` / `User.role`; M1 moves them to `Membership` (listed in 7b).
 
 **2D notes**
 
@@ -40,8 +52,8 @@ owner runs the last backfill and the check query.
 | Step T (test harness) | Done |
 | Phase 0 (emergency fixes) | **Live in production** (PRs #59, #60) |
 | Phase 1 (membership in the database) | **Live in production** (PRs #61–#63). Backfill run on `dev`, and on `main` by the owner. |
-| Phase 2 (database is trusted, every service checks access) | Split into PRs 2A–2D (section 7). 2A and 2B merged into `development`; **2C open as PR #68**; **2D open as PR #70**, browser-checked |
-| Phase M (several organizations per user, section 7b) | Not started. After Phase 2, before 3.4 |
+| Phase 2 (database is trusted, every service checks access) | **Done in `development`** (PRs #67, #68, #70), browser-checked. Not on `master` yet: see "Releasing Phase 2" above |
+| Phase M (several organizations per user, section 7b) | **Next: M1.** Before 3.4 |
 | Phases 3–4 | Not started |
 
 **What the app does today**
@@ -1052,9 +1064,9 @@ No new behaviour, so no new tests. The whole suite must stay green after each it
 | 2 | Phase 1 (migrations, scripts, dual-write) | Done |
 | 3 | Backfill on production | Done |
 | 4 | PR 2A (roles from the database). Last backfill right before it reaches `master`. | In `development` |
-| 5 | PR 2B (onboarding, directives) and PR 2C (service access), in either order | 2B in `development`; 2C is PR #68 |
-| 6 | PR 2D (closed shared report, graph) | **Next** |
-| 7 | Phase M: M1 (API + expand migration), M2 (web switcher). 3.1 may go before this. | |
+| 5 | PR 2B (onboarding, directives) and PR 2C (service access), in either order | In `development` |
+| 6 | PR 2D (closed shared report, graph) | In `development` |
+| 7 | Phase M: M1 (API + expand migration), M2 (web switcher). 3.1 may go before this. | **Next: M1** |
 | 8 | Phase 3 PRs (reimbursement review, then user management 3.4, which needs Phase M). Can be split. | |
 | 9 | M3 contract migration, once M1–M2 are live and checked. | |
 | 10 | Phase 4 cleanup, and the Clerk metadata removal one week after step 6 (all of Phase 2 live). | |
