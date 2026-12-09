@@ -8,12 +8,23 @@ It is written so a developer who is new to the codebase can implement it in orde
 - Testing method: `.claude/skills/tdd/` (read `SKILL.md`, `tests.md`, `mocking.md` before you start).
 - One PR per phase, from a feature branch into `development`. **Read "Start here" first.**
 
-## Start here (state on 2026-12-10, after M3)
+## Start here (state on 2026-12-10, after 3.1)
 
 **All of Phase 2 (PRs #67, #68, #70) and Phase M (M1 + MR #71, M2 #72, M3 #73) are merged into `development`**, with
 the organization page and the sidebar user menu. Browser-checked by the owner (M3 not re-clicked). Neon `dev` has all
 migrations through `20261210120000_membership_contract`. **None of it is on `master` yet.** Next: release to
-`master` (below), then Phase 3.1 (section 8) in a new branch.
+`master` (below). **3.1 is open as PR #77** (`auth-phase-3-1`, not merged). Next: 3.2, then 3.4 (section 8).
+
+**3.1 state**
+
+- API: `submitTripForReimbursement`, `withdrawReimbursementRequest`, `approveReimbursement`, `rejectReimbursement`,
+  `confirmReimbursementReceived`, `tripsForReview` (admin). One `TRANSITIONS` table and one `move()` in `trips.ts`.
+  `updateReimbursementStatus` is deleted. Tests 303/303 (16 new slices, written as one batch, seen red before the code).
+- Web: the three old callers use submit/withdraw; "can edit" is `NOT_REQUESTED`/`REJECTED`; rejection reason and
+  "Resubmit" on the trip page; admin page `/reimbursements` (sidebar Tools → Reimbursements) with Approve / Reject.
+- Not done: reject reason uses `window.prompt` (plan says dialog); the page opens the trip report, not a read-only
+  trip page; non-owner edit/delete controls are not hidden yet (that is 3.2); the manual browser check in "Phase 3
+  done when" has not been run.
 
 **M3 state**
 
@@ -103,7 +114,7 @@ migrations through `20261210120000_membership_contract`. **None of it is on `mas
 | Phase 1 (membership in the database) | **Live in production** (PRs #61–#63). Backfill run on `dev`, and on `main` by the owner. |
 | Phase 2 (database is trusted, every service checks access) | **Done in `development`** (PRs #67, #68, #70), browser-checked. Not on `master` yet: see "Releasing Phase 2" above |
 | Phase M (several organizations per user, section 7b) | **M1, MR, M2 merged into `development`** (PRs #71, #72). M3 (#73) merged into `development`. Not on `master` |
-| Phase 3.1 (reimbursement review) | **Done on branch `auth-phase-3-1`** (API 303/303; web not browser-checked, review page uses `window.prompt` for the reject reason). Not committed yet |
+| Phase 3.1 (reimbursement review) | **PR #77 open** (API 303/303; web not browser-checked) |
 | Phases 3.2–4 | Not started |
 
 **What the app does today**
@@ -1108,6 +1119,7 @@ Web changes (manual check, not under test):
 ### 3.2 Admin read-only view of a member's trip
 
 Covered by 2.4 (slice 4 for trips/expenses). Web: hide edit/delete controls for non-owners (manual check).
+**Not started** (still open after PR #77).
 
 ### 3.3 Onboarding — moved to 2.1b
 
