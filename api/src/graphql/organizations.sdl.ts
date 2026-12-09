@@ -9,7 +9,6 @@ export const schema = gql`
     status: ORGANIZATION_STATUS!
     deactivatedAt: DateTime
     users: [User]!
-    suppliers: [Supplier]!
   }
 
   enum ORGANIZATION_STATUS {

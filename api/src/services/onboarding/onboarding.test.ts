@@ -7,7 +7,7 @@ import { db } from 'src/lib/db'
 import { seenAs, signInAs } from '../../lib/authz.testHelpers'
 
 import { organizations } from '../organizations/organizations'
-import { updateUserStatus, user } from '../users/users'
+import { approveJoinRequest, user } from '../users/users'
 
 import {
   cancelJoinRequest,
@@ -170,7 +170,7 @@ describe('access', () => {
     const waiting = await seenAs('clerk_new')
 
     signInAs(s.user.adminA)
-    await updateUserStatus({ id: waiting.dbUserId })
+    await approveJoinRequest({ userId: waiting.dbUserId, role: 'MEMBER' })
 
     expect((await seenAs('clerk_new')).roles).toEqual(['member'])
   })

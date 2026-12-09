@@ -33,7 +33,6 @@ export const QUERY: TypedDocumentNode<EditExpenseById> = gql`
       fuelType
       fuelAmountLiters
       sectorId
-      supplierId
       tripId
       projectId
       userId

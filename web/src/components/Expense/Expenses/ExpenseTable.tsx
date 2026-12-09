@@ -1,4 +1,3 @@
-import type { UpdateReimbursementStatusInput } from 'types/graphql'
 
 import { Link, routes } from '@redwoodjs/router'
 import { TypedDocumentNode, useMutation } from '@redwoodjs/web'
@@ -53,17 +52,14 @@ interface ExpenseChartProps {
   showReimburseButton: boolean
   tripId: number
   tripStatus: string
+  isOwner?: boolean
 }
 
-const Update_Reimbursement_Status: TypedDocumentNode<UpdateReimbursementStatusInput> = gql`
-  mutation UpdateReimbursementStatus(
-    $reimbursementStatus: ReimbursementStatus!
-    $id: Int!
-  ) {
-    updateReimbursementStatus(
-      reimbursementStatus: $reimbursementStatus
-      id: $id
-    )
+const Update_Reimbursement_Status: TypedDocumentNode = gql`
+  mutation SubmitTripForReimbursement($id: Int!) {
+    submitTripForReimbursement(id: $id) {
+      id
+    }
   }
 `
 
@@ -72,6 +68,7 @@ export function ExpenseTable({
   showReimburseButton = true,
   tripId,
   tripStatus,
+  isOwner = true,
 }: ExpenseChartProps) {
   // console.log('Data in Table; ', data)
   const [updateReimbursementStatus] = useMutation(Update_Reimbursement_Status, {
@@ -90,7 +87,7 @@ export function ExpenseTable({
   const handleReimburse = async () => {
     try {
       const data = await updateReimbursementStatus({
-        variables: { reimbursementStatus: 'PENDING', id: tripId },
+        variables: { id: tripId },
       })
 
       console.log(data)
@@ -118,8 +115,12 @@ export function ExpenseTable({
             {data.map((expense) => {
               // Use each expense's individual trip status
               const expenseTripStatus = expense.tripStatus || tripStatus
-              const isModificationDisabled = expenseTripStatus === 'PENDING' || expenseTripStatus === 'REIMBURSED'
-              const disabledReason = isModificationDisabled
+              const isModificationDisabled =
+                !isOwner ||
+                !['NOT_REQUESTED', 'REJECTED'].includes(expenseTripStatus)
+              const disabledReason = !isOwner
+                ? 'Only the trip owner can modify this expense'
+                : isModificationDisabled
                 ? expenseTripStatus === 'PENDING'
                   ? 'This expense cannot be modified because the trip is pending reimbursement'
                   : 'This expense cannot be modified because the trip has been reimbursed'
@@ -135,6 +136,7 @@ export function ExpenseTable({
                       <ExpenseActions
                         id={Number(expense.id)}
                         tripStatus={expenseTripStatus}
+                        isOwner={isOwner}
                       />
                       {isModificationDisabled && (
                         <Tooltip>
@@ -179,7 +181,7 @@ export function ExpenseTable({
                   size="sm"
                   onClick={() => handleReimburse()}
                 >
-                  Reimburse
+                  {tripStatus === 'REJECTED' ? 'Resubmit' : 'Reimburse'}
                 </Button>
               )}
               <Button variant="link" size="sm" asChild>

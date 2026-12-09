@@ -16,6 +16,8 @@ export const schema = gql`
     secondaryCurrency: String
     isPrivate: Boolean!
     shareToken: String
+    rejectionReason: String
+    reviewedAt: DateTime
   }
 
   # Public shared report: a closed type with no relations, so a signed-out
@@ -65,7 +67,9 @@ export const schema = gql`
   enum ReimbursementStatus {
     NOT_REQUESTED
     PENDING
+    REJECTED
     REIMBURSED
+    RECEIVED
   }
 
   type Query {
@@ -73,6 +77,8 @@ export const schema = gql`
     trip(id: Int!): Trip @requireAuth
     tripsByUser(take: Int): [Trip!]! @requireAuth
     topTripsByUser: [Trip!]! @requireAuth
+    tripsForReview(status: ReimbursementStatus): [Trip!]!
+      @requireAuth(roles: ["admin"])
     sharedTripReport(token: String!): SharedTripReport @skipAuth
   }
 
@@ -101,18 +107,17 @@ export const schema = gql`
     isPrivate: Boolean
   }
 
-  input UpdateReimbursementStatusInput {
-    reimbursementStatus: ReimbursementStatus!
-  }
-
   type Mutation {
     createTrip(input: CreateTripInput!): Trip! @requireAuth
     updateTrip(id: Int!, input: UpdateTripInput!): Trip! @requireAuth
     deleteTrip(id: Int!): Trip! @requireAuth
-    updateReimbursementStatus(
-      reimbursementStatus: ReimbursementStatus!
-      id: Int!
-    ): Boolean! @requireAuth
+    submitTripForReimbursement(id: Int!): Trip! @requireAuth
+    withdrawReimbursementRequest(id: Int!): Trip! @requireAuth
+    approveReimbursement(id: Int!, transactionId: String): Trip!
+      @requireAuth(roles: ["admin"])
+    rejectReimbursement(id: Int!, reason: String!): Trip!
+      @requireAuth(roles: ["admin"])
+    confirmReimbursementReceived(id: Int!): Trip! @requireAuth
     createShareLink(tripId: Int!): Trip! @requireAuth
     revokeShareLink(tripId: Int!): Trip! @requireAuth
   }

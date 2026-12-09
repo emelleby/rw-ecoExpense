@@ -105,6 +105,10 @@ const data = {
           title: 'Organization',
           url: 'myOrganization',
         },
+        {
+          title: 'Reimbursements',
+          url: 'reimbursementReview',
+        },
         // {
         //   title: 'New Trip',
         //   url: 'newTrip',

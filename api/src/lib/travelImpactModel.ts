@@ -79,7 +79,7 @@ const formatDate = (
   })
 }
 
-export const submitFutureFlights = async ({
+export const computeFlightEmissions = async ({
   input,
 }: {
   input: Array<{
