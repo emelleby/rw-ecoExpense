@@ -9,6 +9,9 @@ import { useMutation } from '@redwoodjs/web'
 import type { TypedDocumentNode } from '@redwoodjs/web'
 import { toast } from '@redwoodjs/web/toast'
 
+import { RoleBadge } from 'src/components/Custom/UserManagement/UserTable'
+import { QUERY as USER_QUERY } from 'src/components/User/UserCell'
+import { useMembershipActions } from 'src/hooks/useMembershipActions'
 import { formatEnum } from 'src/lib/formatters'
 
 import { useAuth } from '@/auth'
@@ -42,12 +45,22 @@ const User = ({ user }: Props) => {
     },
   })
 
+  const actions = useMembershipActions({
+    refetchQueries: [{ query: USER_QUERY, variables: { id: user.id } }],
+  })
+
+  // Admins cannot change their own role or deactivate themselves.
+  const isSelf = user.id === currentUser?.dbUserId
+  const canManage = !isSelf && (hasRole('admin') || hasRole('superuser'))
+
   const onDeleteClick = (id: DeleteUserMutationVariables['id']) => {
-    if (hasRole('admin')) {
-      toast.error('Cannot delete admin users')
-      return
-    }
-    if (confirm('Are you sure you want to delete user ' + id + '?')) {
+    if (
+      confirm(
+        'Are you sure you want to permanently delete user ' +
+          id +
+          '? This removes the user from every organization.'
+      )
+    ) {
       deleteUser({ variables: { id } })
     }
   }
@@ -87,6 +100,12 @@ const User = ({ user }: Props) => {
               <TableCell>{user.lastName}</TableCell>
             </TableRow>
             <TableRow>
+              <TableCell>Role</TableCell>
+              <TableCell>
+                <RoleBadge role={user.role} />
+              </TableCell>
+            </TableRow>
+            <TableRow>
               <TableCell>Status</TableCell>
               <TableCell>{formatEnum(user.status)}</TableCell>
             </TableRow>
@@ -106,19 +125,39 @@ const User = ({ user }: Props) => {
         >
           CANCEL
         </Button>
-        <Link
-          to={routes.editUser({ id: user.id })}
-          className="rw-button rw-button-blue"
-        >
-          Edit
-        </Link>
-        <Button
-          type="button"
-          className="rw-button rw-button-red"
-          onClick={() => onDeleteClick(user.id)}
-        >
-          Delete
-        </Button>
+        {canManage && user.status === 'ACTIVE' && (
+          <>
+            <Button variant="secondary" asChild>
+              <Link to={routes.editUser({ id: user.id })}>Change role</Link>
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={actions.loading}
+              onClick={() => actions.deactivate(user)}
+            >
+              Deactivate
+            </Button>
+          </>
+        )}
+        {canManage && user.status === 'INACTIVE' && (
+          <Button
+            type="button"
+            disabled={actions.loading}
+            onClick={() => actions.reactivate(user)}
+          >
+            Reactivate
+          </Button>
+        )}
+        {hasRole('superuser') && (
+          <Button
+            type="button"
+            className="rw-button rw-button-red"
+            onClick={() => onDeleteClick(user.id)}
+          >
+            Delete
+          </Button>
+        )}
       </nav>
     </>
   )

@@ -8,12 +8,37 @@ It is written so a developer who is new to the codebase can implement it in orde
 - Testing method: `.claude/skills/tdd/` (read `SKILL.md`, `tests.md`, `mocking.md` before you start).
 - One PR per phase, from a feature branch into `development`. **Read "Start here" first.**
 
-## Start here (state on 2026-12-10, after 3.1)
+## Start here (state on 2026-12-10, after 3.4)
 
 **All of Phase 2 (PRs #67, #68, #70) and Phase M (M1 + MR #71, M2 #72, M3 #73) are merged into `development`**, with
 the organization page and the sidebar user menu. Browser-checked by the owner (M3 not re-clicked). Neon `dev` has all
 migrations through `20261210120000_membership_contract`. **None of it is on `master` yet.** Next: release to
-`master` (below). **3.1 is open as PR #77** (`auth-phase-3-1`, not merged). 3.2 is in the same PR. Next: 3.4 (section 8).
+`master` (below). **3.1 is open as PR #77** (`auth-phase-3-1`, not merged). 3.2 is in the same PR. **3.4 is on branch
+`auth-phase-3-4`** (branched from `auth-phase-3-1`; no PR yet). Next: the manual checks in "Phase 3 done when", then Phase 4.
+
+**3.4 state**
+
+- API (`users.sdl.ts`, `users.ts`): `approveJoinRequest`, `rejectJoinRequest`, `setMemberRole`, `deactivateMember`,
+  `reactivateMember` (all `@requireAuth(roles: ["admin", "superuser"])`, optional `organizationId` that only a
+  superuser may point elsewhere), `updateMyProfile` (whitelists the 8 profile fields). `updateUser`,
+  `UpdateUserInput` and `updateUserStatus` are gone; `deleteUser` is superuser only. `User.role` added (role in the
+  shown organization, like `status`). Each mutation checks the membership's current status (approve/reject only
+  `PENDING`, role/deactivate only `ACTIVE`, reactivate only `INACTIVE`), so approve cannot be used to change a role
+  and reactivate cannot skip approval. "At least one active admin" is checked after the write inside a
+  `Serializable` transaction. Audit actions: `membership.approve|reject|setRole|deactivate|reactivate`,
+  `targetType: 'User'`, `details.organizationId` = the organization acted in.
+- Tests 325/325. The 12 plan slices plus guards (member/other-org refusals, reactivate ≠ approve, approve ≠ role
+  change, `User.role`), written as one batch and seen red before the code. Seam C: new rows, no `isSuperuser` in any
+  input or mutation argument, `UpdateMyProfileInput` fields pinned. The seam C rows passed on first run (SDL was
+  written first, for the web work).
+- Web (not browser-checked): `/users` has Pending (Approve / Approve as admin / Deny), Active (Make admin/member,
+  Deactivate; hidden on your own row) and Deactivated (Reactivate). `/users/{id}` shows role/status; Delete only for
+  superusers. `/users/{id}/edit` is now a role editor. `Address.tsx` uses `updateMyProfile`. Mutations live in
+  `web/src/hooks/useMembershipActions.ts`.
+- Tests were run against a local PostgreSQL (`TEST_DATABASE_URL=postgresql://…localhost/ecotest`) because the cloud
+  session could not reach Neon on port 5432. Run them once against Neon `test` before merging.
+- `yarn rw type-check`: 192 (was 185 after M1); the new ones are the usual Redwood resolver-type / `mockCurrentUser`
+  errors in `users.ts` and `users.test.ts`.
 
 **3.1 state**
 
@@ -116,7 +141,8 @@ migrations through `20261210120000_membership_contract`. **None of it is on `mas
 | Phase M (several organizations per user, section 7b) | **M1, MR, M2 merged into `development`** (PRs #71, #72). M3 (#73) merged into `development`. Not on `master` |
 | Phase 3.1 (reimbursement review) | **PR #77 open** (API 303/303; web not browser-checked) |
 | Phase 3.2 (admin read-only view) | In PR #77 (web only) |
-| Phases 3.3–4 | 3.3 moved to 2.1b; 3.4 and 4 not started |
+| Phase 3.4 (user and membership management) | **Branch `auth-phase-3-4`** (API 325/325; web not browser-checked) |
+| Phases 3.3, 4 | 3.3 moved to 2.1b; 4 not started |
 
 **What the app does today**
 
@@ -156,7 +182,7 @@ migrations through `20261210120000_membership_contract`. **None of it is on `mas
 
 **Working in this repo**
 
-- Tests: `yarn rw test api --no-watch`. Last result: 290/290 (on `auth-phase-m3`, PR #73).
+- Tests: `yarn rw test api --no-watch`. Last result: 325/325 (on `auth-phase-3-4`).
 - `yarn rw type-check` already reports 167 errors on `development` (169 on `auth-phase-2b`: the new onboarding
   service has the same Redwood relation-type errors as the other services). Compare against that; do not expect zero.
 - The owner's local `yarn rw dev` runs from the working folder. Checking out a branch with new migrations there
@@ -1165,11 +1191,14 @@ assert no input type has an `isSuperuser` field).
 Web (manual check): `Users.tsx`, `UserManagement.tsx`, `User.tsx`, `EditUserCell.tsx`, `Address.tsx`
 (→ `updateMyProfile`).
 
+**Done on branch `auth-phase-3-4`** (see "3.4 state" in Start here). Admins no longer edit other users' names or
+email (only superusers, via Manage users); `deleteUser` no longer removes a membership, use `deactivateMember`.
+
 ### 3.5 Public shared report — moved to Phase 2 (2.4b, PR 2D)
 
 ### Phase 3 done when
 
-- [ ] All slices green, each seen red first; seam C lists updated deliberately.
+- [x] All slices green, each seen red first; seam C lists updated deliberately. (3.1, 3.4)
 - [ ] Manual: submit → reject → edit → resubmit → approve → confirm received, in the browser.
 - [ ] Manual: an admin can reject a join request, change a role, and deactivate a member.
 

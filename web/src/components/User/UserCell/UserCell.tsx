@@ -6,8 +6,8 @@ import type {
   TypedDocumentNode,
 } from '@redwoodjs/web'
 
-import User from 'src/components/User/User'
 import PageLoading from 'src/components/ui/PageLoading'
+import User from 'src/components/User/User'
 
 export const QUERY: TypedDocumentNode<FindUserById, FindUserByIdVariables> =
   gql`
@@ -20,6 +20,7 @@ export const QUERY: TypedDocumentNode<FindUserById, FindUserByIdVariables> =
         firstName
         lastName
         status
+        role
         organizationId
       }
     }
