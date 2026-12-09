@@ -46,6 +46,15 @@ export const assertProjectInMyOrg = async (id: number) => {
   return project
 }
 
+/** The customer is in the active organization. */
+export const assertCustomerInMyOrg = async (id: number) => {
+  const customer = await db.customer.findFirst({
+    where: { id, organizationId: me().organizationId },
+  })
+  if (!customer) throw new ForbiddenError(NOT_FOUND)
+  return customer
+}
+
 export const assertTripReadable = async (tripId: number) => {
   const trip = await db.trip.findFirst({ where: { id: tripId, ...readableByMe('trip') } })
   if (!trip) throw new ForbiddenError(NOT_FOUND)

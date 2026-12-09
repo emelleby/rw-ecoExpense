@@ -4,19 +4,11 @@ import type {
   CustomerRelationResolvers,
 } from 'types/graphql'
 
-import { ForbiddenError } from '@redwoodjs/graphql-server'
-
-import { me } from 'src/lib/authz'
+import { assertCustomerInMyOrg, me } from 'src/lib/authz'
 import { db } from 'src/lib/db'
 
 // Customer belongs to an Organization, not a User — scope to the active organization.
 const ownOrg = () => ({ organizationId: me().organizationId })
-
-const assertCustomerInMyOrg = async (id: number) => {
-  const customer = await db.customer.findFirst({ where: { id, ...ownOrg() } })
-  if (!customer) throw new ForbiddenError('Not found')
-  return customer
-}
 
 export const customers: QueryResolvers['customers'] = () => {
   return db.customer.findMany({ where: ownOrg() })
