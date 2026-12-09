@@ -81,7 +81,6 @@ model Organization {
   status        ORGANIZATION_STATUS @default(ACTIVE)
   deactivatedAt DateTime?
   Project     Project[]
-  User        User[]
   Product     Product[]
   Rates       Rate[]
   Customer    Customer[]
@@ -110,18 +109,13 @@ model User {
   swiftBic                  String? @db.VarChar(20)
   internationalAccountName  String? @db.VarChar(100)
   internationalBankAddress  String? @db.VarChar(255)
-  role           USER_ROLE?
   isSuperuser    Boolean      @default(false)
-  status         USER_STATUS  @default(PENDING)
   homeAddress    String?      @db.VarChar(255)
   workAddress    String?      @db.VarChar(255)
   homeLatitude   Float?
   homeLongitude  Float?
   workLatitude   Float?
   workLongitude  Float?
-  // ponytail: organizationId/role/status are unread since Phase M (Membership); dropped in M3
-  organizationId Int?
-  Organization   Organization? @relation(fields: [organizationId], references: [id])
   activeOrganizationId Int?
   Membership     Membership[]
   Expense        Expense[]

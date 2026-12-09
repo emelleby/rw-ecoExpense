@@ -14,7 +14,7 @@ export const handler = createGraphQLHandler({
   getCurrentUser,
   loggerConfig: {
     logger,
-    options: { data: true, operationName: true, query: true },
+    options: { data: false, operationName: true, query: true },
   },
   directives,
   sdls,

@@ -10,8 +10,8 @@ import { Input } from 'src/components/ui/Input'
 import { Label } from 'src/components/ui/Label'
 
 const UPDATE_USER_PROFILE = gql`
-  mutation UpdateUserProfile($id: Int!, $input: UpdateUserInput!) {
-    updateUser(id: $id, input: $input) {
+  mutation UpdateMyProfile($input: UpdateMyProfileInput!) {
+    updateMyProfile(input: $input) {
       id
       homeAddress
       workAddress
@@ -38,7 +38,7 @@ interface AddressProps {
 }
 
 const Address = ({ user, isLoaded, mapError }: AddressProps) => {
-  const [updateUser] = useMutation(UPDATE_USER_PROFILE)
+  const [updateMyProfile] = useMutation(UPDATE_USER_PROFILE)
   const mapRef = useRef<HTMLDivElement>(null)
 
   // --- Event Handlers for PlacePicker ---
@@ -57,7 +57,7 @@ const Address = ({ user, isLoaded, mapError }: AddressProps) => {
       if (!place || typeof place.fetchFields !== 'function') {
         console.warn('PlacePicker did not return a valid place object.')
         // Optionally clear the field if selection is invalid/cleared by user?
-        // Depending on desired UX, might call updateUser with null values here.
+        // Depending on desired UX, might call updateMyProfile with null values here.
         return
       }
 
@@ -80,9 +80,8 @@ const Address = ({ user, isLoaded, mapError }: AddressProps) => {
           }
 
           // Update user profile via mutation
-          updateUser({
+          updateMyProfile({
             variables: {
-              id: user.id,
               input: inputData,
             },
           })
@@ -106,7 +105,7 @@ const Address = ({ user, isLoaded, mapError }: AddressProps) => {
         toast.error('An error occurred while updating the address.')
       }
     },
-    [updateUser, user.id]
+    [updateMyProfile]
   ) // Dependencies for the callback
 
   // Define separate callbacks for home and work to pass the field name
@@ -315,9 +314,8 @@ const Address = ({ user, isLoaded, mapError }: AddressProps) => {
             // Debounce this onChange or use onBlur in a real app for performance
             onChange={(e) => {
               // Simple update without geocoding when maps fail
-              updateUser({
+              updateMyProfile({
                 variables: {
-                  id: user.id,
                   input: { homeAddress: e.target.value },
                 },
               }).catch((error) => {
@@ -335,9 +333,8 @@ const Address = ({ user, isLoaded, mapError }: AddressProps) => {
             placeholder="Enter work address manually"
             onChange={(e) => {
               // Simple update without geocoding
-              updateUser({
+              updateMyProfile({
                 variables: {
-                  id: user.id,
                   input: { workAddress: e.target.value },
                 },
               }).catch((error) => {

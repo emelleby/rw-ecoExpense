@@ -48,8 +48,12 @@ describe('schema access', () => {
   test.each([
     ['Query.users', ['superuser']],
     ['Query.usersByOrganization', ['admin', 'superuser']],
-    ['Mutation.updateUserStatus', ['admin', 'superuser']],
-    ['Mutation.deleteUser', ['admin', 'superuser']],
+    ['Mutation.approveJoinRequest', ['admin', 'superuser']],
+    ['Mutation.rejectJoinRequest', ['admin', 'superuser']],
+    ['Mutation.setMemberRole', ['admin', 'superuser']],
+    ['Mutation.deactivateMember', ['admin', 'superuser']],
+    ['Mutation.reactivateMember', ['admin', 'superuser']],
+    ['Mutation.deleteUser', ['superuser']],
     ['Mutation.createOrganization', ['superuser']],
     ['Mutation.updateOrganization', ['superuser']],
     ['Mutation.deleteOrganization', ['superuser']],
@@ -67,6 +71,9 @@ describe('schema access', () => {
     ['Mutation.manageUser', ['superuser']],
     ['Mutation.purgeUser', ['superuser']],
     ['Mutation.purgeOrganization', ['superuser']],
+    ['Mutation.approveReimbursement', ['admin']],
+    ['Mutation.rejectReimbursement', ['admin']],
+    ['Query.tripsForReview', ['admin']],
   ])('%s requires roles %j', (name, roles) => {
     expect(rolesOf(findField(name))).toEqual(roles)
   })
@@ -86,6 +93,42 @@ describe('schema access', () => {
       'Mutation.switchOrganization',
       'Query.myMemberships',
       'Query.organizations',
+    ])
+  })
+
+  test('no mutation can make anyone a superuser', () => {
+    const inputs = fs
+      .readdirSync(__dirname)
+      .filter((f) => f.endsWith('.sdl.ts'))
+      .flatMap((f) => require(path.join(__dirname, f)).schema.definitions)
+      .filter((def) => def.kind === 'InputObjectTypeDefinition')
+      .flatMap((def) => def.fields.map((f) => `${def.name.value}.${f.name.value}`))
+    const mutationArgs = fields()
+      .filter(({ name }) => name.startsWith('Mutation.'))
+      .flatMap(({ name, field }) => (field.arguments ?? []).map((a) => `${name}(${a.name.value})`))
+
+    expect([...inputs, ...mutationArgs].filter((f) => /isSuperuser/i.test(f))).toEqual([])
+    expect(inputs.length).toBeGreaterThan(0)
+  })
+
+  test('updateMyProfile cannot change bank details, membership or identity', () => {
+    const profileFields = fs
+      .readdirSync(__dirname)
+      .filter((f) => f.endsWith('.sdl.ts'))
+      .flatMap((f) => require(path.join(__dirname, f)).schema.definitions)
+      .find((def) => def.name?.value === 'UpdateMyProfileInput')
+      .fields.map((f) => f.name.value)
+      .sort()
+
+    expect(profileFields).toEqual([
+      'firstName',
+      'homeAddress',
+      'homeLatitude',
+      'homeLongitude',
+      'lastName',
+      'workAddress',
+      'workLatitude',
+      'workLongitude',
     ])
   })
 

@@ -1,122 +1,84 @@
 import { useState } from 'react'
 
-import { toast } from '@redwoodjs/web/toast'
-
-//import useLoader from 'src/hooks/useLoader'
+import type { useMembershipActions } from 'src/hooks/useMembershipActions'
 
 import { UserSearch } from './UserSearch'
-import { UserTable } from './UserTable'
+import { type ManagedUser, UserTable } from './UserTable'
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 
-// We should probably import our own types here
-// type User = {
-//   id: string
-//   firstName: string
-//   lastName: string
-//   email: string
-//   createdAt: Date
-//   status: 'pending' | 'approved'
-// }
-
-// Mock data for demonstration
-// const mockPendingUsers: User[] = [
-//   {
-//     id: '1',
-//     firstName: 'John',
-//     lastName: 'Doe',
-//     email: 'john@example.com',
-//     createdAt: new Date('2024-03-15'),
-//     status: 'pending',
-//     organizationId: 'org1',
-//   },
-//   {
-//     id: '2',
-//     firstName: 'Jane',
-//     lastName: 'Smith',
-//     email: 'jane@example.com',
-//     createdAt: new Date('2024-03-14'),
-//     status: 'pending',
-//     organizationId: 'org1',
-//   },
-// ]
-
-// const mockApprovedUsers: User[] = [
-//   {
-//     id: '3',
-//     firstName: 'Alice',
-//     lastName: 'Johnson',
-//     email: 'alice@example.com',
-//     createdAt: new Date('2024-03-10'),
-//     status: 'approved',
-//     organizationId: 'org1',
-//   },
-//   {
-//     id: '4',
-//     firstName: 'Bob',
-//     lastName: 'Wilson',
-//     email: 'bob@example.com',
-//     createdAt: new Date('2024-03-09'),
-//     status: 'approved',
-//     organizationId: 'org1',
-//   },
-// ]
+interface UserManagementProps {
+  pendingUsers: ManagedUser[]
+  activeUsers: ManagedUser[]
+  inactiveUsers: ManagedUser[]
+  currentUserId?: number | null
+  actions: ReturnType<typeof useMembershipActions>
+}
 
 export function UserManagement({
+  pendingUsers,
   activeUsers,
   inactiveUsers,
-  updateUserStatus,
-}) {
+  currentUserId,
+  actions,
+}: UserManagementProps) {
   const [searchQuery, setSearchQuery] = useState('')
 
-  // const filteredApprovedUsers = mockApprovedUsers.filter((user) => {
-  //   const searchTerm = searchQuery.toLowerCase()
-  //   return (
-  //     user.firstName.toLowerCase().includes(searchTerm) ||
-  //     user.lastName.toLowerCase().includes(searchTerm) ||
-  //     user.email.toLowerCase().includes(searchTerm)
-  //   )
-  // })
-
-  const handlePendingAction = (userId: number) => {
-    updateUserStatus(userId)
-    //toast.success('Operation completed successfully')
-  }
-
-  const handleApprovedAction = () => {
-    toast.success('Operation completed successfully')
-    // showLoader()
-  }
-
-  // const handleError = (error) => {
-  //   toast.error('Something went wrong: ' + error.message)
-  // }
+  const searchTerm = searchQuery.trim().toLowerCase()
+  const filteredActiveUsers = searchTerm
+    ? activeUsers.filter((user) =>
+        [user.firstName, user.lastName, user.email].some((value) =>
+          value?.toLowerCase().includes(searchTerm)
+        )
+      )
+    : activeUsers
 
   return (
     <div className="space-y-8">
-      <Card className="">
+      <Card>
         <CardHeader>
-          <CardTitle>Pending Users</CardTitle>
+          <CardTitle>Pending join requests</CardTitle>
         </CardHeader>
         <CardContent>
           <UserTable
-            users={inactiveUsers}
+            users={pendingUsers}
             type="pending"
-            onAction={handlePendingAction}
+            actions={actions}
+            currentUserId={currentUserId}
+            emptyText="No pending join requests."
           />
         </CardContent>
       </Card>
 
-      <Card className="">
+      <Card>
         <CardHeader>
-          <CardTitle>Approved Users</CardTitle>
+          <CardTitle>Active members</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <UserSearch value={searchQuery} onChange={setSearchQuery} />
           <UserTable
-            users={activeUsers}
-            type="approved"
-            onAction={handleApprovedAction}
+            users={filteredActiveUsers}
+            type="active"
+            actions={actions}
+            currentUserId={currentUserId}
+            emptyText={
+              searchTerm ? 'No members match the search.' : 'No active members.'
+            }
+          />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Deactivated members</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <UserTable
+            users={inactiveUsers}
+            type="inactive"
+            actions={actions}
+            currentUserId={currentUserId}
+            emptyText="No deactivated members."
           />
         </CardContent>
       </Card>

@@ -40,6 +40,7 @@ export const QUERY: TypedDocumentNode<
         name
       }
       user {
+        id
         firstName
         lastName
         username

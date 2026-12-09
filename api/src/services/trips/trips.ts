@@ -5,17 +5,19 @@ import type {
 } from 'types/graphql'
 
 import { getConversionRate } from 'src/lib/currency'
-import { hasRole } from 'src/lib/auth'
 import {
   assertProjectInMyOrg,
   assertTripEditable,
   assertTripReadable,
+  audit,
+  isOrgAdmin,
   me,
   readableByMe,
   writableByMe,
 } from 'src/lib/authz'
 import { db } from 'src/lib/db'
-import { ForbiddenError } from '@redwoodjs/graphql-server'
+import type { Prisma } from '@prisma/client'
+import { ForbiddenError, UserInputError } from '@redwoodjs/graphql-server'
 
 export const trips: QueryResolvers['trips'] = () => {
   return db.trip.findMany({ where: writableByMe('trip') })
@@ -278,48 +280,89 @@ export const revokeShareLink: MutationResolvers['revokeShareLink'] = async ({
   })
 }
 
-// a function to update reimbursementStatus of all trips of a specific user input will be reimbursementStatus only which can be
-// NOT_REQUESTED, PENDING, REIMBURSED
+// The reimbursement state machine (plan §3). Every status change goes through `move`.
+const TRANSITIONS = {
+  submit: { from: ['NOT_REQUESTED', 'REJECTED'], to: 'PENDING', who: 'owner' },
+  withdraw: { from: ['PENDING'], to: 'NOT_REQUESTED', who: 'owner' },
+  approve: { from: ['PENDING'], to: 'REIMBURSED', who: 'admin' },
+  reject: { from: ['PENDING'], to: 'REJECTED', who: 'admin' },
+  confirm: { from: ['REIMBURSED'], to: 'RECEIVED', who: 'owner' },
+} as const
 
-export const updateReimbursementStatus: MutationResolvers['updateReimbursementStatus'] =
-  async ({ reimbursementStatus, id }) => {
-    if (reimbursementStatus === 'REIMBURSED' && !hasRole('admin')) {
-      throw new ForbiddenError('Only an admin can mark a trip as reimbursed')
+const move = async (
+  step: keyof typeof TRANSITIONS,
+  id: number,
+  extra: Prisma.TripUpdateManyMutationInput = {}
+) => {
+  const { from, to, who } = TRANSITIONS[step]
+  const u = me()
+  if (who === 'admin') {
+    await assertTripReadable(id)
+    if (!isOrgAdmin(u.organizationId)) {
+      throw new ForbiddenError('Only an admin can do that')
     }
-    if (reimbursementStatus === 'REIMBURSED') {
-      // An admin reads every trip in their active organization
-      await assertTripReadable(id)
-    } else {
-      await assertTripOwner(id)
-    }
-
-    // Allowed steps in Phase 0: target status -> status it must come from
-    const from = {
-      PENDING: 'NOT_REQUESTED',
-      NOT_REQUESTED: 'PENDING',
-      REIMBURSED: 'PENDING',
-      RECEIVED: 'REIMBURSED',
-    } as const
-    const current = await db.trip.findUnique({ where: { id } })
-    if (current?.reimbursementStatus !== from[reimbursementStatus]) {
-      throw new ForbiddenError('That status change is not allowed')
-    }
-
-    try {
-      await db.trip.updateMany({
-        data: {
-          reimbursementStatus: reimbursementStatus,
-          ...(reimbursementStatus === 'REIMBURSED' && { shareToken: null }),
-        },
-        where: {
-          id: id,
-        },
-      })
-      return true
-    } catch (error) {
-      return false
-    }
+  } else {
+    const own = await db.trip.findFirst({
+      where: { id, ...writableByMe('trip') },
+    })
+    if (!own) throw new ForbiddenError('Not found')
   }
+
+  // Conditional update: two clicks cannot both succeed
+  const { count } = await db.trip.updateMany({
+    where: { id, reimbursementStatus: { in: [...from] } },
+    data: { reimbursementStatus: to, ...extra },
+  })
+  if (count === 0) throw new ForbiddenError('That status change is not allowed')
+
+  if (step === 'approve' || step === 'reject') {
+    await audit(`trip.${step}`, 'Trip', id, { to })
+  }
+  return db.trip.findUnique({ where: { id } })
+}
+
+export const submitTripForReimbursement: MutationResolvers['submitTripForReimbursement'] =
+  ({ id }) => move('submit', id, { rejectionReason: null })
+
+export const withdrawReimbursementRequest: MutationResolvers['withdrawReimbursementRequest'] =
+  ({ id }) => move('withdraw', id)
+
+export const approveReimbursement: MutationResolvers['approveReimbursement'] =
+  ({ id, transactionId }) =>
+    move('approve', id, {
+      transactionId: transactionId ?? null,
+      approvedDate: new Date(),
+      reviewedAt: new Date(),
+      reviewedById: me().dbUserId,
+      shareToken: null,
+    })
+
+export const rejectReimbursement: MutationResolvers['rejectReimbursement'] =
+  async ({ id, reason }) => {
+    if (!reason.trim()) throw new UserInputError('A reason is required')
+    return move('reject', id, {
+      rejectionReason: reason.trim(),
+      reviewedAt: new Date(),
+      reviewedById: me().dbUserId,
+      shareToken: null,
+    })
+  }
+
+export const confirmReimbursementReceived: MutationResolvers['confirmReimbursementReceived'] =
+  ({ id }) => move('confirm', id)
+
+export const tripsForReview: QueryResolvers['tripsForReview'] = ({ status }) => {
+  if (!isOrgAdmin(me().organizationId)) {
+    throw new ForbiddenError('Only an admin can do that')
+  }
+  return db.trip.findMany({
+    where: {
+      ...readableByMe('trip'),
+      reimbursementStatus: status ?? { not: 'NOT_REQUESTED' },
+    },
+    orderBy: { startDate: 'desc' },
+  })
+}
 
 export const deleteTrip: MutationResolvers['deleteTrip'] = async ({ id }) => {
   await assertTripEditable(id)

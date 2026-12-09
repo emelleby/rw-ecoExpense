@@ -11,6 +11,7 @@ import {
   TabsList,
   TabsTrigger,
 } from 'src/components/ui/Tabs'
+import { useAuth } from 'src/auth'
 import { formatCurrency } from 'src/lib/formatters'
 
 import { ExpenseDetails } from '../../Expense/Expenses/ExpenseDetails'
@@ -23,6 +24,7 @@ interface Props {
 }
 
 const Trip = ({ trip }: Props) => {
+  const { currentUser } = useAuth()
   const [expenses, setExpenses] = useState([])
 
   // const [deleteTrip] = useMutation(DELETE_TRIP_MUTATION, {
@@ -112,7 +114,9 @@ const Trip = ({ trip }: Props) => {
         <ExpenseDetails
           data={expenses}
           tripId={trip?.id}
+          isOwner={trip?.userId === currentUser?.dbUserId}
           reimbursementStatus={trip?.reimbursementStatus ?? ''}
+          rejectionReason={trip?.rejectionReason}
         />
       </div>
     </div>

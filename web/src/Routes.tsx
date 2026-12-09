@@ -57,6 +57,9 @@ const Routes = () => {
             <Route path="/users" page={UserUsersPage} name="users" />
           </Set>
           <PrivateSet unauthenticated="homey" roles={['admin']}>
+            <Set whileLoadingPage={PageLoading} wrap={(props) => <AppshellLayout {...props} title="Reimbursement requests" />}>
+              <Route path="/reimbursements" page={ReimbursementReviewPage} name="reimbursementReview" />
+            </Set>
             <Set whileLoadingPage={PageLoading} wrap={(props) => <AppshellLayout {...props} title="Organization" titleTo="myOrganization" />}>
               <Route path="/organization" page={MyOrganizationPage} name="myOrganization" />
             </Set>
