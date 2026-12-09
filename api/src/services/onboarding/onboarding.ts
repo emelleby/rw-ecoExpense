@@ -37,13 +37,6 @@ const toMembership = (m: Awaited<ReturnType<typeof membershipsOf>>[number]) => (
   organization: m.Organization,
 })
 
-// ponytail: until Phase M slices land, a user holds one membership, whatever its status
-const assertNoMembership = async (clerkId: string) => {
-  if ((await membershipsOf(clerkId)).length) {
-    throw new ForbiddenError('You already belong to an organization')
-  }
-}
-
 /** Adds a membership to the signed-in user, creating their User row from Clerk on first use. */
 const addMembership = async (
   tx: Pick<typeof db, 'user'>,
@@ -85,7 +78,10 @@ export const onboardCreateOrganization: MutationResolvers['onboardCreateOrganiza
 export const requestToJoinOrganization: MutationResolvers['requestToJoinOrganization'] =
   async ({ organizationId }) => {
     const clerkId = clerkIdOf()
-    await assertNoMembership(clerkId)
+    // Any membership there already (waiting, active or deactivated) settles it
+    if ((await membershipsOf(clerkId)).some((m) => m.organizationId === organizationId)) {
+      throw new ForbiddenError('You already have a membership in this organization')
+    }
     await addMembership(db, clerkId, { organizationId })
     const memberships = await membershipsOf(clerkId)
     return toMembership(memberships.find((m) => m.organizationId === organizationId))

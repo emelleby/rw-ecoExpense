@@ -91,12 +91,19 @@ describe('access', () => {
     expect((await seenAs('clerk_new')).roles).toEqual([])
   })
 
-  scenario('authz', 'an active member cannot ask to join another organization (until Phase M)', async (s) => {
+  scenario('authz', 'an active member can ask to join another organization and keeps working in their current one', async (s) => {
     signInAs(s.user.memberA1)
 
-    await expect(
-      requestToJoinOrganization({ organizationId: s.organization.B.id })
-    ).rejects.toThrow(ForbiddenError)
+    await requestToJoinOrganization({ organizationId: s.organization.B.id })
+
+    expect(await seenAs('clerk_memberA1')).toMatchObject({
+      organizationId: s.organization.A.id,
+      roles: ['member'],
+    })
+    expect((await myMemberships()).map((m) => [m.organization.name, m.status])).toEqual([
+      ['Org A', 'ACTIVE'],
+      ['Org B', 'PENDING'],
+    ])
   })
 
   scenario('authz', 'a deactivated user cannot ask to join again', async (s) => {
@@ -174,6 +181,15 @@ describe('access', () => {
       organizationId: created.id,
       roles: ['admin'],
     })
+  })
+
+  scenario('authz', 'a user cannot ask twice to join the same organization', async (s) => {
+    signInNew()
+    await requestToJoinOrganization({ organizationId: s.organization.A.id })
+
+    await expect(
+      requestToJoinOrganization({ organizationId: s.organization.A.id })
+    ).rejects.toThrow(ForbiddenError)
   })
 
   // <slices>
