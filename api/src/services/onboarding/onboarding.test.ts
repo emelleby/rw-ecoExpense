@@ -12,6 +12,7 @@ import {
   myMemberships,
   onboardCreateOrganization,
   requestToJoinOrganization,
+  switchOrganization,
 } from './onboarding'
 
 jest.mock('@clerk/express', () => ({
@@ -190,6 +191,31 @@ describe('access', () => {
     await expect(
       requestToJoinOrganization({ organizationId: s.organization.A.id })
     ).rejects.toThrow(ForbiddenError)
+  })
+
+  scenario('authz', 'a user can switch to an organization where they are an active member', async (s) => {
+    signInAs(s.user.multi)
+
+    await switchOrganization({ organizationId: s.organization.B.id })
+
+    expect(await seenAs('clerk_multi')).toMatchObject({
+      organizationId: s.organization.B.id,
+      roles: ['admin'],
+    })
+  })
+
+  scenario('authz', 'a user cannot switch to an organization where they are waiting or not a member', async (s) => {
+    signInAs(s.user.memberA1)
+    await requestToJoinOrganization({ organizationId: s.organization.B.id })
+
+    await expect(
+      switchOrganization({ organizationId: s.organization.B.id })
+    ).rejects.toThrow(ForbiddenError)
+    signInAs(s.user.memberB)
+    await expect(
+      switchOrganization({ organizationId: s.organization.A.id })
+    ).rejects.toThrow(ForbiddenError)
+    expect((await seenAs('clerk_memberA1')).organizationId).toEqual(s.organization.A.id)
   })
 
   // <slices>

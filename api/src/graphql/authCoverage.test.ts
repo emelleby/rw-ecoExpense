@@ -69,7 +69,7 @@ describe('schema access', () => {
     expect(rolesOf(findField(name))).toEqual(roles)
   })
 
-  test('only onboarding fields allow signed-in users without membership', () => {
+  test('only onboarding and membership fields allow signed-in users without an active membership', () => {
     const signedInFields = fields()
       .filter(({ field }) =>
         field.directives?.some((d) => d.name.value === 'requireSignedIn')
@@ -81,6 +81,7 @@ describe('schema access', () => {
       'Mutation.cancelJoinRequest',
       'Mutation.onboardCreateOrganization',
       'Mutation.requestToJoinOrganization',
+      'Mutation.switchOrganization',
       'Query.myMemberships',
       'Query.organizations',
     ])

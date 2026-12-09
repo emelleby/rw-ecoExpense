@@ -87,6 +87,21 @@ export const requestToJoinOrganization: MutationResolvers['requestToJoinOrganiza
     return toMembership(memberships.find((m) => m.organizationId === organizationId))
   }
 
+export const switchOrganization: MutationResolvers['switchOrganization'] =
+  async ({ organizationId }) => {
+    const membership = (await membershipsOf(clerkIdOf())).find(
+      (m) => m.organizationId === organizationId && m.status === 'ACTIVE'
+    )
+    if (!membership) {
+      throw new ForbiddenError('You are not an active member of that organization')
+    }
+    await db.user.update({
+      where: { id: membership.userId },
+      data: { activeOrganizationId: organizationId },
+    })
+    return toMembership(membership)
+  }
+
 export const cancelJoinRequest: MutationResolvers['cancelJoinRequest'] =
   async ({ organizationId }) => {
     const { count } = await db.membership.deleteMany({

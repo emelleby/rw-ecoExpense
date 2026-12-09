@@ -15,5 +15,6 @@ export const schema = gql`
     requestToJoinOrganization(organizationId: Int!): Membership!
       @requireSignedIn
     cancelJoinRequest(organizationId: Int!): Boolean! @requireSignedIn
+    switchOrganization(organizationId: Int!): Membership! @requireSignedIn
   }
 `
