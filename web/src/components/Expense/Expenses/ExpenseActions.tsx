@@ -38,13 +38,18 @@ const DELETE_EXPENSE_MUTATION = gql`
 interface ExpenseActionsProps {
   id: DeleteExpenseMutationVariables['id']
   tripStatus: string
+  isOwner?: boolean
 }
 
 const isExpenseEditable = (tripStatus: string) => {
   return ['NOT_REQUESTED', 'REJECTED'].includes(tripStatus)
 }
 
-export function ExpenseActions({ id, tripStatus }: ExpenseActionsProps) {
+export function ExpenseActions({
+  id,
+  tripStatus,
+  isOwner = true,
+}: ExpenseActionsProps) {
   const [open, setOpen] = useState(false)
   const [deleteExpense] = useMutation(DELETE_EXPENSE_MUTATION, {
     onCompleted: (data) => {
@@ -71,7 +76,10 @@ export function ExpenseActions({ id, tripStatus }: ExpenseActionsProps) {
     }
   }
 
-  const disabledReason = !isExpenseEditable(tripStatus)
+  const editable = isOwner && isExpenseEditable(tripStatus)
+  const disabledReason = !isOwner
+    ? 'Only the trip owner can modify this expense'
+    : !editable
     ? tripStatus === 'PENDING'
       ? 'This expense cannot be modified because the trip is pending reimbursement'
       : 'This expense cannot be modified because the trip has been reimbursed'
@@ -97,7 +105,7 @@ export function ExpenseActions({ id, tripStatus }: ExpenseActionsProps) {
             Show
           </DropdownMenuItem>
 
-          {isExpenseEditable(tripStatus) ? (
+          {editable ? (
             <DropdownMenuItem
               className="text-sky-600"
               onSelect={() => {
@@ -127,7 +135,7 @@ export function ExpenseActions({ id, tripStatus }: ExpenseActionsProps) {
             </Tooltip>
           )}
 
-          {isExpenseEditable(tripStatus) ? (
+          {editable ? (
             <DropdownMenuItem
               className="text-rose-500"
               onClick={() => onDeleteClick(id)}

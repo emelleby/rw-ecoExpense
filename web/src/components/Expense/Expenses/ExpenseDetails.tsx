@@ -32,6 +32,7 @@ interface ExpenseDetailsProps {
   reimbursementStatus: string
   rejectionReason?: string | null
   tripId: number
+  isOwner?: boolean
 }
 const Update_Reimbursement_Status: TypedDocumentNode = gql`
   mutation WithdrawReimbursementRequest($id: Int!) {
@@ -61,9 +62,11 @@ export function ExpenseDetails({
   reimbursementStatus,
   rejectionReason,
   tripId,
+  isOwner = true,
 }: ExpenseDetailsProps) {
   console.log('Expense Details Data:', data)
   const showReimburseButton =
+    isOwner &&
     ['NOT_REQUESTED', 'REJECTED'].includes(reimbursementStatus) && data.length > 0
   console.log('Data in Table; ', data)
 
@@ -111,7 +114,7 @@ export function ExpenseDetails({
           <Button
             variant="outline"
             size="sm"
-            disabled={reimbursementStatus !== 'PENDING'}
+            disabled={!isOwner || reimbursementStatus !== 'PENDING'}
             onClick={() => handleOpenTrip(tripId)}
           >
             Open

@@ -7,6 +7,7 @@ import { Link, routes, navigate } from '@redwoodjs/router'
 import { useMutation } from '@redwoodjs/web'
 import { toast } from '@redwoodjs/web/toast'
 
+import { useAuth } from 'src/auth'
 import ReceiptPreview from 'src/components/ReceiptPreview/ReceiptPreview'
 import { Alert, AlertDescription } from 'src/components/ui/Alert'
 import { timeTag } from 'src/lib/formatters'
@@ -29,6 +30,8 @@ interface Props {
 }
 
 const Expense = ({ expense }: Props) => {
+  const { currentUser } = useAuth()
+  const isOwner = expense.user.id === currentUser?.dbUserId
   const [deleteExpense] = useMutation(DELETE_SINGLE_EXPENSE_MUTATION, {
     onCompleted: (data) => {
       if ('message' in data.deleteExpense) {
@@ -51,7 +54,7 @@ const Expense = ({ expense }: Props) => {
   }
 
   const isExpenseEditable = (tripStatus: string) => {
-    return ['NOT_REQUESTED', 'REJECTED'].includes(tripStatus)
+    return isOwner && ['NOT_REQUESTED', 'REJECTED'].includes(tripStatus)
   }
 
   // `|| null` hides zero-default fields (kilometers, fuel, kWh, scopes) that
@@ -92,7 +95,9 @@ const Expense = ({ expense }: Props) => {
         {!isExpenseEditable(expense.trip.reimbursementStatus) && (
           <Alert variant="warning" className="mb-4">
             <AlertDescription>
-              {expense.trip.reimbursementStatus === 'PENDING'
+              {!isOwner
+                ? 'Only the trip owner can modify this expense'
+                : expense.trip.reimbursementStatus === 'PENDING'
                 ? 'This expense cannot be modified because the trip is pending reimbursement'
                 : 'This expense cannot be modified because the trip has been reimbursed'}
             </AlertDescription>

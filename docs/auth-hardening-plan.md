@@ -13,7 +13,7 @@ It is written so a developer who is new to the codebase can implement it in orde
 **All of Phase 2 (PRs #67, #68, #70) and Phase M (M1 + MR #71, M2 #72, M3 #73) are merged into `development`**, with
 the organization page and the sidebar user menu. Browser-checked by the owner (M3 not re-clicked). Neon `dev` has all
 migrations through `20261210120000_membership_contract`. **None of it is on `master` yet.** Next: release to
-`master` (below). **3.1 is open as PR #77** (`auth-phase-3-1`, not merged). Next: 3.2, then 3.4 (section 8).
+`master` (below). **3.1 is open as PR #77** (`auth-phase-3-1`, not merged). 3.2 is in the same PR. Next: 3.4 (section 8).
 
 **3.1 state**
 
@@ -115,7 +115,8 @@ migrations through `20261210120000_membership_contract`. **None of it is on `mas
 | Phase 2 (database is trusted, every service checks access) | **Done in `development`** (PRs #67, #68, #70), browser-checked. Not on `master` yet: see "Releasing Phase 2" above |
 | Phase M (several organizations per user, section 7b) | **M1, MR, M2 merged into `development`** (PRs #71, #72). M3 (#73) merged into `development`. Not on `master` |
 | Phase 3.1 (reimbursement review) | **PR #77 open** (API 303/303; web not browser-checked) |
-| Phases 3.2–4 | Not started |
+| Phase 3.2 (admin read-only view) | In PR #77 (web only) |
+| Phases 3.3–4 | 3.3 moved to 2.1b; 3.4 and 4 not started |
 
 **What the app does today**
 
@@ -1119,7 +1120,10 @@ Web changes (manual check, not under test):
 ### 3.2 Admin read-only view of a member's trip
 
 Covered by 2.4 (slice 4 for trips/expenses). Web: hide edit/delete controls for non-owners (manual check).
-**Not started** (still open after PR #77).
+**Done in PR #77 (web only, not browser-checked):** the trip page passes `isOwner` (`trip.userId === currentUser.dbUserId`) to
+`ExpenseDetails` → `ExpenseTable` → `ExpenseActions`; non-owners (admins) see no Reimburse/Open buttons and no Edit/Delete on
+expenses ("Only the trip owner can modify this expense"). `Expense.tsx` does the same via `expense.user.id`. The trips list
+only ever shows the caller's own trips, so it needed no change.
 
 ### 3.3 Onboarding — moved to 2.1b
 

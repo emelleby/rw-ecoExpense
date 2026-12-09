@@ -52,6 +52,7 @@ interface ExpenseChartProps {
   showReimburseButton: boolean
   tripId: number
   tripStatus: string
+  isOwner?: boolean
 }
 
 const Update_Reimbursement_Status: TypedDocumentNode = gql`
@@ -67,6 +68,7 @@ export function ExpenseTable({
   showReimburseButton = true,
   tripId,
   tripStatus,
+  isOwner = true,
 }: ExpenseChartProps) {
   // console.log('Data in Table; ', data)
   const [updateReimbursementStatus] = useMutation(Update_Reimbursement_Status, {
@@ -113,8 +115,12 @@ export function ExpenseTable({
             {data.map((expense) => {
               // Use each expense's individual trip status
               const expenseTripStatus = expense.tripStatus || tripStatus
-              const isModificationDisabled = !['NOT_REQUESTED', 'REJECTED'].includes(expenseTripStatus)
-              const disabledReason = isModificationDisabled
+              const isModificationDisabled =
+                !isOwner ||
+                !['NOT_REQUESTED', 'REJECTED'].includes(expenseTripStatus)
+              const disabledReason = !isOwner
+                ? 'Only the trip owner can modify this expense'
+                : isModificationDisabled
                 ? expenseTripStatus === 'PENDING'
                   ? 'This expense cannot be modified because the trip is pending reimbursement'
                   : 'This expense cannot be modified because the trip has been reimbursed'
@@ -130,6 +136,7 @@ export function ExpenseTable({
                       <ExpenseActions
                         id={Number(expense.id)}
                         tripStatus={expenseTripStatus}
+                        isOwner={isOwner}
                       />
                       {isModificationDisabled && (
                         <Tooltip>
