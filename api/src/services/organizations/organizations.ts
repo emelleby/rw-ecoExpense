@@ -8,7 +8,7 @@ import type {
   OrganizationRelationResolvers,
 } from 'types/graphql'
 
-import { audit, me, requireSuperuser } from 'src/lib/authz'
+import { audit, isOrgAdmin, me, requireSuperuser } from 'src/lib/authz'
 import { db } from 'src/lib/db'
 
 const uniqueConstraintMessage = (target: unknown): string => {
@@ -32,8 +32,11 @@ export const handleUniqueConstraintError =(error: unknown): never => {
   throw error as Error
 }
 
+// Deactivated organizations are listed for superusers only, who delete them
 export const organizations: QueryResolvers['organizations'] = () => {
-  return db.organization.findMany()
+  return db.organization.findMany({
+    where: context.currentUser?.isSuperuser ? undefined : { status: 'ACTIVE' },
+  })
 }
 
 export const organization: QueryResolvers['organization'] = async ({ id }) => {
@@ -70,6 +73,48 @@ export const updateOrganization: MutationResolvers['updateOrganization'] = async
     })
     .catch(handleUniqueConstraintError)
 }
+
+/** The caller's active organization, if they are an active admin there. */
+const myOrganizationId = () => {
+  const u = me()
+  if (!isOrgAdmin(u.organizationId)) {
+    throw new ForbiddenError("You don't have access to do that.")
+  }
+  return u.organizationId
+}
+
+export const updateMyOrganization: MutationResolvers['updateMyOrganization'] =
+  async ({ input }) => {
+    const id = myOrganizationId()
+
+    const updated = await db.organization
+      .update({ data: input, where: { id } })
+      .catch(handleUniqueConstraintError)
+    await audit('organization.update', 'Organization', id, input)
+    return updated
+  }
+
+export const deactivateMyOrganization: MutationResolvers['deactivateMyOrganization'] =
+  async ({ confirmName }) => {
+    const id = myOrganizationId()
+
+    const organization = await db.organization.findUnique({ where: { id } })
+    if (confirmName.trim() !== organization.name) {
+      throw new UserInputError(
+        'Type the name of the organization exactly to confirm'
+      )
+    }
+
+    // Nothing is deleted here: everyone loses access at once, and a superuser purges it later
+    const deactivated = await db.organization.update({
+      data: { status: 'INACTIVE', deactivatedAt: new Date() },
+      where: { id },
+    })
+    await audit('organization.deactivate', 'Organization', id, {
+      name: organization.name,
+    })
+    return deactivated
+  }
 
 export const deleteOrganization: MutationResolvers['deleteOrganization'] =
   async ({ id }) => {

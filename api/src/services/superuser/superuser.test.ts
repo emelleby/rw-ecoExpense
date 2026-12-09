@@ -111,6 +111,24 @@ describe('superuser user management', () => {
     })
   })
 
+  scenario('authz', 'shows which organizations their admin deactivated', async (s) => {
+    await db.organization.update({
+      where: { id: s.organization.A.id },
+      data: { status: 'INACTIVE', deactivatedAt: new Date() },
+    })
+    signInAs(s.user.superuser)
+
+    const result = (await managedOrganizations()) as {
+      name: string
+      status: string
+    }[]
+
+    expect(result.map((o) => [o.name, o.status])).toEqual([
+      ['Org A', 'INACTIVE'],
+      ['Org B', 'ACTIVE'],
+    ])
+  })
+
   scenario(
     'authz',
     'a superuser can change role, status and organization',

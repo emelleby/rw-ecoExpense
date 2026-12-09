@@ -7,6 +7,7 @@ import { toast } from '@redwoodjs/web/toast'
 
 import { useAuth } from 'src/auth'
 import OnboardingCell from 'src/components/OnboardingCell'
+import { MY_MEMBERSHIPS } from 'src/components/OrganizationSwitcher/OrganizationSwitcher'
 import { Button } from 'src/components/ui/Button'
 
 const UserRole = () => {
@@ -21,17 +22,6 @@ const UserRole = () => {
   )
 }
 
-const MY_MEMBERSHIPS = gql`
-  query MyMembershipsQuery {
-    myMemberships {
-      status
-      organization {
-        id
-        name
-      }
-    }
-  }
-`
 const CANCEL_JOIN_REQUEST = gql`
   mutation CancelJoinRequest($organizationId: Int!) {
     cancelJoinRequest(organizationId: $organizationId)
@@ -54,7 +44,10 @@ const OnboardingPage = () => {
   }
 
   // ponytail: shows one waiting request or inactive membership; M2 lists them all in the switcher
-  const memberships = data?.myMemberships ?? []
+  const all = data?.myMemberships ?? []
+  // A deactivated organization is gone for good: say so, and let them start over
+  const closed = all.filter((m) => m.organization?.status === 'INACTIVE')
+  const memberships = all.filter((m) => m.organization?.status !== 'INACTIVE')
   const membership =
     memberships.find((m) => m.status === 'PENDING') ?? memberships[0]
 
@@ -78,6 +71,13 @@ const OnboardingPage = () => {
 
         <div className="mt-8 w-full max-w-md rounded-lg p-6">
           <UserRole />
+          {!loading && closed.length > 0 && (
+            <p className="mt-4">
+              {closed.map((m) => m.organization.name).join(', ')}{' '}
+              {closed.length === 1 ? 'has' : 'have'} been deactivated by an
+              admin. You can create a new organization or ask to join another.
+            </p>
+          )}
           {loading ? null : membership?.status === 'PENDING' ? (
             <div className="mt-4">
               <p>

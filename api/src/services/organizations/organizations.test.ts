@@ -1,8 +1,8 @@
-import { ForbiddenError } from '@redwoodjs/graphql-server'
+import { ForbiddenError, UserInputError } from '@redwoodjs/graphql-server'
 
 import { db } from 'src/lib/db'
 
-import { signInAs } from '../../lib/authz.testHelpers'
+import { seenAs, signInAs } from '../../lib/authz.testHelpers'
 
 import {
   organizations,
@@ -10,6 +10,8 @@ import {
   createOrganization,
   updateOrganization,
   deleteOrganization,
+  deactivateMyOrganization,
+  updateMyOrganization,
   Organization,
 } from './organizations'
 
@@ -113,6 +115,130 @@ describe('access', () => {
         targetId: String(created.id),
         actorUserId: s.user.superuser.id,
       },
+    ])
+  })
+
+  scenario('authz', 'an admin can change the name and description of their organization', async (s) => {
+    signInAs(s.user.adminA)
+
+    await updateMyOrganization({
+      input: { name: 'Org A renamed', description: 'About A' },
+    })
+
+    expect(
+      await db.organization.findUnique({ where: { id: s.organization.A.id } })
+    ).toMatchObject({ name: 'Org A renamed', description: 'About A' })
+  })
+
+  scenario('authz', 'an admin changes only their active organization', async (s) => {
+    signInAs(s.user.multi, s.organization.B.id)
+
+    await updateMyOrganization({ input: { name: 'Org B renamed' } })
+
+    expect((await organizations()).map((o) => o.name).sort()).toEqual([
+      'Org A',
+      'Org B renamed',
+    ])
+  })
+
+  scenario('authz', 'a member cannot change or deactivate their organization', async (s) => {
+    signInAs(s.user.memberA1)
+
+    await expect(
+      updateMyOrganization({ input: { name: 'Hacked' } })
+    ).rejects.toThrow(ForbiddenError)
+    await expect(
+      deactivateMyOrganization({ confirmName: 'Org A' })
+    ).rejects.toThrow(ForbiddenError)
+    expect(
+      await db.organization.findUnique({ where: { id: s.organization.A.id } })
+    ).toMatchObject({ name: 'Org A', status: 'ACTIVE' })
+  })
+
+  scenario('authz', 'an admin deactivates their organization only after typing its name', async (s) => {
+    signInAs(s.user.adminA)
+
+    await expect(
+      deactivateMyOrganization({ confirmName: 'Org B' })
+    ).rejects.toThrow(UserInputError)
+    expect(
+      (await db.organization.findUnique({ where: { id: s.organization.A.id } }))
+        .status
+    ).toEqual('ACTIVE')
+
+    const result = await deactivateMyOrganization({ confirmName: 'Org A' })
+
+    expect(result).toMatchObject({ id: s.organization.A.id, status: 'INACTIVE' })
+    expect(result.deactivatedAt).toBeInstanceOf(Date)
+  })
+
+  scenario('authz', 'members of a deactivated organization lose access to it', async (s) => {
+    signInAs(s.user.adminA)
+
+    await deactivateMyOrganization({ confirmName: 'Org A' })
+
+    expect(await seenAs('clerk_adminA')).toMatchObject({
+      organizationId: null,
+      roles: [],
+      status: null,
+    })
+    expect((await seenAs('clerk_memberA1')).roles).toEqual([])
+    expect(await seenAs('clerk_multi')).toMatchObject({
+      organizationId: s.organization.B.id,
+      roles: ['admin'],
+    })
+  })
+
+  scenario('authz', 'a deactivated organization keeps its users and data until a superuser deletes it', async (s) => {
+    signInAs(s.user.adminA)
+
+    await deactivateMyOrganization({ confirmName: 'Org A' })
+
+    expect(await db.user.count({ where: { id: s.user.memberA1.id } })).toEqual(1)
+    expect(await db.trip.count({ where: { userId: s.user.memberA1.id } })).toEqual(2)
+  })
+
+  scenario('authz', 'only a superuser sees a deactivated organization in the list', async (s) => {
+    signInAs(s.user.adminA)
+    await deactivateMyOrganization({ confirmName: 'Org A' })
+
+    signInAs(s.user.memberB)
+    expect((await organizations()).map((o) => o.name)).toEqual(['Org B'])
+    signInAs(s.user.superuser)
+    expect((await organizations()).map((o) => [o.name, o.status]).sort()).toEqual([
+      ['Org A', 'INACTIVE'],
+      ['Org B', 'ACTIVE'],
+    ])
+  })
+
+  scenario('authz', 'a superuser can reactivate a deactivated organization', async (s) => {
+    signInAs(s.user.adminA)
+    await deactivateMyOrganization({ confirmName: 'Org A' })
+
+    signInAs(s.user.superuser)
+    await updateOrganization({
+      id: s.organization.A.id,
+      input: { status: 'ACTIVE' },
+    })
+
+    expect((await seenAs('clerk_memberA1')).roles).toEqual(['member'])
+  })
+
+  scenario('authz', 'changing and deactivating an organization are recorded in the audit log', async (s) => {
+    signInAs(s.user.adminA)
+
+    await updateMyOrganization({ input: { description: 'About A' } })
+    await deactivateMyOrganization({ confirmName: 'Org A' })
+
+    expect(
+      (await db.auditLog.findMany({ orderBy: { id: 'asc' } })).map((l) => [
+        l.action,
+        l.targetId,
+        l.actorUserId,
+      ])
+    ).toEqual([
+      ['organization.update', String(s.organization.A.id), s.user.adminA.id],
+      ['organization.deactivate', String(s.organization.A.id), s.user.adminA.id],
     ])
   })
 

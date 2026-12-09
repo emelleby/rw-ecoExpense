@@ -2,6 +2,8 @@ import { clerkClient } from '@clerk/express'
 
 import { ForbiddenError } from '@redwoodjs/graphql-server'
 
+import { db } from 'src/lib/db'
+
 import { seenAs, signInAs } from '../../lib/authz.testHelpers'
 
 import { organizations } from '../organizations/organizations'
@@ -228,6 +230,46 @@ describe('access', () => {
       ['Org A', 'ACTIVE'],
     ])
     expect((await seenAs('clerk_memberA1')).roles).toEqual(['member'])
+  })
+
+  scenario('authz', 'a user cannot join or switch to a deactivated organization', async (s) => {
+    await db.organization.update({
+      where: { id: s.organization.B.id },
+      data: { status: 'INACTIVE' },
+    })
+
+    signInAs(s.user.memberA1)
+    await expect(
+      requestToJoinOrganization({ organizationId: s.organization.B.id })
+    ).rejects.toThrow(ForbiddenError)
+    signInAs(s.user.multi)
+    await expect(
+      switchOrganization({ organizationId: s.organization.B.id })
+    ).rejects.toThrow(ForbiddenError)
+  })
+
+  scenario('authz', 'a membership in a deactivated organization shows as inactive', async (s) => {
+    await db.organization.update({
+      where: { id: s.organization.B.id },
+      data: { status: 'INACTIVE' },
+    })
+    signInAs(s.user.multi)
+
+    expect((await myMemberships()).map((m) => [m.organization.name, m.status])).toEqual([
+      ['Org A', 'ACTIVE'],
+      ['Org B', 'INACTIVE'],
+    ])
+  })
+
+  scenario('authz', 'a waiting request to a deactivated organization does not count as waiting', async (s) => {
+    signInNew()
+    await requestToJoinOrganization({ organizationId: s.organization.B.id })
+    await db.organization.update({
+      where: { id: s.organization.B.id },
+      data: { status: 'INACTIVE' },
+    })
+
+    expect((await seenAs('clerk_new')).status).toEqual(null)
   })
 
   // <slices>

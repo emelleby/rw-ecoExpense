@@ -103,7 +103,12 @@ export const updateUserStatus: MutationResolvers['updateUserStatus'] = async ({
   // Rule 3 (§7b): approval must not move someone mid-work, so note where they work before it
   const before = await db.user.findUnique({
     where: { id },
-    include: { Membership: { orderBy: OLDEST_FIRST } },
+    include: {
+      Membership: {
+        orderBy: OLDEST_FIRST,
+        include: { Organization: { select: { status: true } } },
+      },
+    },
   })
   const working = usableMembership(before.Membership, before.activeOrganizationId)
 

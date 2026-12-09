@@ -4,7 +4,11 @@ import { AuthenticationError, ForbiddenError } from '@redwoodjs/graphql-server'
 
 import { db } from 'src/lib/db'
 import { logger } from 'src/lib/logger'
-import { OLDEST_FIRST, usableMembership } from 'src/lib/memberships'
+import {
+  OLDEST_FIRST,
+  statusWithout,
+  usableMembership,
+} from 'src/lib/memberships'
 
 /**
  * getCurrentUser returns the user information.
@@ -55,7 +59,12 @@ export const getCurrentUser = async (
       isSuperuser: true,
       activeOrganizationId: true,
       Membership: {
-        select: { organizationId: true, role: true, status: true },
+        select: {
+          organizationId: true,
+          role: true,
+          status: true,
+          Organization: { select: { status: true } },
+        },
         orderBy: OLDEST_FIRST,
       },
     },
@@ -76,11 +85,7 @@ export const getCurrentUser = async (
     organizationId: membership?.organizationId ?? null,
     role: membership?.role ?? null,
     isSuperuser: !!dbUser?.isSuperuser,
-    status: membership
-      ? 'ACTIVE'
-      : memberships.some((m) => m.status === 'PENDING')
-        ? 'PENDING'
-        : null,
+    status: membership ? 'ACTIVE' : statusWithout(memberships),
     roles,
   }
 }

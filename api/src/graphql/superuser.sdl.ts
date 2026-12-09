@@ -22,6 +22,9 @@ export const schema = gql`
     regnr: String!
     name: String!
     createdAt: DateTime!
+    "INACTIVE: its admin deactivated it and it waits to be deleted"
+    status: ORGANIZATION_STATUS!
+    deactivatedAt: DateTime
     userCount: Int!
     projectCount: Int!
     tripCount: Int!

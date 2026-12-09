@@ -4,7 +4,7 @@ import type { QueryResolvers, MutationResolvers } from 'types/graphql'
 import { ForbiddenError } from '@redwoodjs/graphql-server'
 
 import { db } from 'src/lib/db'
-import { activeIn, OLDEST_FIRST } from 'src/lib/memberships'
+import { activeIn, OLDEST_FIRST, statusOf } from 'src/lib/memberships'
 
 import { handleUniqueConstraintError } from '../organizations/organizations'
 
@@ -33,7 +33,7 @@ const membershipsOf = (clerkId: string) =>
   })
 
 const toMembership = (m: Awaited<ReturnType<typeof membershipsOf>>[number]) => ({
-  status: m.status,
+  status: statusOf(m),
   role: m.role,
   organization: m.Organization,
 })
@@ -83,6 +83,13 @@ export const requestToJoinOrganization: MutationResolvers['requestToJoinOrganiza
       (await membershipsOf(clerkId)).find(
         (m) => m.organizationId === organizationId
       )
+
+    const organization = await db.organization.findUnique({
+      where: { id: organizationId },
+    })
+    if (organization?.status !== 'ACTIVE') {
+      throw new ForbiddenError('This organization does not take new members')
+    }
 
     // Any membership there already (waiting, active or deactivated) settles it. The unique index says so, also when
     // the request is sent twice at once

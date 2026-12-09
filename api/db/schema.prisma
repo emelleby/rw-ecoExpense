@@ -43,6 +43,12 @@ enum USER_ROLE {
   ADMIN
 }
 
+// An admin "deletes" an organization by deactivating it; a superuser purges it later.
+enum ORGANIZATION_STATUS {
+  ACTIVE
+  INACTIVE // deactivated by its admin, waiting for a superuser to delete it
+}
+
 // Enum for rate_type
 enum RATE_TYPE {
   HOURLY
@@ -72,6 +78,8 @@ model Organization {
   name        String       @unique @db.VarChar(100)
   description String?      @db.Text
   createdAt   DateTime     @default(now())
+  status        ORGANIZATION_STATUS @default(ACTIVE)
+  deactivatedAt DateTime?
   Project     Project[]
   User        User[]
   Product     Product[]

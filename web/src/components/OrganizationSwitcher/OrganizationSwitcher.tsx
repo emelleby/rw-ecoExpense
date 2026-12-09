@@ -24,6 +24,7 @@ export const MY_MEMBERSHIPS = gql`
       organization {
         id
         name
+        status
       }
     }
   }

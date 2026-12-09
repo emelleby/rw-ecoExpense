@@ -9,7 +9,13 @@ type Candidate = {
   organizationId: number
   role: 'ADMIN' | 'MEMBER' | null
   status: 'PENDING' | 'ACTIVE' | 'INACTIVE'
+  // Include it wherever memberships are loaded: a deactivated organization makes every membership in it INACTIVE
+  Organization?: { status: 'ACTIVE' | 'INACTIVE' }
 }
+
+/** The membership's status, counting a deactivated organization as deactivating the membership. */
+export const statusOf = (m: Candidate) =>
+  m.Organization?.status === 'INACTIVE' ? 'INACTIVE' : m.status
 
 /** The user's ACTIVE membership in that organization, if any. */
 export const activeIn = <M extends Candidate>(
@@ -17,7 +23,7 @@ export const activeIn = <M extends Candidate>(
   organizationId: number | null | undefined
 ) =>
   memberships.find(
-    (m) => m.organizationId === organizationId && m.status === 'ACTIVE'
+    (m) => m.organizationId === organizationId && statusOf(m) === 'ACTIVE'
   )
 
 /**
@@ -31,5 +37,11 @@ export const usableMembership = <M extends Candidate>(
   storedOrganizationId: number | null | undefined
 ) =>
   activeIn(memberships, storedOrganizationId) ??
-  memberships.find((m) => m.status === 'ACTIVE' && m.role === 'ADMIN') ??
-  memberships.find((m) => m.status === 'ACTIVE')
+  memberships.find((m) => statusOf(m) === 'ACTIVE' && m.role === 'ADMIN') ??
+  memberships.find((m) => statusOf(m) === 'ACTIVE')
+
+/** Rule 5: the status a user without a usable membership gets. */
+export const statusWithout = (memberships: Candidate[]) =>
+  memberships.some((m) => statusOf(m) === 'PENDING')
+    ? ('PENDING' as const)
+    : null

@@ -38,6 +38,16 @@ PRs #67, #68, #70) is merged into `development` and browser-checked by the owner
 - Web: only `OnboardingPage` changed (to `myMemberships`, `cancelJoinRequest(organizationId)`). The rest is M2.
 - `yarn rw type-check`: 185 errors (was 167). The new ones are the same Redwood resolver-type errors as elsewhere.
 
+**Organization page (after M2)**
+
+- Admin menu → Organization (`/organization`): edit the active organization, or "delete" it. Deleting only sets
+  `Organization.status = INACTIVE` (+ `deactivatedAt`, audit `organization.deactivate`); a superuser purges it later
+  from Manage users → Organizations, where it shows as inactive (or reactivates it).
+- A membership in an `INACTIVE` organization counts as `INACTIVE` everywhere (`statusOf` in `memberships.ts`): sign-in,
+  switching, `myMemberships`, waiting requests. Load `Organization: { select: { status: true } }` with memberships.
+- Inactive organizations are hidden from `organizations` (except for superusers) and refuse join requests.
+- Migration `20261209150000_organization_status` (hand-written, no drift against the schema).
+
 **MR notes**
 
 - A user-owned rate with no organization or customer now belongs to no organization (no API creates one).
@@ -188,7 +198,9 @@ This table is the spec. Tests are written from it, one behaviour at a time.
 | List organizations (id, name) | ✗ | ✓ | ✓ | ✓ | ✓ |
 | Create organization (becomes its admin) | ✗ | ✓ (only if no membership yet; from Phase M: ✓) | ✗ (from Phase M: ✓) | ✗ (from Phase M: ✓) | ✓ (platform admin) |
 | Request to join an organization | ✗ | ✓ (only if no membership yet; from Phase M: any organization they are not in) | ✗ (from Phase M: ✓) | ✗ (from Phase M: ✓) | – |
-| Update / delete organization | ✗ | ✗ | ✗ | ✗ | ✓ |
+| Update organization | ✗ | ✗ | ✗ | own active org (`updateMyOrganization`) | ✓ any |
+| Deactivate organization (admin's "delete") | ✗ | ✗ | ✗ | own active org, typing its name (`deactivateMyOrganization`) | ✓ (reactivate via `updateOrganization`) |
+| Delete organization for good (`purgeOrganization`) | ✗ | ✗ | ✗ | ✗ | ✓ |
 | Trips / expenses / receipts / work entries: read | ✗ | ✗ | own | own + org | ✗ (unless admin of that org) |
 | Trips / expenses / receipts / work entries: create, update, delete | ✗ | ✗ | own, only while trip is `NOT_REQUESTED` or `REJECTED` | own only (same rule) | ✗ |
 | Submit / withdraw reimbursement request | ✗ | ✗ | own | own | ✗ |

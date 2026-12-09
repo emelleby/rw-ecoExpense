@@ -101,6 +101,10 @@ const data = {
           title: 'Users',
           url: 'users',
         },
+        {
+          title: 'Organization',
+          url: 'myOrganization',
+        },
         // {
         //   title: 'New Trip',
         //   url: 'newTrip',

@@ -1,5 +1,5 @@
 import { getCurrentUser } from 'src/lib/auth'
-import { usableMembership } from 'src/lib/memberships'
+import { statusWithout, usableMembership } from 'src/lib/memberships'
 
 // Signs in a scenario user the way getCurrentUser would see them (same membership rules).
 // Pass an organization id to act in another of their memberships.
@@ -24,11 +24,7 @@ export const signInAs = (
     organizationId: m?.organizationId ?? null,
     role: m?.role ?? null,
     isSuperuser: u.isSuperuser,
-    status: m
-      ? 'ACTIVE'
-      : u.Membership.some((m) => m.status === 'PENDING')
-        ? 'PENDING'
-        : null,
+    status: m ? 'ACTIVE' : statusWithout(u.Membership),
     roles: m
       ? [m.role?.toLowerCase(), u.isSuperuser && 'superuser'].filter(Boolean)
       : [],

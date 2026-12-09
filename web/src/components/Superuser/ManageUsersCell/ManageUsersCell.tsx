@@ -70,6 +70,8 @@ export const QUERY: TypedDocumentNode<
       regnr
       name
       createdAt
+      status
+      deactivatedAt
       userCount
       projectCount
       tripCount
@@ -93,6 +95,14 @@ const PURGE_USER_MUTATION = gql`
       projects
       trips
       expenses
+    }
+  }
+`
+
+const REACTIVATE_ORGANIZATION_MUTATION = gql`
+  mutation ReactivateOrganizationMutation($id: Int!) {
+    updateOrganization(id: $id, input: { status: ACTIVE }) {
+      id
     }
   }
 `
@@ -294,6 +304,16 @@ export const Success = ({
     onCompleted: ({ purgeOrganization }) =>
       toast.success(`Deleted ${summarize(purgeOrganization)}`),
   })
+  const [reactivateOrganization] = useMutation(
+    REACTIVATE_ORGANIZATION_MUTATION,
+    {
+      ...mutationOptions(),
+      onCompleted: () => toast.success('Organization reactivated'),
+    }
+  )
+  const inactiveCount = managedOrganizations.filter(
+    (o) => o.status === 'INACTIVE'
+  ).length
 
   const onDeleteUser = (u: ManagedUser) => {
     if (
@@ -323,7 +343,8 @@ export const Success = ({
         <TabsList>
           <TabsTrigger value="users">Users ({managedUsers.length})</TabsTrigger>
           <TabsTrigger value="organizations">
-            Organizations ({managedOrganizations.length})
+            Organizations ({managedOrganizations.length}
+            {inactiveCount > 0 && `, ${inactiveCount} inactive`})
           </TabsTrigger>
         </TabsList>
 
@@ -396,6 +417,7 @@ export const Success = ({
               <TableRow>
                 <TableHead>Organization</TableHead>
                 <TableHead>Regnr</TableHead>
+                <TableHead>Status</TableHead>
                 <TableHead className="text-right">Users</TableHead>
                 <TableHead className="text-right">Projects</TableHead>
                 <TableHead className="text-right">Trips</TableHead>
@@ -408,11 +430,37 @@ export const Success = ({
                 <TableRow key={o.id}>
                   <TableCell className="font-medium">{o.name}</TableCell>
                   <TableCell>{o.regnr}</TableCell>
+                  <TableCell>
+                    {o.status === 'INACTIVE' ? (
+                      <>
+                        <Badge variant="destructive">inactive</Badge>
+                        <div className="mt-1 text-xs text-muted-foreground">
+                          Deactivated by its admin
+                          {o.deactivatedAt &&
+                            ` on ${new Date(o.deactivatedAt).toLocaleDateString()}`}
+                          ; waiting to be deleted
+                        </div>
+                      </>
+                    ) : (
+                      <Badge variant="default">active</Badge>
+                    )}
+                  </TableCell>
                   <TableCell className="text-right">{o.userCount}</TableCell>
                   <TableCell className="text-right">{o.projectCount}</TableCell>
                   <TableCell className="text-right">{o.tripCount}</TableCell>
                   <TableCell className="text-right">{o.expenseCount}</TableCell>
                   <TableCell className="space-x-2 text-right">
+                    {o.status === 'INACTIVE' && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          reactivateOrganization({ variables: { id: o.id } })
+                        }
+                      >
+                        Reactivate
+                      </Button>
+                    )}
                     <Button size="sm" variant="outline" asChild>
                       <Link to={routes.editOrganization({ id: o.id })}>
                         Edit
