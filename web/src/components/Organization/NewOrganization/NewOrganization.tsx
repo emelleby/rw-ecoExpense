@@ -1,5 +1,6 @@
 // Used by onboarding (creates the organization with you as its admin) and by the
 // superuser page /admin/organizations/new (creates the organization only).
+import { useApolloClient } from '@apollo/client'
 import type { CreateOrganizationInput } from 'types/graphql'
 
 import { navigate, routes } from '@redwoodjs/router'
@@ -16,9 +17,9 @@ const CREATE_ORGANIZATION_MUTATION = gql`
     }
   }
 `
-const ONBOARD_CREATE_ORGANIZATION_MUTATION = gql`
-  mutation OnboardCreateOrganizationMutation($input: CreateOrganizationInput!) {
-    onboardCreateOrganization(input: $input) {
+const CREATE_MY_ORGANIZATION_MUTATION = gql`
+  mutation CreateMyOrganizationMutation($input: CreateOrganizationInput!) {
+    createMyOrganization(input: $input) {
       id
     }
   }
@@ -26,17 +27,18 @@ const ONBOARD_CREATE_ORGANIZATION_MUTATION = gql`
 
 const NewOrganization = ({ onboarding = false }: { onboarding?: boolean }) => {
   const { reauthenticate } = useAuth()
+  const client = useApolloClient()
 
   const [create, { loading, error }] = useMutation(
-    onboarding
-      ? ONBOARD_CREATE_ORGANIZATION_MUTATION
-      : CREATE_ORGANIZATION_MUTATION,
+    onboarding ? CREATE_MY_ORGANIZATION_MUTATION : CREATE_ORGANIZATION_MUTATION,
     {
       onCompleted: async () => {
         toast.success('Organization created')
         if (onboarding) {
           // Picks up the new admin role from the database
           await reauthenticate()
+          // The new organization is now active: drop the old one's data
+          await client.resetStore()
           navigate(routes.homey())
         } else {
           navigate(routes.organizations())

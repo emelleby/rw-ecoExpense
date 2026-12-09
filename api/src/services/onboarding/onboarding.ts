@@ -58,7 +58,7 @@ const addMembership = async (
 export const myMemberships: QueryResolvers['myMemberships'] = async () =>
   (await membershipsOf(clerkIdOf())).map(toMembership)
 
-export const onboardCreateOrganization: MutationResolvers['onboardCreateOrganization'] =
+export const createMyOrganization: MutationResolvers['createMyOrganization'] =
   async ({ input }) => {
     const clerkId = clerkIdOf()
     // Anyone signed in may create an organization at any time (§7b). The organization and its admin exist together or not at all

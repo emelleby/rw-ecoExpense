@@ -29,6 +29,7 @@ import { QUERY as EXPENSES_QUERY } from 'src/components/Expense/ExpensesCell/Exp
 import { QUERY as NEW_EXPENSE_QUERY } from 'src/components/Expense/NewExpenseCell/NewExpenseCell'
 import { NavMain } from 'src/components/NavMain'
 import { NavProjects } from 'src/components/NavProjects'
+import OrganizationSwitcher from 'src/components/OrganizationSwitcher/OrganizationSwitcher'
 import { TeamSwitcher } from 'src/components/TeamSwitcher'
 import {
   Sidebar,
@@ -211,6 +212,9 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       </SidebarHeader>
       <SidebarContent>
         <SidebarMenu>
+          <SidebarMenuItem>
+            <OrganizationSwitcher />
+          </SidebarMenuItem>
           {items.map(
             (item) =>
               (!item.onlyAdmin || hasRole('admin')) && (

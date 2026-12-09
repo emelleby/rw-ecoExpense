@@ -10,7 +10,7 @@ It is written so a developer who is new to the codebase can implement it in orde
 
 ## Start here (state on 2026-12-09, after MR)
 
-**Next task: merge M1 (`auth-phase-m1`, owner), then M2 (web switcher, section 7b "Web (M2)").** M1 (API + expand
+**M2 (web switcher, section 7b "Web (M2)") is built on `auth-phase-m2`; next: the owner's manual check, then merge.** (M1 is merged.) M1 (API + expand
 migration) and MR (fixes from the M1 review, section 7c) are done on that branch, not merged. All of Phase 2 (2A–2D,
 PRs #67, #68, #70) is merged into `development` and browser-checked by the owner. It is not on `master` yet.
 
@@ -929,7 +929,7 @@ Slices, in this order:
 - [x] No service or resolver reads `User.organizationId`, `User.role` or `User.status`
       (`grep -rn "organizationId" api/src/services` reviewed).
 - [ ] Migration checked on `dev` and `main` (row counts above).
-- [ ] Manual checks above done.
+- [ ] Manual checks above done. (M2 built: `OrganizationSwitcher` in `AppSidebar`, routes `/organizations/new` and `/organizations/join`, `createMyOrganization` rename; not yet clicked through.)
 - [ ] M3 (contract migration) planned as its own PR.
 
 ---

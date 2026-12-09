@@ -79,7 +79,7 @@ describe('schema access', () => {
 
     expect(signedInFields).toEqual([
       'Mutation.cancelJoinRequest',
-      'Mutation.onboardCreateOrganization',
+      'Mutation.createMyOrganization',
       'Mutation.requestToJoinOrganization',
       'Mutation.switchOrganization',
       'Query.myMemberships',

@@ -10,7 +10,7 @@ export const schema = gql`
   }
 
   type Mutation {
-    onboardCreateOrganization(input: CreateOrganizationInput!): Organization!
+    createMyOrganization(input: CreateOrganizationInput!): Organization!
       @requireSignedIn
     requestToJoinOrganization(organizationId: Int!): Membership!
       @requireSignedIn
