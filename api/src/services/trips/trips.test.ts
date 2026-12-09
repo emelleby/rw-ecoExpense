@@ -4,7 +4,8 @@ import { ForbiddenError } from '@redwoodjs/graphql-server'
 
 import { db } from 'src/lib/db'
 
-import { signInAs } from '../../lib/authz.testHelpers'
+import { seenAs, signInAs } from '../../lib/authz.testHelpers'
+import { switchOrganization } from '../onboarding/onboarding'
 
 import {
   trips,
@@ -653,6 +654,17 @@ describe('access', () => {
     await expect(async () => topTripsByUser()).rejects.toThrow(
       'Your membership is not active'
     )
+  })
+
+  scenario('authz', 'switching organizations changes which trips an admin sees', async (s) => {
+    signInAs(s.user.multi)
+    await expect(trip({ id: s.trip.draftA1.id })).rejects.toThrow(ForbiddenError)
+
+    await switchOrganization({ organizationId: s.organization.B.id })
+    mockCurrentUser(await seenAs('clerk_multi'))
+
+    expect((await trip({ id: s.trip.draftB.id })).id).toEqual(s.trip.draftB.id)
+    await expect(trip({ id: s.trip.draftA1.id })).rejects.toThrow(ForbiddenError)
   })
 
   // <slices>

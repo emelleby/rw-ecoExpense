@@ -3,6 +3,11 @@ import type { User } from '@prisma/client'
 import { ForbiddenError } from '@redwoodjs/graphql-server'
 
 import { seenAs, signInAs } from '../../lib/authz.testHelpers'
+import {
+  myMemberships,
+  requestToJoinOrganization,
+  switchOrganization,
+} from '../onboarding/onboarding'
 
 import {
   users,
@@ -156,6 +161,24 @@ describe('access', () => {
     await updateUserStatus({ id: s.user.pendingA.id })
 
     expect((await seenAs('clerk_pendingA')).roles).toEqual(['member'])
+  })
+
+  scenario('authz', 'a user is admin in one organization and only a member in another', async (s) => {
+    signInAs(s.user.memberA2)
+    await requestToJoinOrganization({ organizationId: s.organization.B.id })
+
+    signInAs(s.user.multi)
+    await expect(updateUserStatus({ id: s.user.memberA2.id })).rejects.toThrow(ForbiddenError)
+
+    await switchOrganization({ organizationId: s.organization.B.id })
+    mockCurrentUser(await seenAs('clerk_multi'))
+    await updateUserStatus({ id: s.user.memberA2.id })
+
+    signInAs(s.user.memberA2)
+    expect((await myMemberships()).map((m) => [m.organization.name, m.status])).toEqual([
+      ['Org A', 'ACTIVE'],
+      ['Org B', 'ACTIVE'],
+    ])
   })
 
   // <slices>
