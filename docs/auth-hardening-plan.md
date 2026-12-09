@@ -10,9 +10,9 @@ It is written so a developer who is new to the codebase can implement it in orde
 
 ## Start here (state on 2026-12-09)
 
-**Next task: the owner checks PR 2D in the browser (open a shared link signed out), then Phase M.** 2A and 2B are
-merged into `development` (PR #67). 2C is open as PR #68 (branch `auth-phase-2c`), waiting for the owner's browser
-check and merge. 2D is on branch `auth-phase-2d`, branched from `auth-phase-2c`. Before 2A reaches `master`, the
+**Next task: Phase M (section 7b), after #68 and #70 are merged.** 2A and 2B are merged into `development` (PR #67).
+2C is open as PR #68 (branch `auth-phase-2c`), waiting for the owner's browser check and merge. 2D is open as PR #70
+(branch `auth-phase-2d`, base `auth-phase-2c`; retarget to `development` once #68 is merged), browser-checked by the owner. Before 2A reaches `master`, the
 owner runs the last backfill and the check query.
 
 **2D notes**
@@ -40,7 +40,7 @@ owner runs the last backfill and the check query.
 | Step T (test harness) | Done |
 | Phase 0 (emergency fixes) | **Live in production** (PRs #59, #60) |
 | Phase 1 (membership in the database) | **Live in production** (PRs #61–#63). Backfill run on `dev`, and on `main` by the owner. |
-| Phase 2 (database is trusted, every service checks access) | Split into PRs 2A–2D (section 7). 2A and 2B merged into `development`; **2C open as PR #68**; **2D done on `auth-phase-2d`**, waiting for the browser check |
+| Phase 2 (database is trusted, every service checks access) | Split into PRs 2A–2D (section 7). 2A and 2B merged into `development`; **2C open as PR #68**; **2D open as PR #70**, browser-checked |
 | Phase M (several organizations per user, section 7b) | Not started. After Phase 2, before 3.4 |
 | Phases 3–4 | Not started |
 
@@ -766,7 +766,9 @@ works in the browser.
 
 - [x] The 2.4b and 2.5 slices exist; every relation resolver field was reviewed against the 2.5 rule.
       (2.4b slices 3–5 and 2.5 slice 7 passed from the start: they protect behaviour that already held.)
-- [ ] Manual: open a shared link signed out; it shows the report and the owner's payment details.
+- [x] Manual: open a shared link signed out; it shows the report and the owner's payment details.
+- [x] Manual: submit and withdraw a trip. (Needed 1594d8b: the trip page refetched `FindTripById` without `$id`, so
+      it kept showing the Reimburse button after a submit.)
 
 ---
 
