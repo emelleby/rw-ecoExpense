@@ -10,16 +10,31 @@ It is written so a developer who is new to the codebase can implement it in orde
 
 ## Start here (state on 2026-12-09)
 
-**Next task: the owner reviews and checks PR 2C in the browser (branch `auth-phase-2c`, not pushed), opens the PR,
-then start 2D (2.4b, then 2.5).** 2A and 2B are merged into `development` (PR #67). Before 2A reaches `master`, the
-owner runs the last backfill and the check query.
+**Next task: start PR 2D (2.4b, then 2.5).** 2A and 2B are merged into `development` (PR #67). 2C is open as
+PR #68 (branch `auth-phase-2c`, pushed), waiting for the owner's browser check and merge. Before 2A reaches `master`,
+the owner runs the last backfill and the check query.
+
+**Starting 2D**
+
+- Branch `auth-phase-2d` from `development` if #68 is merged, otherwise from `auth-phase-2c` (2D uses its helpers).
+- Helpers in `api/src/lib/authz.ts` today: `me`, `requireSuperuser`, `readableByMe` / `writableByMe` (models
+  `trip`, `expense`, `workEntry`), `assertTripReadable/Editable`, `assertExpenseReadable/Editable`,
+  `assertProjectInMyOrg`, `assertCustomerInMyOrg`, `ratesInMyOrg`, `assertRateInMyOrg`, `audit`. **`isOrgAdmin`
+  does not exist yet**: add it when the first 2.5 slice needs it (code in 2.3).
+- `IN_ORG.workEntry` goes through the rate, not the project or customer (see 2C notes below). Use
+  `readableByMe('workEntry')` for `Rate.workEntries`.
+- `Organization.users` is already guarded by 2C (admins of that organization and superusers); keep slice 7 of 2.5
+  as a protecting test.
+- All API tests share the one Neon `test` database, wiped on every run: never run two test runs (or two agents
+  that run tests) at the same time.
+- `.humanlayer/` is local and untracked; do not commit it.
 
 | Part | State |
 |---|---|
 | Step T (test harness) | Done |
 | Phase 0 (emergency fixes) | **Live in production** (PRs #59, #60) |
 | Phase 1 (membership in the database) | **Live in production** (PRs #61–#63). Backfill run on `dev`, and on `main` by the owner. |
-| Phase 2 (database is trusted, every service checks access) | Split into PRs 2A–2D (section 7). 2A and 2B merged into `development`; **2C written** on `auth-phase-2c`, not pushed; 2D not started |
+| Phase 2 (database is trusted, every service checks access) | Split into PRs 2A–2D (section 7). 2A and 2B merged into `development`; **2C open as PR #68**; 2D not started |
 | Phase M (several organizations per user, section 7b) | Not started. After Phase 2, before 3.4 |
 | Phases 3–4 | Not started |
 
@@ -738,6 +753,8 @@ works in the browser.
       (removed in Phase 4).
 - [x] No service reads `userId` or `organizationId` from `input` (except `suppliers` and superuser user management).
 - [ ] Manual: submit and withdraw a trip; edit an expense; upload and delete a receipt; an admin opens a member's trip.
+      (Owner's first check found removing a receipt showed "Not found": the expense forms passed the expense id to
+      `deleteReceipt`. Fixed in 4cb1f26.)
 
 **2D**
 
@@ -1025,9 +1042,9 @@ No new behaviour, so no new tests. The whole suite must stay green after each it
 | 1 | Phase 0 (emergency fixes) | Done |
 | 2 | Phase 1 (migrations, scripts, dual-write) | Done |
 | 3 | Backfill on production | Done |
-| 4 | PR 2A (roles from the database). Last backfill right before it reaches `master`. | **Next** |
-| 5 | PR 2B (onboarding, directives) and PR 2C (service access), in either order | |
-| 6 | PR 2D (closed shared report, graph) | |
+| 4 | PR 2A (roles from the database). Last backfill right before it reaches `master`. | In `development` |
+| 5 | PR 2B (onboarding, directives) and PR 2C (service access), in either order | 2B in `development`; 2C is PR #68 |
+| 6 | PR 2D (closed shared report, graph) | **Next** |
 | 7 | Phase M: M1 (API + expand migration), M2 (web switcher). 3.1 may go before this. | |
 | 8 | Phase 3 PRs (reimbursement review, then user management 3.4, which needs Phase M). Can be split. | |
 | 9 | M3 contract migration, once M1–M2 are live and checked. | |
