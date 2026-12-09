@@ -14,6 +14,13 @@ export const me = () => {
   return u
 }
 
+/** Platform admin only (sectors, expense categories, organizations). */
+export const requireSuperuser = () => {
+  const u = me()
+  if (!u.isSuperuser) throw new ForbiddenError("You don't have access to do that.")
+  return u
+}
+
 /**
  * Where a user-owned record gets its organization from: the RECORD's organization (via its project),
  * never the owner's. A user can be in several organizations (D10).

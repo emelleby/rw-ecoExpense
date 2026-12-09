@@ -3,8 +3,7 @@ import type { MutationResolvers, QueryResolvers } from 'types/graphql'
 
 import { ForbiddenError, UserInputError } from '@redwoodjs/graphql-server'
 
-import { requireAuth } from 'src/lib/auth'
-import { audit } from 'src/lib/authz'
+import { audit, requireSuperuser } from 'src/lib/authz'
 import { db } from 'src/lib/db'
 import { deleteReceiptObject } from 'src/services/receipts/receipts'
 
@@ -12,8 +11,6 @@ import { deleteReceiptObject } from 'src/services/receipts/receipts'
 // a user takes their trips, expenses, receipts and time tracking with them;
 // an organization takes its users, projects and everything below them.
 // Receipt files are removed from Cloud Storage once the transaction commits.
-
-const requireSuperuser = () => requireAuth({ roles: 'superuser' })
 
 const userSelect = {
   id: true,

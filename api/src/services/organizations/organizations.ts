@@ -8,8 +8,7 @@ import type {
   OrganizationRelationResolvers,
 } from 'types/graphql'
 
-import { requireAuth } from 'src/lib/auth'
-import { audit, me } from 'src/lib/authz'
+import { audit, me, requireSuperuser } from 'src/lib/authz'
 import { db } from 'src/lib/db'
 
 const uniqueConstraintMessage = (target: unknown): string => {
@@ -45,8 +44,6 @@ export const organization: QueryResolvers['organization'] = async ({ id }) => {
   }
   return org
 }
-
-const requireSuperuser = () => requireAuth({ roles: 'superuser' })
 
 export const createOrganization: MutationResolvers['createOrganization'] = async ({
   input,
