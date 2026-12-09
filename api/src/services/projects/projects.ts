@@ -4,7 +4,7 @@ import type {
   ProjectRelationResolvers,
 } from 'types/graphql'
 
-import { assertProjectInMyOrg, me } from 'src/lib/authz'
+import { assertProjectInMyOrg, me, readableByMe } from 'src/lib/authz'
 import { db } from 'src/lib/db'
 
 export const projects: QueryResolvers['projects'] = ({
@@ -66,9 +66,13 @@ export const Project: ProjectRelationResolvers = {
     return db.project.findUnique({ where: { id: root?.id } }).createdBy()
   },
   expenses: (_obj, { root }) => {
-    return db.project.findUnique({ where: { id: root?.id } }).Expense()
+    return db.project
+      .findUnique({ where: { id: root?.id } })
+      .Expense({ where: readableByMe('expense') })
   },
   trips: (_obj, { root }) => {
-    return db.project.findUnique({ where: { id: root?.id } }).Trip()
+    return db.project
+      .findUnique({ where: { id: root?.id } })
+      .Trip({ where: readableByMe('trip') })
   },
 }

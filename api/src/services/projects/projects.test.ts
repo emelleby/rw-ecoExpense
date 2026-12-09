@@ -8,6 +8,7 @@ import {
   createProject,
   updateProject,
   deleteProject,
+  Project,
 } from './projects'
 
 describe('projects', () => {
@@ -106,6 +107,29 @@ describe('access', () => {
     })
 
     expect(result.organizationId).toEqual(s.organization.A.id)
+  })
+
+  scenario('authz', 'a project shows a member only their own trips', async (s) => {
+    signInAs(s.user.memberA2)
+
+    expect(await Project.trips({}, { root: s.project.A } as never)).toEqual([])
+  })
+
+  scenario('authz', 'a project shows an admin all trips in it', async (s) => {
+    signInAs(s.user.adminA)
+
+    const trips = (await Project.trips({}, { root: s.project.A } as never)) as {
+      id: number
+    }[]
+    expect(trips.map((t) => t.id).sort()).toEqual(
+      [s.trip.draftA1.id, s.trip.pendingA1.id].sort()
+    )
+  })
+
+  scenario('authz', 'a project shows a member only their own expenses', async (s) => {
+    signInAs(s.user.memberA2)
+
+    expect(await Project.expenses({}, { root: s.project.A } as never)).toEqual([])
   })
 
   // <slices>
