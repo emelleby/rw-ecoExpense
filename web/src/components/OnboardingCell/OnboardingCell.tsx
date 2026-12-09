@@ -81,7 +81,7 @@ export const Success = ({
   const [selectedOrg, setSelectedOrg] = useState<string>('')
   const { reauthenticate } = useAuth()
   const [requestToJoin] = useMutation(REQUEST_TO_JOIN, {
-    refetchQueries: ['MyMembershipQuery'],
+    refetchQueries: ['MyMembershipsQuery'],
     awaitRefetchQueries: true,
   })
 

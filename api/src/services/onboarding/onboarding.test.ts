@@ -10,7 +10,7 @@ import { updateUserStatus, user } from '../users/users'
 import {
   cancelJoinRequest,
   myMemberships,
-  onboardCreateOrganization,
+  createMyOrganization,
   requestToJoinOrganization,
   switchOrganization,
 } from './onboarding'
@@ -51,14 +51,14 @@ describe('access', () => {
   scenario('authz', 'a new user can create an organization and becomes its active admin', async () => {
     signInNew()
 
-    await onboardCreateOrganization({ input: newOrg })
+    await createMyOrganization({ input: newOrg })
 
     expect((await seenAs('clerk_new')).roles).toEqual(['admin'])
   })
 
   scenario('authz', "the new user's name and email come from Clerk, not the browser", async () => {
     signInNew()
-    await onboardCreateOrganization({ input: newOrg })
+    await createMyOrganization({ input: newOrg })
 
     const me = await seenAs('clerk_new')
     mockCurrentUser(me)
@@ -138,7 +138,7 @@ describe('access', () => {
     signInNew()
 
     await expect(
-      onboardCreateOrganization({ input: { regnr: '100000001', name: 'Dup' } })
+      createMyOrganization({ input: { regnr: '100000001', name: 'Dup' } })
     ).rejects.toThrow()
 
     expect(await myMemberships()).toEqual([])
@@ -153,7 +153,7 @@ describe('access', () => {
       emailAddresses: [{ id: 'e', emailAddress: 'adminA@example.com' }],
     } as never)
 
-    await expect(onboardCreateOrganization({ input: newOrg })).rejects.toThrow()
+    await expect(createMyOrganization({ input: newOrg })).rejects.toThrow()
 
     signInAs(s.user.superuser)
     expect((await organizations()).map((o) => o.name).sort()).toEqual([
@@ -176,7 +176,7 @@ describe('access', () => {
   scenario('authz', 'an active member can create a second organization, which becomes active', async (s) => {
     signInAs(s.user.memberA1)
 
-    const created = await onboardCreateOrganization({ input: newOrg })
+    const created = await createMyOrganization({ input: newOrg })
 
     expect(await seenAs('clerk_memberA1')).toMatchObject({
       organizationId: created.id,
