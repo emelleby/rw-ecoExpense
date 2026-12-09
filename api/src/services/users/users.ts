@@ -7,7 +7,13 @@ import type {
 import { ForbiddenError } from '@redwoodjs/graphql-server'
 
 import { hasRole } from 'src/lib/auth'
-import { isOrgAdmin, readableByMe } from 'src/lib/authz'
+import {
+  audit,
+  isOrgAdmin,
+  me,
+  readableByMe,
+  requireSuperuser,
+} from 'src/lib/authz'
 import { db } from 'src/lib/db'
 import { OLDEST_FIRST, usableMembership } from 'src/lib/memberships'
 
@@ -60,6 +66,75 @@ const assertSelfOrCanManage = async (userId: number) => {
   if (userId !== context.currentUser.dbUserId) await assertCanManage(userId)
 }
 
+type MembershipStatus = 'PENDING' | 'ACTIVE' | 'INACTIVE'
+
+/**
+ * The target's membership in the organization a membership mutation acts in (§8, 3.4): the caller's active
+ * organization, or for superusers any organization they name. Refused unless it is in one of the given statuses.
+ */
+const manageableMembership = async (
+  userId: number,
+  organizationId: number | null | undefined,
+  statuses: MembershipStatus[]
+) => {
+  const orgId = organizationId ?? context.currentUser.organizationId
+  const allowed =
+    hasRole('superuser') ||
+    (hasRole('admin') && orgId === context.currentUser.organizationId)
+  const membership = allowed && (await membershipIn(userId, orgId))
+  if (!membership) throw new ForbiddenError("You don't have access to this user")
+  if (!statuses.includes(membership.status)) {
+    throw new ForbiddenError(
+      `This membership is ${membership.status.toLowerCase()}`
+    )
+  }
+  return membership
+}
+
+type Tx = Parameters<Parameters<typeof db.$transaction>[0]>[0]
+
+// Every organization keeps at least one active admin. Serializable, so two admins demoting each other at once
+// cannot both succeed.
+const changeMembership = async (
+  membership: { id: number; userId: number; organizationId: number },
+  data: { role?: 'ADMIN' | 'MEMBER'; status?: MembershipStatus },
+  action: string,
+  details: object = {}
+) => {
+  await db.$transaction(
+    async (tx: Tx) => {
+      await tx.membership.update({ where: { id: membership.id }, data })
+      const admins = await tx.membership.count({
+        where: {
+          organizationId: membership.organizationId,
+          role: 'ADMIN',
+          status: 'ACTIVE',
+        },
+      })
+      if (admins === 0) {
+        throw new ForbiddenError(
+          'An organization must keep at least one active admin'
+        )
+      }
+      await audit(
+        action,
+        'User',
+        membership.userId,
+        { organizationId: membership.organizationId, ...data, ...details },
+        tx
+      )
+    },
+    { isolationLevel: 'Serializable' }
+  )
+  return shownIn(membership.userId, membership.organizationId)
+}
+
+/** The User row, with its membership fields describing that organization. */
+const shownIn = async (userId: number, organizationId: number) => ({
+  ...(await db.user.findUnique({ where: { id: userId } })),
+  viewedOrganizationId: organizationId,
+})
+
 export const users: QueryResolvers['users'] = () => {
   return db.user.findMany()
 }
@@ -89,77 +164,137 @@ export const user: QueryResolvers['user'] = async ({ id }) => {
   })
 }
 
-// Admins act in their active organization; superusers may name any organization
-export const updateUserStatus: MutationResolvers['updateUserStatus'] = async ({
-  id,
-  organizationId = context.currentUser.organizationId,
-}) => {
-  const allowed =
-    hasRole('superuser') ||
-    (hasRole('admin') && organizationId === context.currentUser.organizationId)
-  const membership = allowed && (await membershipIn(id, organizationId))
-  if (!membership) throw new ForbiddenError("You don't have access to this user")
+export const approveJoinRequest: MutationResolvers['approveJoinRequest'] =
+  async ({ userId, role, organizationId }) => {
+    const membership = await manageableMembership(userId, organizationId, [
+      'PENDING',
+    ])
 
-  // Rule 3 (§7b): approval must not move someone mid-work, so note where they work before it
-  const before = await db.user.findUnique({
-    where: { id },
-    include: {
-      Membership: {
-        orderBy: OLDEST_FIRST,
-        include: { Organization: { select: { status: true } } },
+    // Rule 3 (§7b): approval must not move someone mid-work, so note where they work before it
+    const before = await db.user.findUnique({
+      where: { id: userId },
+      include: {
+        Membership: {
+          orderBy: OLDEST_FIRST,
+          include: { Organization: { select: { status: true } } },
+        },
       },
-    },
-  })
-  const working = usableMembership(before.Membership, before.activeOrganizationId)
+    })
+    const working = usableMembership(
+      before.Membership,
+      before.activeOrganizationId
+    )
 
-  // Join requests carry no role; approval makes them a member, an existing role is kept
-  await db.membership.update({
-    data: { status: 'ACTIVE', role: membership.role ?? 'MEMBER' },
-    where: { id: membership.id },
-  })
-
-  const user = await db.user.update({
-    data: {
-      activeOrganizationId:
-        working?.organizationId ?? membership.organizationId,
-    },
-    where: { id },
-  })
-  return { ...user, viewedOrganizationId: membership.organizationId }
-}
-
-export const updateUser: MutationResolvers['updateUser'] = async ({
-  id,
-  input,
-}) => {
-  await assertSelfOrCanManage(id)
-  // A join request lets an admin see who is asking, not change them
-  if (
-    id !== context.currentUser.dbUserId &&
-    !hasRole('superuser') &&
-    (await membershipHere(id)).status !== 'ACTIVE'
-  ) {
-    throw new ForbiddenError("You don't have access to this user")
+    await db.$transaction(async (tx: Tx) => {
+      await tx.membership.update({
+        data: { status: 'ACTIVE', role },
+        where: { id: membership.id },
+      })
+      await tx.user.update({
+        data: {
+          activeOrganizationId:
+            working?.organizationId ?? membership.organizationId,
+        },
+        where: { id: userId },
+      })
+      await audit(
+        'membership.approve',
+        'User',
+        userId,
+        { organizationId: membership.organizationId, role },
+        tx
+      )
+    })
+    return shownIn(userId, membership.organizationId)
   }
 
-  // Bank details have their own mutation; membership fields are not profile data
-  const {
-    bankAccount: _bankAccount,
-    iban: _iban,
-    swiftBic: _swiftBic,
-    internationalAccountName: _internationalAccountName,
-    internationalBankAddress: _internationalBankAddress,
-    status: _status,
-    organizationId: _organizationId,
-    clerkId: _clerkId,
-    ...profile
-  } = input
+export const rejectJoinRequest: MutationResolvers['rejectJoinRequest'] =
+  async ({ userId, organizationId }) => {
+    const membership = await manageableMembership(userId, organizationId, [
+      'PENDING',
+    ])
 
-  return db.user.update({
-    data: profile,
-    where: { id },
+    await db.$transaction(async (tx: Tx) => {
+      await tx.membership.delete({ where: { id: membership.id } })
+      await audit(
+        'membership.reject',
+        'User',
+        userId,
+        { organizationId: membership.organizationId },
+        tx
+      )
+    })
+    return shownIn(userId, membership.organizationId)
+  }
+
+export const setMemberRole: MutationResolvers['setMemberRole'] = async ({
+  userId,
+  role,
+  organizationId,
+}) => {
+  if (userId === context.currentUser.dbUserId) {
+    throw new ForbiddenError('You cannot change your own role')
+  }
+  const membership = await manageableMembership(userId, organizationId, [
+    'ACTIVE',
+  ])
+
+  return changeMembership(membership, { role }, 'membership.setRole', {
+    from: membership.role,
   })
 }
+
+export const deactivateMember: MutationResolvers['deactivateMember'] = async ({
+  userId,
+  organizationId,
+}) => {
+  const membership = await manageableMembership(userId, organizationId, [
+    'ACTIVE',
+  ])
+
+  return changeMembership(
+    membership,
+    { status: 'INACTIVE' },
+    'membership.deactivate'
+  )
+}
+
+export const reactivateMember: MutationResolvers['reactivateMember'] = async ({
+  userId,
+  organizationId,
+}) => {
+  const membership = await manageableMembership(userId, organizationId, [
+    'INACTIVE',
+  ])
+
+  return changeMembership(
+    membership,
+    { status: 'ACTIVE' },
+    'membership.reactivate'
+  )
+}
+
+const PROFILE_FIELDS = [
+  'firstName',
+  'lastName',
+  'homeAddress',
+  'workAddress',
+  'homeLatitude',
+  'homeLongitude',
+  'workLatitude',
+  'workLongitude',
+] as const
+
+// Only the fields of UpdateMyProfileInput, even if a caller sends more: bank details, membership and identity are not profile data
+export const updateMyProfile: MutationResolvers['updateMyProfile'] = ({
+  input,
+}) =>
+  db.user.update({
+    data: Object.fromEntries(
+      PROFILE_FIELDS.filter((f) => f in input).map((f) => [f, input[f]])
+    ),
+    where: { id: me().dbUserId },
+  })
 
 // Users manage their own bank details from their profile page.
 export const updateMyBankAccount: MutationResolvers['updateMyBankAccount'] =
@@ -184,14 +319,9 @@ export const updateMyBankAccount: MutationResolvers['updateMyBankAccount'] =
     })
   }
 
+// Admins remove someone from their organization with deactivateMember; deleting a user is for superusers
 export const deleteUser: MutationResolvers['deleteUser'] = async ({ id }) => {
-  await assertCanManage(id)
-
-  // An admin removes the user from their own organization only; the user may belong to others
-  if (!hasRole('superuser')) {
-    await db.membership.delete({ where: { id: (await membershipHere(id)).id } })
-    return db.user.findUnique({ where: { id } })
-  }
+  requireSuperuser()
 
   return db.user.delete({
     where: { id },
@@ -230,6 +360,7 @@ export const User: UserRelationResolvers = {
     (await shownMembership(root))?.organizationId ?? null,
   status: async (_obj, { root }) =>
     (await shownMembership(root))?.status ?? null,
+  role: async (_obj, { root }) => (await shownMembership(root))?.role ?? null,
   organization: async (_obj, { root }) => {
     const m = await shownMembership(root)
     return m && db.organization.findUnique({ where: { id: m.organizationId } })
