@@ -111,3 +111,22 @@ export const assertExpenseEditable = async (id: number) => {
   await assertTripEditable(expense.tripId)
   return expense
 }
+
+/** Records an action in the AuditLog. Pass the transaction client when inside one. */
+export const audit = (
+  action: string,
+  targetType: string,
+  targetId: number,
+  details: object,
+  client: Pick<typeof db, 'auditLog'> = db
+) =>
+  client.auditLog.create({
+    data: {
+      actorUserId: context.currentUser?.dbUserId ?? null,
+      organizationId: context.currentUser?.organizationId ?? null,
+      action,
+      targetType,
+      targetId: String(targetId),
+      details,
+    },
+  })
