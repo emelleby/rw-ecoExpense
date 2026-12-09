@@ -42,7 +42,7 @@ const rateInOrg = (o: number) => ({
   ],
 })
 
-const IN_ORG = {
+export const IN_ORG = {
   trip: (o: number) => ({ Project: { organizationId: o } }),
   expense: (o: number) => ({ Trip: { Project: { organizationId: o } } }),
   // ponytail: a work entry's rate is its only required link to an organization (project and customer are optional)

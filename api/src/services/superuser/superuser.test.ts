@@ -66,6 +66,37 @@ describe('superuser user management', () => {
     })
   })
 
+  scenario('authz', 'organization counts include only trips filed in that organization', async (s) => {
+    // multi belongs to A and B, and files this trip and expense in B
+    const trip = await db.trip.create({
+      data: {
+        name: 'multi in B',
+        startDate: '2024-11-19T00:00:00.000Z',
+        endDate: '2024-11-20T00:00:00.000Z',
+        userId: s.user.multi.id,
+        projectId: s.project.B.id,
+      },
+    })
+    await db.expense.create({
+      data: {
+        amount: 100,
+        currency: 'NOK',
+        nokAmount: 100,
+        categoryId: s.expenseCategory.travel.id,
+        tripId: trip.id,
+        userId: s.user.multi.id,
+      },
+    })
+    signInAs(s.user.superuser)
+
+    const result = (await managedOrganizations()) as { name: string }[]
+
+    expect(result).toMatchObject([
+      { name: 'Org A', tripCount: 2, expenseCount: 2 },
+      { name: 'Org B', tripCount: 2, expenseCount: 2 },
+    ])
+  })
+
   scenario('authz', 'lists every organization with its size', async (s) => {
     signInAs(s.user.superuser)
 

@@ -3,7 +3,7 @@ import type { MutationResolvers, QueryResolvers } from 'types/graphql'
 
 import { ForbiddenError, UserInputError } from '@redwoodjs/graphql-server'
 
-import { audit, requireSuperuser } from 'src/lib/authz'
+import { audit, IN_ORG, requireSuperuser } from 'src/lib/authz'
 import { db } from 'src/lib/db'
 import { deleteReceiptObject } from 'src/services/receipts/receipts'
 
@@ -63,12 +63,10 @@ export const managedOrganizations: QueryResolvers['managedOrganizations'] =
 
     return Promise.all(
       organizations.map(async ({ _count, ...organization }) => {
-        const inOrg = {
-          User: { Membership: { some: { organizationId: organization.id } } },
-        }
+        // Counted by where the record was filed, not by who filed it: a user can be in several organizations
         const [tripCount, expenseCount] = await Promise.all([
-          db.trip.count({ where: inOrg }),
-          db.expense.count({ where: inOrg }),
+          db.trip.count({ where: IN_ORG.trip(organization.id) }),
+          db.expense.count({ where: IN_ORG.expense(organization.id) }),
         ])
         return {
           ...organization,
