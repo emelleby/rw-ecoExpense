@@ -1,5 +1,5 @@
 import { useApolloClient } from '@apollo/client'
-import { Check, ChevronsUpDown, Plus, Search, X } from 'lucide-react'
+import { Building2, Check, ChevronsUpDown, Plus, Search, X } from 'lucide-react'
 
 import { navigate, routes } from '@redwoodjs/router'
 import { useMutation, useQuery } from '@redwoodjs/web'
@@ -14,7 +14,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from 'src/components/ui/DropdownMenu'
-import { SidebarMenuButton } from 'src/components/ui/Sidebar'
+import { SidebarMenuButton, useSidebar } from 'src/components/ui/Sidebar'
 
 export const MY_MEMBERSHIPS = gql`
   query MyMembershipsQuery {
@@ -43,6 +43,7 @@ const CANCEL_JOIN_REQUEST = gql`
 
 const OrganizationSwitcher = () => {
   const { currentUser, reauthenticate } = useAuth()
+  const { isMobile } = useSidebar()
   const client = useApolloClient()
   const { data } = useQuery(MY_MEMBERSHIPS)
   const [switchOrganization] = useMutation(SWITCH_ORGANIZATION)
@@ -81,15 +82,36 @@ const OrganizationSwitcher = () => {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <SidebarMenuButton className="justify-between">
-          <span className="truncate">
-            {current?.organization.name ?? 'Organization'}
-          </span>
-          <ChevronsUpDown className="size-4 opacity-50" />
+        <SidebarMenuButton
+          size="lg"
+          tooltip={current?.organization.name ?? 'Organization'}
+          className="border border-sidebar-border bg-background shadow-sm hover:bg-sidebar-accent data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:shadow-none"
+        >
+          <div className="flex aspect-square size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+            <Building2 className="size-4" />
+          </div>
+          <div className="grid flex-1 text-left text-sm leading-tight">
+            <span className="truncate font-semibold">
+              {current?.organization.name ?? 'Select organization'}
+            </span>
+            <span className="truncate text-xs capitalize text-muted-foreground">
+              {current
+                ? (current.role?.toLowerCase() ?? 'Member')
+                : 'No active organization'}
+            </span>
+          </div>
+          <ChevronsUpDown className="ml-auto size-4 opacity-60" />
         </SidebarMenuButton>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="min-w-56">
-        <DropdownMenuLabel>Organizations</DropdownMenuLabel>
+      <DropdownMenuContent
+        align="start"
+        side={isMobile ? 'bottom' : 'right'}
+        sideOffset={4}
+        className="w-[--radix-dropdown-menu-trigger-width] min-w-56 rounded-lg"
+      >
+        <DropdownMenuLabel className="text-xs text-muted-foreground">
+          Organizations
+        </DropdownMenuLabel>
         {active.map((m) => (
           <DropdownMenuItem
             key={m.organization.id}

@@ -1,14 +1,9 @@
-'use client'
+import { useClerk } from '@clerk/clerk-react'
+import { ChevronsUpDown, LogOut, Settings, UserCircle } from 'lucide-react'
 
-import {
-  BadgeCheck,
-  Bell,
-  ChevronsUpDown,
-  CreditCard,
-  LogOut,
-  Sparkles,
-} from 'lucide-react'
+import { navigate, routes } from '@redwoodjs/router'
 
+import { useAuth } from 'src/auth'
 import { Avatar, AvatarFallback, AvatarImage } from 'src/components/ui/Avatar'
 import {
   DropdownMenu,
@@ -26,16 +21,52 @@ import {
   useSidebar,
 } from 'src/components/ui/Sidebar'
 
-export function NavUser({
-  user,
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0].toUpperCase())
+    .join('') || '?'
+
+const UserIdentity = ({
+  name,
+  email,
+  avatar,
 }: {
-  user: {
-    name: string
-    email: string
-    avatar: string
+  name: string
+  email: string
+  avatar?: string
+}) => (
+  <>
+    <Avatar className="h-8 w-8 rounded-lg">
+      <AvatarImage src={avatar} alt={name} />
+      <AvatarFallback className="rounded-lg">{initials(name)}</AvatarFallback>
+    </Avatar>
+    <div className="grid flex-1 text-left text-sm leading-tight">
+      <span className="truncate font-semibold">{name}</span>
+      <span className="truncate text-xs text-muted-foreground">{email}</span>
+    </div>
+  </>
+)
+
+export function NavUser() {
+  const { isMobile, setOpenMobile } = useSidebar()
+  const { userMetadata, logOut } = useAuth()
+  const { openUserProfile } = useClerk()
+
+  const fullName = [userMetadata?.firstName, userMetadata?.lastName]
+    .filter(Boolean)
+    .join(' ')
+  const email =
+    userMetadata?.primaryEmailAddress?.emailAddress ??
+    userMetadata?.emailAddresses?.[0]?.emailAddress ??
+    ''
+  const user = {
+    name: fullName || userMetadata?.username || email.split('@')[0] || 'User',
+    email,
+    avatar: userMetadata?.imageUrl,
   }
-}) {
-  const { isMobile } = useSidebar()
 
   return (
     <SidebarMenu>
@@ -44,16 +75,10 @@ export function NavUser({
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton
               size="lg"
+              tooltip={user.name}
               className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
             >
-              <Avatar className="h-8 w-8 rounded-lg">
-                <AvatarImage src={user.avatar} alt={user.name} />
-                <AvatarFallback className="rounded-lg">CN</AvatarFallback>
-              </Avatar>
-              <div className="grid flex-1 text-left text-sm leading-tight">
-                <span className="truncate font-semibold">{user.name}</span>
-                <span className="truncate text-xs">{user.email}</span>
-              </div>
+              <UserIdentity {...user} />
               <ChevronsUpDown className="ml-auto size-4" />
             </SidebarMenuButton>
           </DropdownMenuTrigger>
@@ -65,40 +90,27 @@ export function NavUser({
           >
             <DropdownMenuLabel className="p-0 font-normal">
               <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
-                <Avatar className="h-8 w-8 rounded-lg">
-                  <AvatarImage src={user.avatar} alt={user.name} />
-                  <AvatarFallback className="rounded-lg">CN</AvatarFallback>
-                </Avatar>
-                <div className="grid flex-1 text-left text-sm leading-tight">
-                  <span className="truncate font-semibold">{user.name}</span>
-                  <span className="truncate text-xs">{user.email}</span>
-                </div>
+                <UserIdentity {...user} />
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuItem>
-                <Sparkles />
-                Upgrade to Pro
+              <DropdownMenuItem
+                onSelect={() => {
+                  setOpenMobile(false)
+                  navigate(routes.profile())
+                }}
+              >
+                <UserCircle />
+                Profile
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => openUserProfile()}>
+                <Settings />
+                Manage account
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuItem>
-                <BadgeCheck />
-                Account
-              </DropdownMenuItem>
-              <DropdownMenuItem>
-                <CreditCard />
-                Billing
-              </DropdownMenuItem>
-              <DropdownMenuItem>
-                <Bell />
-                Notifications
-              </DropdownMenuItem>
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => logOut()}>
               <LogOut />
               Log out
             </DropdownMenuItem>
