@@ -27,7 +27,6 @@ export const QUERY: TypedDocumentNode<FindExpenses, FindExpensesVariables> =
         fuelType
         fuelAmountLiters
         sectorId
-        supplierId
         tripId
         trip {
           id

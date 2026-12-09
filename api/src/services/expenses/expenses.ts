@@ -234,9 +234,6 @@ export const Expense: ExpenseRelationResolvers = {
   Sector: (_obj, { root }) => {
     return db.expense.findUnique({ where: { id: root?.id } }).Sector()
   },
-  supplier: (_obj, { root }) => {
-    return db.expense.findUnique({ where: { id: root?.id } }).Supplier()
-  },
   trip: (_obj, { root }) => {
     return db.expense.findUnique({ where: { id: root?.id } }).Trip()
   },

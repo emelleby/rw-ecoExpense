@@ -383,7 +383,6 @@ export const FuelExpense: FC<FuelExpenseProps> = ({
           </Label>
           <TextField
             name="merchant"
-            //defaultValue={expense?.supplier}
             className="rw-input"
             errorClassName="rw-input rw-input-error"
             validation={{ valueAsNumber: false }}

@@ -138,7 +138,4 @@ export const Organization: OrganizationRelationResolvers = {
       where: { Membership: { some: { organizationId: root?.id } } },
     })
   },
-  suppliers: (_obj, { root }) => {
-    return db.organization.findUnique({ where: { id: root?.id } }).Supplier()
-  },
 }
