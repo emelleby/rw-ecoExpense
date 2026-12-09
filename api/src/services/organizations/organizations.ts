@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client'
 
-import { UserInputError } from '@redwoodjs/graphql-server'
+import { ForbiddenError, UserInputError } from '@redwoodjs/graphql-server'
 
 import type {
   QueryResolvers,
@@ -8,6 +8,7 @@ import type {
   OrganizationRelationResolvers,
 } from 'types/graphql'
 
+import { audit, me, requireSuperuser } from 'src/lib/authz'
 import { db } from 'src/lib/db'
 
 const uniqueConstraintMessage = (target: unknown): string => {
@@ -35,15 +36,20 @@ export const organizations: QueryResolvers['organizations'] = () => {
   return db.organization.findMany()
 }
 
-export const organization: QueryResolvers['organization'] = ({ id }) => {
-  return db.organization.findUnique({
-    where: { id },
-  })
+export const organization: QueryResolvers['organization'] = async ({ id }) => {
+  const u = me()
+  const org = await db.organization.findUnique({ where: { id } })
+  if (!org || (!u.isSuperuser && id !== u.organizationId)) {
+    throw new ForbiddenError('Not found')
+  }
+  return org
 }
 
-export const createOrganization: MutationResolvers['createOrganization'] = ({
+export const createOrganization: MutationResolvers['createOrganization'] = async ({
   input,
 }) => {
+  requireSuperuser()
+
   return db.organization
     .create({
       data: input,
@@ -51,10 +57,12 @@ export const createOrganization: MutationResolvers['createOrganization'] = ({
     .catch(handleUniqueConstraintError)
 }
 
-export const updateOrganization: MutationResolvers['updateOrganization'] = ({
+export const updateOrganization: MutationResolvers['updateOrganization'] = async ({
   id,
   input,
 }) => {
+  requireSuperuser()
+
   return db.organization
     .update({
       data: input,
@@ -63,16 +71,24 @@ export const updateOrganization: MutationResolvers['updateOrganization'] = ({
     .catch(handleUniqueConstraintError)
 }
 
-export const deleteOrganization: MutationResolvers['deleteOrganization'] = ({
-  id,
-}) => {
-  return db.organization.delete({
-    where: { id },
-  })
-}
+export const deleteOrganization: MutationResolvers['deleteOrganization'] =
+  async ({ id }) => {
+    requireSuperuser()
+
+    const deleted = await db.organization.delete({ where: { id } })
+    await audit('organization.delete', 'Organization', id, { name: deleted.name })
+    return deleted
+  }
 
 export const Organization: OrganizationRelationResolvers = {
+  // Members of an organization are visible to its admins and to superusers only.
   users: (_obj, { root }) => {
+    const u = context.currentUser
+    const isAdminHere =
+      u?.status === 'ACTIVE' && u.role === 'ADMIN' && u.organizationId === root?.id
+    if (!u?.isSuperuser && !isAdminHere) {
+      return []
+    }
     return db.organization.findUnique({ where: { id: root?.id } }).User()
   },
   suppliers: (_obj, { root }) => {

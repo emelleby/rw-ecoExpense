@@ -9,6 +9,21 @@ import {
 } from './expenseCategories'
 import type { StandardScenario } from './expenseCategories.scenarios'
 
+import { ForbiddenError } from '@redwoodjs/graphql-server'
+
+import { signInAs } from '../../lib/authz.testHelpers'
+
+// The generated write tests run as a superuser (platform admin).
+const asSuperuser = () =>
+  signInAs({
+    id: 1,
+    clerkId: 'clerk_superuser',
+    organizationId: 1,
+    role: 'MEMBER',
+    isSuperuser: true,
+    status: 'ACTIVE',
+  })
+
 // Generated boilerplate tests do not account for all circumstances
 // and can fail without adjustments, e.g. Float.
 //           Please refer to the RedwoodJS Testing Docs:
@@ -39,6 +54,7 @@ describe('expenseCategories', () => {
   )
 
   scenario('creates a expenseCategory', async () => {
+    asSuperuser()
     const result = await createExpenseCategory({
       input: { name: 'String3819123', norName: 'Nor3819123' },
     })
@@ -47,6 +63,7 @@ describe('expenseCategories', () => {
   })
 
   scenario('updates a expenseCategory', async (scenario: StandardScenario) => {
+    asSuperuser()
     const original = (await expenseCategory({
       id: scenario.expenseCategory.one.id,
     })) as ExpenseCategory
@@ -59,6 +76,7 @@ describe('expenseCategories', () => {
   })
 
   scenario('deletes a expenseCategory', async (scenario: StandardScenario) => {
+    asSuperuser()
     const original = (await deleteExpenseCategory({
       id: scenario.expenseCategory.one.id,
     })) as ExpenseCategory
@@ -66,4 +84,24 @@ describe('expenseCategories', () => {
 
     expect(result).toEqual(null)
   })
+})
+
+describe('access', () => {
+  scenario('authz', 'an admin cannot change expense categories', async (s) => {
+    signInAs(s.user.adminA)
+    const travel = s.expenseCategory.travel
+
+    await expect(
+      createExpenseCategory({ input: { name: 'Mine', norName: 'Min' } })
+    ).rejects.toThrow(ForbiddenError)
+    await expect(
+      updateExpenseCategory({ id: travel.id, input: { name: 'Hacked' } })
+    ).rejects.toThrow(ForbiddenError)
+    await expect(deleteExpenseCategory({ id: travel.id })).rejects.toThrow(
+      ForbiddenError
+    )
+    expect((await expenseCategory({ id: travel.id })).name).toEqual('Travel')
+  })
+
+  // <slices>
 })

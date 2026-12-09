@@ -4,43 +4,44 @@ import type {
   RateRelationResolvers,
 } from 'types/graphql'
 
+import {
+  assertCustomerInMyOrg,
+  assertRateInMyOrg,
+  ratesInMyOrg,
+} from 'src/lib/authz'
 import { db } from 'src/lib/db'
 
 export const rates: QueryResolvers['rates'] = () => {
-  return db.rate.findMany()
+  return db.rate.findMany({ where: ratesInMyOrg() })
 }
 
-export const ratesByCustomer: QueryResolvers['ratesByCustomer'] = ({
+export const ratesByCustomer: QueryResolvers['ratesByCustomer'] = async ({
   customerId,
 }) => {
-  return db.rate.findMany({
-    where: { customerId },
-  })
+  await assertCustomerInMyOrg(customerId)
+
+  return db.rate.findMany({ where: { customerId } })
 }
 
-export const rate: QueryResolvers['rate'] = ({ id }) => {
-  return db.rate.findUnique({
-    where: { id },
-  })
+export const rate: QueryResolvers['rate'] = ({ id }) => assertRateInMyOrg(id)
+
+export const createRate: MutationResolvers['createRate'] = async ({ input }) => {
+  await assertCustomerInMyOrg(input.customerId)
+
+  return db.rate.create({ data: input })
 }
 
-export const createRate: MutationResolvers['createRate'] = ({ input }) => {
-  return db.rate.create({
-    data: input,
-  })
+export const updateRate: MutationResolvers['updateRate'] = async ({ id, input }) => {
+  await assertRateInMyOrg(id)
+  if (input.customerId) await assertCustomerInMyOrg(input.customerId)
+
+  return db.rate.update({ data: input, where: { id } })
 }
 
-export const updateRate: MutationResolvers['updateRate'] = ({ id, input }) => {
-  return db.rate.update({
-    data: input,
-    where: { id },
-  })
-}
+export const deleteRate: MutationResolvers['deleteRate'] = async ({ id }) => {
+  await assertRateInMyOrg(id)
 
-export const deleteRate: MutationResolvers['deleteRate'] = ({ id }) => {
-  return db.rate.delete({
-    where: { id },
-  })
+  return db.rate.delete({ where: { id } })
 }
 
 export const Rate: RateRelationResolvers = {

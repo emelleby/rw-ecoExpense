@@ -33,7 +33,6 @@ export const schema = gql`
 
   type Mutation {
     createReceipt(input: ReceiptInput!): Receipt! @requireAuth
-    updateReceipt(id: Int!, input: ReceiptInput!): Receipt! @requireAuth
     deleteReceipt(id: Int!, url: String!): DeleteReceiptResult! @requireAuth
     createUploadUrl(contentType: String!): UploadUrlResult! @requireAuth
   }

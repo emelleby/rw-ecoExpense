@@ -1,18 +1,19 @@
-import { ReimbursementStatus } from '@prisma/client'
 import type {
   QueryResolvers,
   MutationResolvers,
   ExpenseRelationResolvers,
 } from 'types/graphql'
 
-// Define the interface with __typename to match GraphQL union type resolution
-interface ExpenseValidationError {
-  __typename: 'ExpenseValidationError'
-  message: string
-}
+import { ForbiddenError } from '@redwoodjs/graphql-server'
 
-import { context } from '@redwoodjs/graphql-server'
-
+import {
+  assertExpenseEditable,
+  assertProjectInMyOrg,
+  assertExpenseReadable,
+  assertTripEditable,
+  me,
+  writableByMe,
+} from 'src/lib/authz'
 import { getConversionRate } from 'src/lib/currency'
 import { db } from 'src/lib/db'
 import { logger } from 'src/lib/logger'
@@ -20,32 +21,6 @@ import {
   deleteReceiptObject,
   finalizePendingReceipt,
 } from 'src/services/receipts/receipts'
-import { assertTripOwner } from 'src/services/trips/trips'
-
-const validateTripStatus = async (
-  tripId: number
-): Promise<ExpenseValidationError | null> => {
-  const trip = await db.trip.findUnique({
-    where: { id: tripId },
-    select: { reimbursementStatus: true },
-  })
-
-  if (!trip) {
-    throw new Error('Trip not found')
-  }
-
-  if (
-    trip.reimbursementStatus === ReimbursementStatus.PENDING ||
-    trip.reimbursementStatus === ReimbursementStatus.REIMBURSED
-  ) {
-    return {
-      __typename: 'ExpenseValidationError',
-      message: `Cannot modify expenses for trips that are ${trip.reimbursementStatus.toLowerCase()}`,
-    }
-  }
-
-  return null
-}
 
 /**
  * Convert an expense into the secondary (reimbursement) currency configured on
@@ -93,15 +68,32 @@ const secondaryCurrencyFields = async (
     secondaryAmount: Number((Number(amount) * rate).toFixed(2)),
   }
 }
-// import { context } from '@redwoodjs/graphql-server'
+
+/**
+ * A receipt URL sent by the client is stored only if it is a fresh upload (moved out of
+ * `receipts/pending/` here) or the file this expense already has. Anything else could be
+ * another user's file, which deleting the expense would then remove.
+ */
+const receiptWithStoredUrl = async <T extends { url: string }>(
+  receipt: T,
+  expenseId?: number
+) => {
+  // ponytail: finalizePendingReceipt returns the URL unchanged unless it was a real pending upload
+  const url = await finalizePendingReceipt(receipt.url)
+  if (url !== receipt.url) return { ...receipt, url }
+
+  const current = expenseId
+    ? await db.receipt.findUnique({ where: { expenseId } })
+    : null
+  if (current?.url !== receipt.url) {
+    throw new ForbiddenError('Upload the receipt again')
+  }
+  return receipt
+}
 
 export const expenses: QueryResolvers['expenses'] = () => {
-  const currentUser = context.currentUser
-
   return db.expense.findMany({
-    where: {
-      userId: currentUser.dbUserId,
-    },
+    where: writableByMe('expense'),
     include: {
       Receipt: true,
       Trip: true, // Include the Trip relation
@@ -109,29 +101,19 @@ export const expenses: QueryResolvers['expenses'] = () => {
   })
 }
 
-export const expense: QueryResolvers['expense'] = ({ id }) => {
-  return db.expense.findUnique({
-    where: { id, userId: context.currentUser.dbUserId as number },
-    include: {
-      Receipt: true,
-      Trip: true, // Include the Trip relation
-    },
-  })
-}
+export const expense: QueryResolvers['expense'] = ({ id }) =>
+  assertExpenseReadable(id)
 
 export const createExpense: MutationResolvers['createExpense'] = async ({
   input,
 }) => {
-  const currentUser = context.currentUser
-
   const { receipt, ...expenseData } = input
-  await assertTripOwner(expenseData.tripId)
+  await assertTripEditable(expenseData.tripId)
+  if (expenseData.projectId) await assertProjectInMyOrg(expenseData.projectId)
 
   // Move freshly uploaded receipts out of the pending prefix (orphan
   // cleanup) and store the permanent URL
-  const receiptData = receipt
-    ? { ...receipt, url: await finalizePendingReceipt(receipt.url) }
-    : undefined
+  const receiptData = receipt ? await receiptWithStoredUrl(receipt) : undefined
 
   const data = {
     ...expenseData,
@@ -141,7 +123,7 @@ export const createExpense: MutationResolvers['createExpense'] = async ({
       expenseData.currency,
       expenseData.date
     )),
-    userId: currentUser.dbUserId,
+    userId: me().dbUserId,
     Receipt: receiptData
       ? {
           create: receiptData, // Use `create` for nested writes
@@ -169,28 +151,15 @@ export const updateExpense: MutationResolvers['updateExpense'] = async ({
   id,
   input,
 }) => {
-  const expense = await db.expense.findUnique({
-    where: { id },
-    // amount/currency/date are needed to re-convert on a partial update
-    select: { tripId: true, amount: true, currency: true, date: true },
-  })
-
-  if (!expense) {
-    throw new Error('Expense not found')
-  }
-
-  await assertTripOwner(expense.tripId)
-
-  const validationError = await validateTripStatus(expense.tripId)
-  if (validationError) {
-    return validationError
-  }
+  // amount/currency/date are needed to re-convert on a partial update
+  const expense = await assertExpenseEditable(id)
 
   const { receipt, ...expenseData } = input
-  if (expenseData.tripId) await assertTripOwner(expenseData.tripId)
+  if (expenseData.tripId) await assertTripEditable(expenseData.tripId)
+  if (expenseData.projectId) await assertProjectInMyOrg(expenseData.projectId)
 
   const receiptData = receipt
-    ? { ...receipt, url: await finalizePendingReceipt(receipt.url) }
+    ? await receiptWithStoredUrl(receipt, id)
     : undefined
 
   // Fall back to the stored values on a partial update; an expense moved
@@ -227,21 +196,7 @@ export const updateExpense: MutationResolvers['updateExpense'] = async ({
 export const deleteExpense: MutationResolvers['deleteExpense'] = async ({
   id,
 }) => {
-  const expense = await db.expense.findUnique({
-    where: { id },
-    select: { tripId: true },
-  })
-
-  if (!expense) {
-    throw new Error('Expense not found')
-  }
-
-  await assertTripOwner(expense.tripId)
-
-  const validationError = await validateTripStatus(expense.tripId)
-  if (validationError) {
-    return validationError
-  }
+  await assertExpenseEditable(id)
 
   // Delete the stored receipt objects before removing the rows
   const receipts = await db.receipt.findMany({
