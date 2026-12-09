@@ -11,6 +11,7 @@ import {
   assertTripEditable,
   assertTripReadable,
   me,
+  readableByMe,
   writableByMe,
 } from 'src/lib/authz'
 import { db } from 'src/lib/db'
@@ -338,7 +339,9 @@ export const Trip: TripRelationResolvers = {
     return db.trip.findUnique({ where: { id: root?.id } }).User()
   },
   expenses: (_obj, { root }) => {
-    return db.trip.findUnique({ where: { id: root?.id } }).Expense()
+    return db.trip
+      .findUnique({ where: { id: root?.id } })
+      .Expense({ where: readableByMe('expense') })
   },
   project: (_obj, { root }) => {
     return db.trip.findUnique({ where: { id: root?.id } }).Project()

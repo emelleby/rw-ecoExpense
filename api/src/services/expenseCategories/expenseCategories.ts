@@ -1,7 +1,6 @@
 import type {
   QueryResolvers,
   MutationResolvers,
-  ExpenseCategoryRelationResolvers,
 } from 'types/graphql'
 
 import { requireSuperuser } from 'src/lib/authz'
@@ -44,9 +43,3 @@ export const deleteExpenseCategory: MutationResolvers['deleteExpenseCategory'] =
       where: { id },
     })
   }
-
-export const ExpenseCategory: ExpenseCategoryRelationResolvers = {
-  expenses: (_obj, { root }) => {
-    return db.expenseCategory.findUnique({ where: { id: root?.id } }).expenses()
-  },
-}

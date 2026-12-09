@@ -1,7 +1,6 @@
 import type {
   QueryResolvers,
   MutationResolvers,
-  SectorRelationResolvers,
 } from 'types/graphql'
 
 import { requireSuperuser } from 'src/lib/authz'
@@ -43,10 +42,4 @@ export const deleteSector: MutationResolvers['deleteSector'] = async ({ id }) =>
   return db.sector.delete({
     where: { id },
   })
-}
-
-export const Sector: SectorRelationResolvers = {
-  expenses: (_obj, { root }) => {
-    return db.sector.findUnique({ where: { id: root?.id } }).Expense()
-  },
 }
