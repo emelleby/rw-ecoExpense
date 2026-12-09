@@ -4,6 +4,7 @@ import { AuthenticationError, ForbiddenError } from '@redwoodjs/graphql-server'
 
 import { db } from 'src/lib/db'
 import { logger } from 'src/lib/logger'
+import { OLDEST_FIRST, usableMembership } from 'src/lib/memberships'
 
 /**
  * getCurrentUser returns the user information.
@@ -55,21 +56,14 @@ export const getCurrentUser = async (
       activeOrganizationId: true,
       Membership: {
         select: { organizationId: true, role: true, status: true },
-        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        orderBy: OLDEST_FIRST,
       },
     },
   })
 
-  // The active organization (docs/auth-hardening-plan.md §7b, rules 4 and 5). The stored one if it is still an
-  // ACTIVE membership, else the oldest one where they are admin, else the oldest active one. Nothing is written here.
-  // ponytail: "oldest admin membership" stands in for "the organization they created"; add Organization.createdById
-  // if those ever differ in practice
+  // The active organization (docs/auth-hardening-plan.md §7b, rules 4 and 5). Nothing is written here.
   const memberships = dbUser?.Membership ?? []
-  const active = memberships.filter((m) => m.status === 'ACTIVE')
-  const membership =
-    active.find((m) => m.organizationId === dbUser.activeOrganizationId) ??
-    active.find((m) => m.role === 'ADMIN') ??
-    active[0]
+  const membership = usableMembership(memberships, dbUser?.activeOrganizationId)
 
   // Roles come from the database ('admin' | 'member' | 'superuser'); only active members get any
   const roles: string[] = []

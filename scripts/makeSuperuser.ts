@@ -2,6 +2,7 @@
 //
 //   yarn rw exec makeSuperuser --email someone@example.com
 import { db } from 'api/src/lib/db'
+import { OLDEST_FIRST } from 'api/src/lib/memberships'
 
 export default async ({ args }: { args: { email?: string } }) => {
   await db.$transaction(async (tx) => {
@@ -9,7 +10,7 @@ export default async ({ args }: { args: { email?: string } }) => {
     const user = await tx.user.update({
       where: { email: args.email },
       data: { isSuperuser: true },
-      include: { Membership: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } },
+      include: { Membership: { orderBy: OLDEST_FIRST } },
     })
     // Superuser roles come with an active membership: activate the oldest one if none is active
     const [oldest] = user.Membership

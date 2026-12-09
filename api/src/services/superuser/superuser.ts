@@ -5,6 +5,7 @@ import { ForbiddenError, UserInputError } from '@redwoodjs/graphql-server'
 
 import { audit, IN_ORG, requireSuperuser } from 'src/lib/authz'
 import { db } from 'src/lib/db'
+import { OLDEST_FIRST } from 'src/lib/memberships'
 import { deleteReceiptObject } from 'src/services/receipts/receipts'
 
 // Superuser tools for cleaning up test data. Deletes are hard and cascade:
@@ -21,7 +22,7 @@ const userSelect = {
   lastName: true,
   isSuperuser: true,
   Membership: {
-    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    orderBy: OLDEST_FIRST,
     include: { Organization: { select: { name: true } } },
   },
   _count: { select: { Trip: true, Expense: true } },
@@ -94,7 +95,7 @@ export const manageUser: MutationResolvers['manageUser'] = async ({
   const { role, status, organizationId, ...profile } = input
   const memberships = await db.membership.findMany({
     where: { userId: id },
-    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    orderBy: OLDEST_FIRST,
   })
   const target =
     memberships.find((m) => m.organizationId === organizationId) ??

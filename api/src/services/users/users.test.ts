@@ -2,6 +2,8 @@ import type { User } from '@prisma/client'
 
 import { ForbiddenError } from '@redwoodjs/graphql-server'
 
+import { db } from 'src/lib/db'
+
 import { seenAs, signInAs } from '../../lib/authz.testHelpers'
 import {
   myMemberships,
@@ -245,6 +247,18 @@ describe('access', () => {
     await expect(
       updateUser({ id: s.user.pendingA.id, input: { email: 'taken@example.com' } })
     ).rejects.toThrow(ForbiddenError)
+  })
+
+  scenario('authz', 'approving a join request does not move a user whose fallback organization is usable', async (s) => {
+    // memberB has no stored active organization, so works in B by fallback
+    await db.user.update({ where: { id: s.user.memberB.id }, data: { activeOrganizationId: null } })
+    signInAs(s.user.memberB)
+    await requestToJoinOrganization({ organizationId: s.organization.A.id })
+
+    signInAs(s.user.adminA)
+    await updateUserStatus({ id: s.user.memberB.id })
+
+    expect((await seenAs('clerk_memberB')).organizationId).toEqual(s.organization.B.id)
   })
 
   // <slices>

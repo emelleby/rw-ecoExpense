@@ -1,6 +1,7 @@
 import { getCurrentUser } from 'src/lib/auth'
+import { usableMembership } from 'src/lib/memberships'
 
-// Signs in a scenario user the way getCurrentUser would see them (membership from the database).
+// Signs in a scenario user the way getCurrentUser would see them (same membership rules).
 // Pass an organization id to act in another of their memberships.
 export const signInAs = (
   u: {
@@ -14,20 +15,23 @@ export const signInAs = (
       status: 'PENDING' | 'ACTIVE' | 'INACTIVE'
     }[]
   },
-  organizationId = u.activeOrganizationId ?? u.Membership[0]?.organizationId
+  organizationId = u.activeOrganizationId
 ) => {
-  const m = u.Membership.find((m) => m.organizationId === organizationId)
+  const m = usableMembership(u.Membership, organizationId)
   return mockCurrentUser({
     id: u.clerkId,
     dbUserId: u.id,
     organizationId: m?.organizationId ?? null,
     role: m?.role ?? null,
     isSuperuser: u.isSuperuser,
-    status: m?.status ?? null,
-    roles:
-      m?.status === 'ACTIVE'
-        ? [m.role?.toLowerCase(), u.isSuperuser && 'superuser'].filter(Boolean)
-        : [],
+    status: m
+      ? 'ACTIVE'
+      : u.Membership.some((m) => m.status === 'PENDING')
+        ? 'PENDING'
+        : null,
+    roles: m
+      ? [m.role?.toLowerCase(), u.isSuperuser && 'superuser'].filter(Boolean)
+      : [],
   })
 }
 

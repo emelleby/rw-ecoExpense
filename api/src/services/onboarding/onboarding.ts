@@ -4,6 +4,7 @@ import type { QueryResolvers, MutationResolvers } from 'types/graphql'
 import { ForbiddenError } from '@redwoodjs/graphql-server'
 
 import { db } from 'src/lib/db'
+import { activeIn, OLDEST_FIRST } from 'src/lib/memberships'
 
 import { handleUniqueConstraintError } from '../organizations/organizations'
 
@@ -28,7 +29,7 @@ const membershipsOf = (clerkId: string) =>
   db.membership.findMany({
     where: { User: { clerkId } },
     include: { Organization: true },
-    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    orderBy: OLDEST_FIRST,
   })
 
 const toMembership = (m: Awaited<ReturnType<typeof membershipsOf>>[number]) => ({
@@ -78,19 +79,29 @@ export const onboardCreateOrganization: MutationResolvers['onboardCreateOrganiza
 export const requestToJoinOrganization: MutationResolvers['requestToJoinOrganization'] =
   async ({ organizationId }) => {
     const clerkId = clerkIdOf()
-    // Any membership there already (waiting, active or deactivated) settles it
-    if ((await membershipsOf(clerkId)).some((m) => m.organizationId === organizationId)) {
-      throw new ForbiddenError('You already have a membership in this organization')
+    const requested = async () =>
+      (await membershipsOf(clerkId)).find(
+        (m) => m.organizationId === organizationId
+      )
+
+    // Any membership there already (waiting, active or deactivated) settles it. The unique index says so, also when
+    // the request is sent twice at once
+    try {
+      await addMembership(db, clerkId, { organizationId })
+    } catch (error) {
+      if (error.code !== 'P2002' || !(await requested())) throw error
+      throw new ForbiddenError(
+        'You already have a membership in this organization'
+      )
     }
-    await addMembership(db, clerkId, { organizationId })
-    const memberships = await membershipsOf(clerkId)
-    return toMembership(memberships.find((m) => m.organizationId === organizationId))
+    return toMembership(await requested())
   }
 
 export const switchOrganization: MutationResolvers['switchOrganization'] =
   async ({ organizationId }) => {
-    const membership = (await membershipsOf(clerkIdOf())).find(
-      (m) => m.organizationId === organizationId && m.status === 'ACTIVE'
+    const membership = activeIn(
+      await membershipsOf(clerkIdOf()),
+      organizationId
     )
     if (!membership) {
       throw new ForbiddenError('You are not an active member of that organization')

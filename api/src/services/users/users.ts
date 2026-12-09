@@ -9,6 +9,7 @@ import { ForbiddenError } from '@redwoodjs/graphql-server'
 import { hasRole } from 'src/lib/auth'
 import { isOrgAdmin, readableByMe } from 'src/lib/authz'
 import { db } from 'src/lib/db'
+import { OLDEST_FIRST, usableMembership } from 'src/lib/memberships'
 
 /** The user's membership (any status) in an organization, or null. */
 const membershipIn = async (userId: number, organizationId?: number | null) =>
@@ -99,30 +100,26 @@ export const updateUserStatus: MutationResolvers['updateUserStatus'] = async ({
   const membership = allowed && (await membershipIn(id, organizationId))
   if (!membership) throw new ForbiddenError("You don't have access to this user")
 
+  // Rule 3 (§7b): approval must not move someone mid-work, so note where they work before it
+  const before = await db.user.findUnique({
+    where: { id },
+    include: { Membership: { orderBy: OLDEST_FIRST } },
+  })
+  const working = usableMembership(before.Membership, before.activeOrganizationId)
+
   // Join requests carry no role; approval makes them a member, an existing role is kept
   await db.membership.update({
     data: { status: 'ACTIVE', role: membership.role ?? 'MEMBER' },
     where: { id: membership.id },
   })
 
-  // Rule 3 (§7b): it becomes their active organization only if they have no usable one
-  const target = await db.user.findUnique({ where: { id } })
-  const usable =
-    target.activeOrganizationId &&
-    target.activeOrganizationId !== membership.organizationId &&
-    (await db.membership.findFirst({
-      where: {
-        userId: id,
-        organizationId: target.activeOrganizationId,
-        status: 'ACTIVE',
-      },
-    }))
-  const user = usable
-    ? target
-    : await db.user.update({
-        data: { activeOrganizationId: membership.organizationId },
-        where: { id },
-      })
+  const user = await db.user.update({
+    data: {
+      activeOrganizationId:
+        working?.organizationId ?? membership.organizationId,
+    },
+    where: { id },
+  })
   return { ...user, viewedOrganizationId: membership.organizationId }
 }
 
