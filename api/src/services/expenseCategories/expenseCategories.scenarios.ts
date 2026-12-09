@@ -9,3 +9,5 @@ export const standard = defineScenario<Prisma.ExpenseCategoryCreateArgs>({
 })
 
 export type StandardScenario = ScenarioData<ExpenseCategory, 'expenseCategory'>
+
+export { authz } from '../../lib/authz.scenarios'

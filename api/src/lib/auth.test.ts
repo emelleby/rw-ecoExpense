@@ -1,4 +1,7 @@
+import { manageUser } from 'src/services/superuser/superuser'
+
 import { getCurrentUser } from './auth'
+import { signInAs } from './authz.testHelpers'
 
 const currentUserFor = (clerkId: string, claims: object = {}) =>
   getCurrentUser(
@@ -87,7 +90,19 @@ describe('getCurrentUser', () => {
       metadata: { roles: ['member'] },
     })
 
-    expect(result).toMatchObject({ roles: [], status: 'INACTIVE' })
+    expect(result).toMatchObject({ roles: [], status: null, organizationId: null })
+  })
+
+  scenario('authz', 'a user whose active organization was deactivated falls back to the organization they created', async (s) => {
+    signInAs(s.user.superuser)
+    await manageUser({
+      id: s.user.multi.id,
+      input: { organizationId: s.organization.A.id, status: 'INACTIVE' },
+    })
+
+    const result = await currentUserFor('clerk_multi')
+
+    expect(result).toMatchObject({ organizationId: s.organization.B.id, roles: ['admin'] })
   })
 
   // <slices>

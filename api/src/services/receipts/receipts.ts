@@ -6,8 +6,9 @@ import type {
 } from 'types/graphql'
 import { v4 as uuidv4 } from 'uuid'
 
-import { ForbiddenError, SyntaxError } from '@redwoodjs/graphql-server'
+import { SyntaxError } from '@redwoodjs/graphql-server'
 
+import { assertExpenseEditable, me, readableByMe } from 'src/lib/authz'
 import { db } from 'src/lib/db'
 import { logger } from 'src/lib/logger'
 import { storage, bucketName } from 'src/lib/storage'
@@ -15,35 +16,27 @@ import { storage, bucketName } from 'src/lib/storage'
 const UPLOAD_URL_EXPIRY_MS = 15 * 60 * 1000
 
 export const receipts: QueryResolvers['receipts'] = () => {
-  return db.receipt.findMany({
-    where: { Expense: { userId: context.currentUser.dbUserId } },
-  })
+  return db.receipt.findMany({ where: { Expense: readableByMe('expense') } })
 }
 
 export const receipt: QueryResolvers['receipt'] = ({ id }) => {
-  return db.receipt.findUnique({
-    where: { id, Expense: { userId: context.currentUser.dbUserId } },
+  return db.receipt.findFirst({
+    where: { id, Expense: readableByMe('expense') },
   })
 }
 
-const assertExpenseOwner = async (expenseId: number) => {
-  const expense = await db.expense.findUnique({ where: { id: expenseId } })
-
-  if (!expense || expense.userId !== context.currentUser.dbUserId) {
-    throw new ForbiddenError('You do not own this expense')
-  }
-}
-
-const assertReceiptOwner = async (id: number) => {
+const assertReceiptEditable = async (id: number) => {
   const receipt = await db.receipt.findUnique({ where: { id } })
-  await assertExpenseOwner(receipt?.expenseId ?? 0)
+  await assertExpenseEditable(receipt?.expenseId ?? 0)
   return receipt
 }
 
 export const createReceipt: MutationResolvers['createReceipt'] = async ({
   input,
 }) => {
-  await assertExpenseOwner((input as { expenseId?: number }).expenseId ?? 0)
+  await assertExpenseEditable(
+    (input as { expenseId?: number }).expenseId ?? 0
+  )
 
   return db.receipt.create({
     data: input as Prisma.ReceiptUncheckedCreateInput,
@@ -53,6 +46,7 @@ export const createReceipt: MutationResolvers['createReceipt'] = async ({
 export const createUploadUrl: MutationResolvers['createUploadUrl'] = async ({
   contentType,
 }) => {
+  me()
   const isAllowed =
     contentType.startsWith('image/') || contentType === 'application/pdf'
   if (!isAllowed) {
@@ -185,7 +179,7 @@ export const deleteReceipt: MutationResolvers['deleteReceipt'] = async ({
     return { success: true }
   }
 
-  const stored = await assertReceiptOwner(id)
+  const stored = await assertReceiptEditable(id)
   await deleteReceiptObject(stored.url)
 
   const receipt = await db.receipt.delete({ where: { id } })

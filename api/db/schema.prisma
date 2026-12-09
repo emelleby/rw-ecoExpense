@@ -43,6 +43,12 @@ enum USER_ROLE {
   ADMIN
 }
 
+// An admin "deletes" an organization by deactivating it; a superuser purges it later.
+enum ORGANIZATION_STATUS {
+  ACTIVE
+  INACTIVE // deactivated by its admin, waiting for a superuser to delete it
+}
+
 // Enum for rate_type
 enum RATE_TYPE {
   HOURLY
@@ -72,12 +78,15 @@ model Organization {
   name        String       @unique @db.VarChar(100)
   description String?      @db.Text
   createdAt   DateTime     @default(now())
+  status        ORGANIZATION_STATUS @default(ACTIVE)
+  deactivatedAt DateTime?
   Project     Project[]
   User        User[]
   Product     Product[]
   Rates       Rate[]
   Customer    Customer[]
   Department  Department[]
+  Membership  Membership[]
 }
 
 model Department {
@@ -110,8 +119,11 @@ model User {
   homeLongitude  Float?
   workLatitude   Float?
   workLongitude  Float?
-  organizationId Int
-  Organization   Organization @relation(fields: [organizationId], references: [id])
+  // ponytail: organizationId/role/status are unread since Phase M (Membership); dropped in M3
+  organizationId Int?
+  Organization   Organization? @relation(fields: [organizationId], references: [id])
+  activeOrganizationId Int?
+  Membership     Membership[]
   Expense        Expense[]
   Trip           Trip[]
   Rates          Rate[]
@@ -120,6 +132,22 @@ model User {
   WorkReport     WorkReport[]
 
   @@index([username], name: "idx_user_username")
+}
+
+// A user's role and status in one organization (docs/auth-hardening-plan.md §7b)
+model Membership {
+  id             Int          @id @default(autoincrement())
+  userId         Int
+  User           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organizationId Int
+  Organization   Organization @relation(fields: [organizationId], references: [id])
+  role           USER_ROLE?
+  status         USER_STATUS  @default(PENDING)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([userId, organizationId])
+  @@index([organizationId, status])
 }
 
 // Customer model

@@ -83,7 +83,7 @@ export function ExpenseTable({
       toast.error(error.message)
     },
 
-    refetchQueries: [{ query: QUERY }],
+    refetchQueries: [QUERY], // refetch the open trip with its own $id
     awaitRefetchQueries: true,
   })
 

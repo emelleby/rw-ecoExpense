@@ -1,82 +1,48 @@
-// This is the component that is in the onboarding page
-import { useUser } from '@clerk/clerk-react'
-import type {
-  CreateOrganizationMutation,
-  CreateOrganizationInput,
-  CreateOrganizationMutationVariables,
-} from 'types/graphql'
+// Used by onboarding (creates the organization with you as its admin) and by the
+// superuser page /admin/organizations/new (creates the organization only).
+import { useApolloClient } from '@apollo/client'
+import type { CreateOrganizationInput } from 'types/graphql'
 
 import { navigate, routes } from '@redwoodjs/router'
 import { useMutation } from '@redwoodjs/web'
-import type { TypedDocumentNode } from '@redwoodjs/web'
 import { toast } from '@redwoodjs/web/toast'
 
+import { useAuth } from 'src/auth'
 import OrganizationForm from 'src/components/Organization/OrganizationForm'
 
-const CREATE_ORGANIZATION_MUTATION: TypedDocumentNode<
-  CreateOrganizationMutation,
-  CreateOrganizationMutationVariables
-> = gql`
+const CREATE_ORGANIZATION_MUTATION = gql`
   mutation CreateOrganizationMutation($input: CreateOrganizationInput!) {
     createOrganization(input: $input) {
       id
     }
   }
 `
-const UPDATE_USER_ROLE = gql`
-  mutation UpdateUserRole($id: String!, $role: String!, $organizationId: Int!) {
-    updateUserRole(id: $id, role: $role, organizationId: $organizationId) {
+const CREATE_MY_ORGANIZATION_MUTATION = gql`
+  mutation CreateMyOrganizationMutation($input: CreateOrganizationInput!) {
+    createMyOrganization(input: $input) {
       id
     }
   }
 `
-const CREATE_USER = gql`
-  mutation CreateUserAdmin($input: CreateUserInput!) {
-    createUser(input: $input) {
-      id
-      username
-      email
-      organizationId
-      status
-    }
-  }
-`
 
-const NewOrganization = () => {
-  const { user } = useUser()
-  const [createUserAdmin] = useMutation(CREATE_USER)
-  const [updateUserRole] = useMutation(UPDATE_USER_ROLE)
+const NewOrganization = ({ onboarding = false }: { onboarding?: boolean }) => {
+  const { reauthenticate } = useAuth()
+  const client = useApolloClient()
 
-  const [createOrganization, { loading, error }] = useMutation(
-    CREATE_ORGANIZATION_MUTATION,
+  const [create, { loading, error }] = useMutation(
+    onboarding ? CREATE_MY_ORGANIZATION_MUTATION : CREATE_ORGANIZATION_MUTATION,
     {
-      onCompleted: async (data) => {
-        // First create the user
-        await createUserAdmin({
-          variables: {
-            input: {
-              clerkId: user.id,
-              username: user.username,
-              firstName: user.firstName,
-              lastName: user.lastName,
-              email: user.primaryEmailAddress.emailAddress,
-              organizationId: data.createOrganization.id,
-              status: 'ACTIVE',
-            },
-          },
-        })
-
-        // Then update the role
-        await updateUserRole({
-          variables: {
-            id: user.id,
-            role: 'admin',
-            organizationId: data.createOrganization.id,
-          },
-        })
-        await user.reload()
+      onCompleted: async () => {
         toast.success('Organization created')
-        navigate(routes.homey())
+        if (onboarding) {
+          // Picks up the new admin role from the database
+          await reauthenticate()
+          // The new organization is now active: drop the old one's data
+          await client.resetStore()
+          navigate(routes.homey())
+        } else {
+          navigate(routes.organizations())
+        }
       },
       onError: (error) => {
         toast.error(error.message)
@@ -85,7 +51,7 @@ const NewOrganization = () => {
   )
 
   const onSave = (input: CreateOrganizationInput) => {
-    createOrganization({ variables: { input } })
+    create({ variables: { input } })
   }
 
   return (
