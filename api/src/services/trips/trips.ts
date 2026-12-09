@@ -11,6 +11,7 @@ import {
   assertTripEditable,
   assertTripReadable,
   me,
+  readableByMe,
   writableByMe,
 } from 'src/lib/authz'
 import { db } from 'src/lib/db'
@@ -39,10 +40,71 @@ export const tripsByUser: QueryResolvers['tripsByUser'] = ({ take }) => {
   })
 }
 
-export const sharedTripReport: QueryResolvers['sharedTripReport'] = ({
+// Public: built by hand from one select so nothing outside the report leaks.
+export const sharedTripReport: QueryResolvers['sharedTripReport'] = async ({
   token,
 }) => {
-  return db.trip.findUnique({ where: { shareToken: token } })
+  const trip = await db.trip.findUnique({
+    where: { shareToken: token },
+    select: {
+      name: true,
+      description: true,
+      startDate: true,
+      endDate: true,
+      approvedDate: true,
+      reimbursementStatus: true,
+      transactionId: true,
+      secondaryCurrency: true,
+      Project: { select: { name: true } },
+      User: {
+        select: {
+          firstName: true,
+          lastName: true,
+          email: true,
+          homeAddress: true,
+          workAddress: true,
+          bankAccount: true,
+          iban: true,
+          swiftBic: true,
+          internationalAccountName: true,
+          internationalBankAddress: true,
+        },
+      },
+      Expense: {
+        orderBy: { date: 'asc' },
+        select: {
+          date: true,
+          description: true,
+          merchant: true,
+          nokAmount: true,
+          secondaryAmount: true,
+          kwh: true,
+          scope1Co2Emissions: true,
+          scope2Co2Emissions: true,
+          scope3Co2Emissions: true,
+          category: { select: { name: true } },
+          Receipt: { select: { url: true } },
+        },
+      },
+    },
+  })
+  if (!trip) return null
+
+  const { Project, User, Expense, ...rest } = trip
+  return {
+    ...rest,
+    projectName: Project?.name ?? null,
+    owner: User,
+    expenses: Expense.map(({ category, Receipt, ...e }) => ({
+      ...e,
+      nokAmount: Number(e.nokAmount),
+      secondaryAmount: e.secondaryAmount == null ? null : Number(e.secondaryAmount),
+      totalCo2Emissions:
+        e.scope1Co2Emissions + e.scope2Co2Emissions + e.scope3Co2Emissions,
+      categoryName: category?.name ?? null,
+      receiptUrl: Receipt?.url ?? null,
+    })),
+  }
 }
 
 export const createTrip: MutationResolvers['createTrip'] = async ({
@@ -277,7 +339,9 @@ export const Trip: TripRelationResolvers = {
     return db.trip.findUnique({ where: { id: root?.id } }).User()
   },
   expenses: (_obj, { root }) => {
-    return db.trip.findUnique({ where: { id: root?.id } }).Expense()
+    return db.trip
+      .findUnique({ where: { id: root?.id } })
+      .Expense({ where: readableByMe('expense') })
   },
   project: (_obj, { root }) => {
     return db.trip.findUnique({ where: { id: root?.id } }).Project()

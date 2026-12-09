@@ -10,23 +10,29 @@ It is written so a developer who is new to the codebase can implement it in orde
 
 ## Start here (state on 2026-12-09)
 
-**Next task: start PR 2D (2.4b, then 2.5).** 2A and 2B are merged into `development` (PR #67). 2C is open as
-PR #68 (branch `auth-phase-2c`, pushed), waiting for the owner's browser check and merge. Before 2A reaches `master`,
-the owner runs the last backfill and the check query.
+**Next task: Phase M (section 7b), after #68 and #70 are merged.** 2A and 2B are merged into `development` (PR #67).
+2C is open as PR #68 (branch `auth-phase-2c`), waiting for the owner's browser check and merge. 2D is open as PR #70
+(branch `auth-phase-2d`, base `auth-phase-2c`; retarget to `development` once #68 is merged), browser-checked by the owner. Before 2A reaches `master`, the
+owner runs the last backfill and the check query.
 
-**Starting 2D**
+**2D notes**
 
-- Branch `auth-phase-2d` from `development` if #68 is merged, otherwise from `auth-phase-2c` (2D uses its helpers).
-- Helpers in `api/src/lib/authz.ts` today: `me`, `requireSuperuser`, `readableByMe` / `writableByMe` (models
-  `trip`, `expense`, `workEntry`), `assertTripReadable/Editable`, `assertExpenseReadable/Editable`,
-  `assertProjectInMyOrg`, `assertCustomerInMyOrg`, `ratesInMyOrg`, `assertRateInMyOrg`, `audit`. **`isOrgAdmin`
-  does not exist yet**: add it when the first 2.5 slice needs it (code in 2.3).
-- `IN_ORG.workEntry` goes through the rate, not the project or customer (see 2C notes below). Use
-  `readableByMe('workEntry')` for `Rate.workEntries`.
-- `Organization.users` is already guarded by 2C (admins of that organization and superusers); keep slice 7 of 2.5
-  as a protecting test.
+- `sharedTripReport` returns the closed `SharedTripReport` type, built by hand from one `select`.
+  `SharedTripReportCell` maps it back onto the shape `TripReport` takes.
+- `isOrgAdmin` is in `authz.ts`. `User` guards `bankAccount`, `iban`, `swiftBic`, `internationalAccountName`,
+  `internationalBankAddress`, `homeAddress`, `homeLatitude`, `homeLongitude` (the user, or an admin of the user's
+  organization). Superusers do not see them (D7).
+- List relations returning user-owned rows filter with `readableByMe`: `User.trips`, `User.expenses`,
+  `Project.trips`, `Project.expenses`, `Trip.expenses`, `Supplier.expenses`, `Rate.workEntries`.
+  `Organization.users` keeps its 2C guard. `Sector.expenses` and `ExpenseCategory.expenses` are deleted.
+- Single-row relations (`Expense.trip/user/receipt`, `Receipt.expense`, `Trip.user`, `WorkEntry.user`,
+  `Project.createdBy`) were reviewed and left as they are: they return the parent of a row the caller could already
+  read, or a `User`, whose private fields are guarded.
+- Fixture expenses now have a `projectId` (as the app sets it), so `Project.expenses` has something to filter.
+- The GraphQL `ReimbursementStatus` enum still lacks `REJECTED` and `RECEIVED` (added in 3.1). This adds one
+  type-check error in `sharedTripReport`.
 - All API tests share the one Neon `test` database, wiped on every run: never run two test runs (or two agents
-  that run tests) at the same time.
+  that run tests) at the same time. `--testPathPattern` goes through a shell: do not put `|` in it.
 - `.humanlayer/` is local and untracked; do not commit it.
 
 | Part | State |
@@ -34,7 +40,7 @@ the owner runs the last backfill and the check query.
 | Step T (test harness) | Done |
 | Phase 0 (emergency fixes) | **Live in production** (PRs #59, #60) |
 | Phase 1 (membership in the database) | **Live in production** (PRs #61–#63). Backfill run on `dev`, and on `main` by the owner. |
-| Phase 2 (database is trusted, every service checks access) | Split into PRs 2A–2D (section 7). 2A and 2B merged into `development`; **2C open as PR #68**; 2D not started |
+| Phase 2 (database is trusted, every service checks access) | Split into PRs 2A–2D (section 7). 2A and 2B merged into `development`; **2C open as PR #68**; **2D open as PR #70**, browser-checked |
 | Phase M (several organizations per user, section 7b) | Not started. After Phase 2, before 3.4 |
 | Phases 3–4 | Not started |
 
@@ -51,8 +57,8 @@ the owner runs the last backfill and the check query.
   `updateUserRole` and `createUser` are gone. `@requireAuth` means an active membership.
 - With 2C, every service applies the access matrix through `api/src/lib/authz.ts`. `Organization.users` is
   visible only to that organization's admins and superusers.
-- Still open, fixed by 2D: relation resolvers (`Project.trips`, `Project.expenses`, `User.iban`, …) return
-  other members' rows, and `sharedTripReport` returns a `Trip`.
+- With 2D, relation resolvers no longer return other members' rows or private fields, and `sharedTripReport`
+  returns a closed type.
 - Known gaps after 2C: `suppliers` (removed in Phase 4); `users()` has no check inside the service, only the
   SDL role; creating a work entry through GraphQL probably fails (input has no `description`, the column is
   required), which was already broken before 2C; `updateReimbursementStatus` checks the owner's organization
@@ -76,7 +82,7 @@ the owner runs the last backfill and the check query.
 
 **Working in this repo**
 
-- Tests: `yarn rw test api --no-watch`. Last result: 254/254 (on `auth-phase-2c`).
+- Tests: `yarn rw test api --no-watch`. Last result: 267/267 (on `auth-phase-2d`).
 - `yarn rw type-check` already reports 167 errors on `development` (169 on `auth-phase-2b`: the new onboarding
   service has the same Redwood relation-type errors as the other services). Compare against that; do not expect zero.
 - The owner's local `yarn rw dev` runs from the working folder. Checking out a branch with new migrations there
@@ -758,8 +764,11 @@ works in the browser.
 
 **2D**
 
-- [ ] The 2.4b and 2.5 slices exist; every relation resolver field was reviewed against the 2.5 rule.
-- [ ] Manual: open a shared link signed out; it shows the report and the owner's payment details.
+- [x] The 2.4b and 2.5 slices exist; every relation resolver field was reviewed against the 2.5 rule.
+      (2.4b slices 3–5 and 2.5 slice 7 passed from the start: they protect behaviour that already held.)
+- [x] Manual: open a shared link signed out; it shows the report and the owner's payment details.
+- [x] Manual: submit and withdraw a trip. (Needed 1594d8b: the trip page refetched `FindTripById` without `$id`, so
+      it kept showing the Reimburse button after a submit.)
 
 ---
 

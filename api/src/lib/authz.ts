@@ -14,6 +14,12 @@ export const me = () => {
   return u
 }
 
+/** The caller is an active admin of this organization. */
+export const isOrgAdmin = (organizationId: number) => {
+  const u = me()
+  return u.role === 'ADMIN' && u.organizationId === organizationId
+}
+
 /** Platform admin only (sectors, expense categories, organizations). */
 export const requireSuperuser = () => {
   const u = me()

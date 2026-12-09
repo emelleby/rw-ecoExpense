@@ -19,7 +19,6 @@ import {
   updateReimbursementStatus,
   sharedTripReport,
 } from './trips'
-import type { StandardScenario } from './trips.scenarios'
 
 // Generated boilerplate tests do not account for all circumstances
 // and can fail without adjustments, e.g. Float.
@@ -158,16 +157,120 @@ describe('trips', () => {
     expect(afterReimbursed.shareToken).toEqual(null)
   })
 
-  scenario('returns a trip by share token', async (scenario: StandardScenario) => {
-    const result = await sharedTripReport({
-      token: scenario.trip.three.shareToken as string,
-    })
+})
 
-    expect(result).toEqual(scenario.trip.three)
+describe('shared report', () => {
+  const shareAndSignOut = async (s) => {
+    signInAs(s.user.memberA1)
+    const { shareToken } = await createShareLink({ tripId: s.trip.draftA1.id })
+    mockCurrentUser(null)
+    return shareToken as string
+  }
+
+  scenario(
+    'authz',
+    "anyone with the link can see the report, the owner's payment details and the expenses",
+    async (s) => {
+      const report = await sharedTripReport({ token: await shareAndSignOut(s) })
+
+      expect(report).toMatchObject({
+        name: 'memberA1 NOT_REQUESTED',
+        reimbursementStatus: 'NOT_REQUESTED',
+        projectName: 'Project A',
+        owner: {
+          email: 'memberA1@example.com',
+          homeAddress: 'memberA1 home',
+          iban: 'IBAN-memberA1',
+        },
+        expenses: [
+          {
+            nokAmount: 100,
+            categoryName: 'Travel',
+            receiptUrl:
+              'https://storage.googleapis.com/ecoexpense-receipts/receipts/a1.pdf',
+          },
+        ],
+      })
+    }
+  )
+
+  scenario(
+    'authz',
+    'the shared report contains only the documented fields',
+    async (s) => {
+      const report = await sharedTripReport({ token: await shareAndSignOut(s) })
+
+      expect(Object.keys(report).sort()).toEqual([
+        'approvedDate',
+        'description',
+        'endDate',
+        'expenses',
+        'name',
+        'owner',
+        'projectName',
+        'reimbursementStatus',
+        'secondaryCurrency',
+        'startDate',
+        'transactionId',
+      ])
+      expect(Object.keys(report.owner).sort()).toEqual([
+        'bankAccount',
+        'email',
+        'firstName',
+        'homeAddress',
+        'iban',
+        'internationalAccountName',
+        'internationalBankAddress',
+        'lastName',
+        'swiftBic',
+        'workAddress',
+      ])
+      expect(Object.keys(report.expenses[0]).sort()).toEqual([
+        'categoryName',
+        'date',
+        'description',
+        'kwh',
+        'merchant',
+        'nokAmount',
+        'receiptUrl',
+        'scope1Co2Emissions',
+        'scope2Co2Emissions',
+        'scope3Co2Emissions',
+        'secondaryAmount',
+        'totalCo2Emissions',
+      ])
+    }
+  )
+
+  scenario('authz', 'an unknown link shows nothing', async () => {
+    mockCurrentUser(null)
+    expect(await sharedTripReport({ token: 'no-such-token' })).toEqual(null)
   })
 
-  scenario('returns null for an unknown share token', async () => {
-    expect(await sharedTripReport({ token: 'no-such-token' })).toEqual(null)
+  scenario('authz', 'a revoked link shows nothing', async (s) => {
+    signInAs(s.user.memberA1)
+    const { shareToken } = await createShareLink({ tripId: s.trip.draftA1.id })
+    await revokeShareLink({ tripId: s.trip.draftA1.id })
+    mockCurrentUser(null)
+
+    expect(await sharedTripReport({ token: shareToken as string })).toEqual(null)
+  })
+
+  scenario('authz', 'a link stops working once the trip is reimbursed', async (s) => {
+    signInAs(s.user.memberA1)
+    const { shareToken } = await createShareLink({ tripId: s.trip.draftA1.id })
+    await updateReimbursementStatus({
+      id: s.trip.draftA1.id,
+      reimbursementStatus: 'PENDING',
+    })
+    signInAs(s.user.adminA)
+    await updateReimbursementStatus({
+      id: s.trip.draftA1.id,
+      reimbursementStatus: 'REIMBURSED',
+    })
+    mockCurrentUser(null)
+
+    expect(await sharedTripReport({ token: shareToken as string })).toEqual(null)
   })
 })
 

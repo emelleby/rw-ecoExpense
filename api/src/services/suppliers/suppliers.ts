@@ -4,6 +4,7 @@ import type {
   SupplierRelationResolvers,
 } from 'types/graphql'
 
+import { readableByMe } from 'src/lib/authz'
 import { db } from 'src/lib/db'
 
 export const suppliers: QueryResolvers['suppliers'] = () => {
@@ -45,6 +46,8 @@ export const Supplier: SupplierRelationResolvers = {
     return db.supplier.findUnique({ where: { id: root?.id } }).organization()
   },
   expenses: (_obj, { root }) => {
-    return db.supplier.findUnique({ where: { id: root?.id } }).Expense()
+    return db.supplier
+      .findUnique({ where: { id: root?.id } })
+      .Expense({ where: readableByMe('expense') })
   },
 }

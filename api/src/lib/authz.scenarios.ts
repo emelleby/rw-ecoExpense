@@ -39,6 +39,7 @@ const expense = (owner: string, tripKey: string) => (scenario) => ({
     nokAmount: 100,
     categoryId: scenario.expenseCategory.travel.id,
     tripId: scenario.trip[tripKey].id,
+    projectId: scenario.project[owner === 'memberB' ? 'B' : 'A'].id,
     userId: scenario.user[owner].id,
   },
 })

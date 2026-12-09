@@ -7,6 +7,7 @@ import type {
 import { ForbiddenError } from '@redwoodjs/graphql-server'
 
 import { hasRole } from 'src/lib/auth'
+import { isOrgAdmin, readableByMe } from 'src/lib/authz'
 import { db } from 'src/lib/db'
 
 // Superusers manage anyone; admins manage users in their own organization.
@@ -122,14 +123,41 @@ export const deleteUser: MutationResolvers['deleteUser'] = async ({ id }) => {
   })
 }
 
+// Payment details and home address: the user themself, or an admin of their organization (to pay out).
+const canSeePrivate = (root: { id: number; organizationId: number }) =>
+  root.id === context.currentUser?.dbUserId || isOrgAdmin(root.organizationId)
+
+const PRIVATE_FIELDS = [
+  'bankAccount',
+  'iban',
+  'swiftBic',
+  'internationalAccountName',
+  'internationalBankAddress',
+  'homeAddress',
+  'homeLatitude',
+  'homeLongitude',
+] as const
+
+const privateFields = Object.fromEntries(
+  PRIVATE_FIELDS.map((f) => [
+    f,
+    (_obj, { root }) => (canSeePrivate(root) ? root[f] : null),
+  ])
+)
+
 export const User: UserRelationResolvers = {
+  ...privateFields,
   organization: (_obj, { root }) => {
     return db.user.findUnique({ where: { id: root?.id } }).Organization()
   },
   expenses: (_obj, { root }) => {
-    return db.user.findUnique({ where: { id: root?.id } }).Expense()
+    return db.user
+      .findUnique({ where: { id: root?.id } })
+      .Expense({ where: readableByMe('expense') })
   },
   trips: (_obj, { root }) => {
-    return db.user.findUnique({ where: { id: root?.id } }).Trip()
+    return db.user
+      .findUnique({ where: { id: root?.id } })
+      .Trip({ where: readableByMe('trip') })
   },
 }

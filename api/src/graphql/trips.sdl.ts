@@ -18,6 +18,50 @@ export const schema = gql`
     shareToken: String
   }
 
+  # Public shared report: a closed type with no relations, so a signed-out
+  # viewer cannot walk the graph from it.
+  type SharedTripReport {
+    name: String!
+    description: String
+    startDate: DateTime!
+    endDate: DateTime!
+    approvedDate: DateTime
+    reimbursementStatus: ReimbursementStatus!
+    transactionId: String
+    secondaryCurrency: String
+    projectName: String
+    owner: SharedTripOwner!
+    expenses: [SharedTripExpense!]!
+  }
+
+  type SharedTripOwner {
+    firstName: String
+    lastName: String
+    email: String
+    homeAddress: String
+    workAddress: String
+    bankAccount: String
+    iban: String
+    swiftBic: String
+    internationalAccountName: String
+    internationalBankAddress: String
+  }
+
+  type SharedTripExpense {
+    date: DateTime!
+    description: String
+    merchant: String
+    categoryName: String
+    nokAmount: Float!
+    secondaryAmount: Float
+    kwh: Float
+    scope1Co2Emissions: Float!
+    scope2Co2Emissions: Float!
+    scope3Co2Emissions: Float!
+    totalCo2Emissions: Float!
+    receiptUrl: String
+  }
+
   enum ReimbursementStatus {
     NOT_REQUESTED
     PENDING
@@ -29,7 +73,7 @@ export const schema = gql`
     trip(id: Int!): Trip @requireAuth
     tripsByUser(take: Int): [Trip!]! @requireAuth
     topTripsByUser: [Trip!]! @requireAuth
-    sharedTripReport(token: String!): Trip @skipAuth
+    sharedTripReport(token: String!): SharedTripReport @skipAuth
   }
 
   input CreateTripInput {
