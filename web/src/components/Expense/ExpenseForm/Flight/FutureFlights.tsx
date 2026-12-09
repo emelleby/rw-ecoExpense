@@ -827,7 +827,7 @@ export const FutureFlights: FC<ExpenseFormProps> = (
           <UploadReciepts
             fileName={fileName}
             fileType={fileType}
-            id={props.expense?.id}
+            id={props.expense?.receipt?.id}
             receiptUrl={receiptUrl}
             setFileName={setFileName}
             setFileType={setFileType}

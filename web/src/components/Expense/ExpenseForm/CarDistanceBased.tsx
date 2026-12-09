@@ -438,7 +438,7 @@ export const CarDistanceBased: FC<ExpenseFormProps> = ({
         <UploadReciepts
           fileName={fileName}
           fileType={fileType}
-          id={expense?.id}
+          id={expense?.receipt?.id}
           receiptUrl={receiptUrl}
           setFileName={setFileName}
           setFileType={setFileType}
