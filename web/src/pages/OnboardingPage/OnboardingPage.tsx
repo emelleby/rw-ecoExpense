@@ -21,28 +21,29 @@ const UserRole = () => {
   )
 }
 
-const MY_MEMBERSHIP = gql`
-  query MyMembershipQuery {
-    myMembership {
+const MY_MEMBERSHIPS = gql`
+  query MyMembershipsQuery {
+    myMemberships {
       status
       organization {
+        id
         name
       }
     }
   }
 `
 const CANCEL_JOIN_REQUEST = gql`
-  mutation CancelJoinRequest {
-    cancelJoinRequest
+  mutation CancelJoinRequest($organizationId: Int!) {
+    cancelJoinRequest(organizationId: $organizationId)
   }
 `
 
 const OnboardingPage = () => {
   const { isAuthenticated, hasRole, reauthenticate } = useAuth()
-  const { data, loading } = useQuery(MY_MEMBERSHIP, { skip: !isAuthenticated })
+  const { data, loading } = useQuery(MY_MEMBERSHIPS, { skip: !isAuthenticated })
   const [cancelJoinRequest, { loading: cancelling }] = useMutation(
     CANCEL_JOIN_REQUEST,
-    { refetchQueries: ['MyMembershipQuery'], awaitRefetchQueries: true }
+    { refetchQueries: ['MyMembershipsQuery'], awaitRefetchQueries: true }
   )
 
   if (!isAuthenticated) {
@@ -52,11 +53,16 @@ const OnboardingPage = () => {
     return <Redirect to={routes.homey()} />
   }
 
-  const membership = data?.myMembership
+  // ponytail: shows one waiting request or inactive membership; M2 lists them all in the switcher
+  const memberships = data?.myMemberships ?? []
+  const membership =
+    memberships.find((m) => m.status === 'PENDING') ?? memberships[0]
 
   const onCancel = async () => {
     try {
-      await cancelJoinRequest()
+      await cancelJoinRequest({
+        variables: { organizationId: membership.organization.id },
+      })
       await reauthenticate()
     } catch (error) {
       toast.error(error.message)

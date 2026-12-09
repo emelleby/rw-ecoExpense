@@ -1,6 +1,9 @@
 import { ForbiddenError } from '@redwoodjs/graphql-server'
 
+import { db } from 'src/lib/db'
+
 import { signInAs } from '../../lib/authz.testHelpers'
+import { workEntries } from '../workEntries/workEntries'
 
 import {
   rates,
@@ -12,7 +15,44 @@ import {
   Rate,
 } from './rates'
 
+// No API creates user-owned rates, so they are put in the database directly
+const userRate = (userId: number) =>
+  db.rate.create({ data: { rateType: 'HOURLY', rateAmount: 500, userId } })
+
 describe('access', () => {
+  scenario(
+    'authz',
+    'a member cannot see a rate owned by a user who only asked to join their organization',
+    async (s) => {
+      const { id } = await userRate(s.user.pendingA.id)
+      signInAs(s.user.memberA1)
+
+      expect((await rates()).map((r) => r.id)).toEqual([s.rate.A.id])
+      await expect(rate({ id })).rejects.toThrow(ForbiddenError)
+    }
+  )
+
+  scenario(
+    'authz',
+    'an admin cannot read work entries another organization owns through a user rate',
+    async (s) => {
+      const { id: rateId } = await userRate(s.user.multi.id)
+      await db.workEntry.create({
+        data: {
+          userId: s.user.memberB.id,
+          rateId,
+          projectId: s.project.B.id,
+          date: '2024-11-19T00:00:00.000Z',
+          duration: 1,
+          description: 'Org B work',
+        },
+      })
+      signInAs(s.user.adminA)
+
+      expect((await workEntries()).map((w) => w.id)).toEqual([s.workEntry.A1.id])
+    }
+  )
+
   scenario('authz', 'a member sees the rates of their organization', async (s) => {
     signInAs(s.user.memberA1)
 

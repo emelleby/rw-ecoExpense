@@ -11,15 +11,15 @@ export const schema = gql`
     swiftBic: String
     internationalAccountName: String
     internationalBankAddress: String
-    status: USER_STATUS!
+    status: USER_STATUS
     homeAddress: String
     workAddress: String
     homeLatitude: Float
     homeLongitude: Float
     workLatitude: Float
     workLongitude: Float
-    organizationId: Int!
-    organization: Organization!
+    organizationId: Int
+    organization: Organization
     expenses: [Expense]!
     trips: [Trip]!
     projects: [Project]!
@@ -70,6 +70,6 @@ export const schema = gql`
     updateUser(id: Int!, input: UpdateUserInput!): User! @requireAuth
     deleteUser(id: Int!): User! @requireAuth(roles: ["admin", "superuser"])
     updateMyBankAccount(input: UpdateBankAccountInput!): User! @requireAuth
-    updateUserStatus(id: Int!): User! @requireAuth(roles: ["admin", "superuser"])
+    updateUserStatus(id: Int!, organizationId: Int): User! @requireAuth(roles: ["admin", "superuser"])
   }
 `

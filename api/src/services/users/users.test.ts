@@ -2,7 +2,14 @@ import type { User } from '@prisma/client'
 
 import { ForbiddenError } from '@redwoodjs/graphql-server'
 
-import { signInAs } from '../../lib/authz.testHelpers'
+import { db } from 'src/lib/db'
+
+import { seenAs, signInAs } from '../../lib/authz.testHelpers'
+import {
+  myMemberships,
+  requestToJoinOrganization,
+  switchOrganization,
+} from '../onboarding/onboarding'
 
 import {
   users,
@@ -112,9 +119,9 @@ describe('access', () => {
   scenario('authz', 'an admin can activate a pending user in their organization', async (s) => {
     signInAs(s.user.adminA)
 
-    const result = await updateUserStatus({ id: s.user.pendingA.id })
+    await updateUserStatus({ id: s.user.pendingA.id })
 
-    expect(result.status).toEqual('ACTIVE')
+    expect((await seenAs('clerk_pendingA')).status).toEqual('ACTIVE')
   })
 
   scenario('authz', 'an admin cannot delete a user in another organization', async (s) => {
@@ -145,6 +152,7 @@ describe('access', () => {
       'inactiveA',
       'memberA1',
       'memberA2',
+      'multi',
       'pendingA',
     ])
   })
@@ -154,8 +162,103 @@ describe('access', () => {
 
     await updateUserStatus({ id: s.user.pendingA.id })
 
-    const result = await user({ id: s.user.pendingA.id })
-    expect(result.status).toEqual('ACTIVE')
+    expect((await seenAs('clerk_pendingA')).roles).toEqual(['member'])
+  })
+
+  scenario('authz', 'a user is admin in one organization and only a member in another', async (s) => {
+    signInAs(s.user.memberA2)
+    await requestToJoinOrganization({ organizationId: s.organization.B.id })
+
+    signInAs(s.user.multi)
+    await expect(updateUserStatus({ id: s.user.memberA2.id })).rejects.toThrow(ForbiddenError)
+
+    await switchOrganization({ organizationId: s.organization.B.id })
+    mockCurrentUser(await seenAs('clerk_multi'))
+    await updateUserStatus({ id: s.user.memberA2.id })
+
+    signInAs(s.user.memberA2)
+    expect((await myMemberships()).map((m) => [m.organization.name, m.status])).toEqual([
+      ['Org A', 'ACTIVE'],
+      ['Org B', 'ACTIVE'],
+    ])
+  })
+
+  scenario('authz', 'approving a join request makes it the active organization only if the user had none', async (s) => {
+    // Had none: pendingA waits for A and has no active organization
+    signInAs(s.user.adminA)
+    await updateUserStatus({ id: s.user.pendingA.id })
+    expect((await seenAs('clerk_pendingA')).organizationId).toEqual(s.organization.A.id)
+
+    // Had one: memberB works in B and asks to join A
+    signInAs(s.user.memberB)
+    await requestToJoinOrganization({ organizationId: s.organization.A.id })
+    signInAs(s.user.adminA)
+    await updateUserStatus({ id: s.user.memberB.id })
+    expect((await seenAs('clerk_memberB')).organizationId).toEqual(s.organization.B.id)
+  })
+
+  scenario('authz', 'an admin removing a user leaves their other memberships alone', async (s) => {
+    signInAs(s.user.adminA)
+
+    await deleteUser({ id: s.user.multi.id })
+
+    expect(await seenAs('clerk_multi')).toMatchObject({
+      organizationId: s.organization.B.id,
+      roles: ['admin'],
+    })
+  })
+
+  scenario('authz', 'a superuser sees the status of users in any organization', async (s) => {
+    signInAs(s.user.superuser) // working in B
+
+    const listed = await usersByOrganization({ organizationId: s.organization.A.id })
+    const root = listed.find((u) => u.username === 'pendingA')
+    const status = UserFields.status as (a: unknown, o: unknown) => unknown
+
+    expect(await status({}, { root })).toEqual('PENDING')
+  })
+
+  scenario('authz', 'a superuser can approve a join request in any organization', async (s) => {
+    signInAs(s.user.superuser) // working in B
+
+    await updateUserStatus({ id: s.user.pendingA.id, organizationId: s.organization.A.id })
+
+    expect((await seenAs('clerk_pendingA')).roles).toEqual(['member'])
+  })
+
+  scenario('authz', 'an admin cannot approve a join request in another organization by naming it', async (s) => {
+    signInAs(s.user.adminB)
+
+    await expect(
+      updateUserStatus({ id: s.user.pendingA.id, organizationId: s.organization.A.id })
+    ).rejects.toThrow(ForbiddenError)
+  })
+
+  scenario('authz', 'an admin cannot see the bank details of someone who only asked to join', async (s) => {
+    signInAs(s.user.adminA)
+    const iban = UserFields.iban as (a: unknown, o: unknown) => unknown
+
+    expect(await iban({}, { root: s.user.pendingA })).toEqual(null)
+  })
+
+  scenario('authz', 'an admin cannot change the profile of someone who only asked to join', async (s) => {
+    signInAs(s.user.adminA)
+
+    await expect(
+      updateUser({ id: s.user.pendingA.id, input: { email: 'taken@example.com' } })
+    ).rejects.toThrow(ForbiddenError)
+  })
+
+  scenario('authz', 'approving a join request does not move a user whose fallback organization is usable', async (s) => {
+    // memberB has no stored active organization, so works in B by fallback
+    await db.user.update({ where: { id: s.user.memberB.id }, data: { activeOrganizationId: null } })
+    signInAs(s.user.memberB)
+    await requestToJoinOrganization({ organizationId: s.organization.A.id })
+
+    signInAs(s.user.adminA)
+    await updateUserStatus({ id: s.user.memberB.id })
+
+    expect((await seenAs('clerk_memberB')).organizationId).toEqual(s.organization.B.id)
   })
 
   // <slices>

@@ -4,6 +4,7 @@ import { AuthenticationError, ForbiddenError } from '@redwoodjs/graphql-server'
 
 import { db } from 'src/lib/db'
 import { logger } from 'src/lib/logger'
+import { OLDEST_FIRST, usableMembership } from 'src/lib/memberships'
 
 /**
  * getCurrentUser returns the user information.
@@ -47,31 +48,39 @@ export const getCurrentUser = async (
   // Here we are trying to get the user from the database.
   const { id: clerkId } = decoded
 
-  // Get DB user if exists
   const dbUser = await db.user.findUnique({
     where: { clerkId },
     select: {
       id: true,
-      organizationId: true,
-      role: true,
       isSuperuser: true,
-      status: true,
+      activeOrganizationId: true,
+      Membership: {
+        select: { organizationId: true, role: true, status: true },
+        orderBy: OLDEST_FIRST,
+      },
     },
   })
 
-  // Roles come from the database ('admin' | 'member' | 'superuser'); only active users get any
-  const active = dbUser?.status === 'ACTIVE'
+  // The active organization (docs/auth-hardening-plan.md §7b, rules 4 and 5). Nothing is written here.
+  const memberships = dbUser?.Membership ?? []
+  const membership = usableMembership(memberships, dbUser?.activeOrganizationId)
+
+  // Roles come from the database ('admin' | 'member' | 'superuser'); only active members get any
   const roles: string[] = []
-  if (active && dbUser.role) roles.push(dbUser.role.toLowerCase())
-  if (active && dbUser.isSuperuser) roles.push('superuser')
+  if (membership?.role) roles.push(membership.role.toLowerCase())
+  if (membership && dbUser.isSuperuser) roles.push('superuser')
 
   return {
     id: clerkId,
     dbUserId: dbUser?.id ?? null,
-    organizationId: dbUser?.organizationId ?? null,
-    role: dbUser?.role ?? null,
+    organizationId: membership?.organizationId ?? null,
+    role: membership?.role ?? null,
     isSuperuser: !!dbUser?.isSuperuser,
-    status: dbUser?.status ?? null,
+    status: membership
+      ? 'ACTIVE'
+      : memberships.some((m) => m.status === 'PENDING')
+        ? 'PENDING'
+        : null,
     roles,
   }
 }

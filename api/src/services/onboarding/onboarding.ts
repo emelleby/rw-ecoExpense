@@ -4,6 +4,7 @@ import type { QueryResolvers, MutationResolvers } from 'types/graphql'
 import { ForbiddenError } from '@redwoodjs/graphql-server'
 
 import { db } from 'src/lib/db'
+import { activeIn, OLDEST_FIRST } from 'src/lib/memberships'
 
 import { handleUniqueConstraintError } from '../organizations/organizations'
 
@@ -22,58 +23,100 @@ const profileFromClerk = async (clerkId: string) => {
   }
 }
 
-// ponytail: one User row = one membership until Phase M moves this to the Membership table
-const membershipOf = async (clerkId: string) => {
-  const u = await db.user.findUnique({
-    where: { clerkId },
-    select: { status: true, role: true, Organization: true },
+const clerkIdOf = () => context.currentUser.id as string
+
+const membershipsOf = (clerkId: string) =>
+  db.membership.findMany({
+    where: { User: { clerkId } },
+    include: { Organization: true },
+    orderBy: OLDEST_FIRST,
   })
-  return u && { status: u.status, role: u.role, organization: u.Organization }
-}
 
-// ponytail: until Phase M a user holds one membership, whatever its status
-const assertNoMembership = async (clerkId: string) => {
-  if (await membershipOf(clerkId)) {
-    throw new ForbiddenError('You already belong to an organization')
+const toMembership = (m: Awaited<ReturnType<typeof membershipsOf>>[number]) => ({
+  status: m.status,
+  role: m.role,
+  organization: m.Organization,
+})
+
+/** Adds a membership to the signed-in user, creating their User row from Clerk on first use. */
+const addMembership = async (
+  tx: Pick<typeof db, 'user'>,
+  clerkId: string,
+  membership: { organizationId: number; role?: 'ADMIN'; status?: 'ACTIVE' },
+  activate = false
+) => {
+  const data = {
+    Membership: { create: membership },
+    ...(activate && { activeOrganizationId: membership.organizationId }),
   }
+  const existing = await tx.user.findUnique({ where: { clerkId } })
+  return existing
+    ? tx.user.update({ where: { id: existing.id }, data })
+    : tx.user.create({ data: { ...(await profileFromClerk(clerkId)), ...data } })
 }
 
-export const myMembership: QueryResolvers['myMembership'] = () =>
-  membershipOf(context.currentUser.id as string)
+export const myMemberships: QueryResolvers['myMemberships'] = async () =>
+  (await membershipsOf(clerkIdOf())).map(toMembership)
 
 export const onboardCreateOrganization: MutationResolvers['onboardCreateOrganization'] =
   async ({ input }) => {
-    const clerkId = context.currentUser.id as string
-    await assertNoMembership(clerkId)
-    // One nested create: the organization and its admin exist together or not at all
-    const admin = await db.user
-      .create({
-        data: {
-          ...(await profileFromClerk(clerkId)),
-          role: 'ADMIN',
-          status: 'ACTIVE',
-          Organization: { create: input },
-        },
-        select: { Organization: true },
+    const clerkId = clerkIdOf()
+    // Anyone signed in may create an organization at any time (§7b). The organization and its admin exist together or not at all
+    return db
+      .$transaction(async (tx) => {
+        const organization = await tx.organization.create({ data: input })
+        await addMembership(
+          tx,
+          clerkId,
+          { organizationId: organization.id, role: 'ADMIN', status: 'ACTIVE' },
+          true
+        )
+        return organization
       })
       .catch(handleUniqueConstraintError)
-    return admin.Organization
   }
 
 export const requestToJoinOrganization: MutationResolvers['requestToJoinOrganization'] =
   async ({ organizationId }) => {
-    const clerkId = context.currentUser.id as string
-    await assertNoMembership(clerkId)
-    await db.user.create({
-      data: { ...(await profileFromClerk(clerkId)), organizationId },
+    const clerkId = clerkIdOf()
+    const requested = async () =>
+      (await membershipsOf(clerkId)).find(
+        (m) => m.organizationId === organizationId
+      )
+
+    // Any membership there already (waiting, active or deactivated) settles it. The unique index says so, also when
+    // the request is sent twice at once
+    try {
+      await addMembership(db, clerkId, { organizationId })
+    } catch (error) {
+      if (error.code !== 'P2002' || !(await requested())) throw error
+      throw new ForbiddenError(
+        'You already have a membership in this organization'
+      )
+    }
+    return toMembership(await requested())
+  }
+
+export const switchOrganization: MutationResolvers['switchOrganization'] =
+  async ({ organizationId }) => {
+    const membership = activeIn(
+      await membershipsOf(clerkIdOf()),
+      organizationId
+    )
+    if (!membership) {
+      throw new ForbiddenError('You are not an active member of that organization')
+    }
+    await db.user.update({
+      where: { id: membership.userId },
+      data: { activeOrganizationId: organizationId },
     })
-    return membershipOf(clerkId)
+    return toMembership(membership)
   }
 
 export const cancelJoinRequest: MutationResolvers['cancelJoinRequest'] =
-  async () => {
-    const { count } = await db.user.deleteMany({
-      where: { clerkId: context.currentUser.id as string, status: 'PENDING' },
+  async ({ organizationId }) => {
+    const { count } = await db.membership.deleteMany({
+      where: { User: { clerkId: clerkIdOf() }, organizationId, status: 'PENDING' },
     })
     if (count === 0) throw new ForbiddenError('You have no request to cancel')
     return true

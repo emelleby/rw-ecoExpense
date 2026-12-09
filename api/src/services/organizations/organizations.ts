@@ -89,7 +89,9 @@ export const Organization: OrganizationRelationResolvers = {
     if (!u?.isSuperuser && !isAdminHere) {
       return []
     }
-    return db.organization.findUnique({ where: { id: root?.id } }).User()
+    return db.user.findMany({
+      where: { Membership: { some: { organizationId: root?.id } } },
+    })
   },
   suppliers: (_obj, { root }) => {
     return db.organization.findUnique({ where: { id: root?.id } }).Supplier()

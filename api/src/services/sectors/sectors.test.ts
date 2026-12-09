@@ -18,10 +18,8 @@ const asSuperuser = () =>
   signInAs({
     id: 1,
     clerkId: 'clerk_superuser',
-    organizationId: 1,
-    role: 'MEMBER',
     isSuperuser: true,
-    status: 'ACTIVE',
+    Membership: [{ organizationId: 1, role: 'MEMBER', status: 'ACTIVE' }],
   })
 
 // Generated boilerplate tests do not account for all circumstances

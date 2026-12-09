@@ -31,16 +31,18 @@ export const requireSuperuser = () => {
  * Where a user-owned record gets its organization from: the RECORD's organization (via its project),
  * never the owner's. A user can be in several organizations (D10).
  */
-/** A Rate has three optional owners: an organization, a customer or a user. */
+/**
+ * A rate belongs to its organization or its customer. A user-owned rate with neither belongs to no organization:
+ * its owner can be in several (D10). No API creates such rates.
+ */
 const rateInOrg = (o: number) => ({
   OR: [
     { organizationId: o },
     { customer: { organizationId: o } },
-    { user: { organizationId: o } },
   ],
 })
 
-const IN_ORG = {
+export const IN_ORG = {
   trip: (o: number) => ({ Project: { organizationId: o } }),
   expense: (o: number) => ({ Trip: { Project: { organizationId: o } } }),
   // ponytail: a work entry's rate is its only required link to an organization (project and customer are optional)

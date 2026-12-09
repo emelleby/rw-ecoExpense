@@ -4,6 +4,7 @@ import { db } from 'src/lib/db'
 import { deleteReceiptObject } from 'src/services/receipts/receipts'
 
 import { signInAs } from '../../lib/authz.testHelpers'
+import { myMemberships } from '../onboarding/onboarding'
 
 import {
   managedOrganizations,
@@ -65,6 +66,37 @@ describe('superuser user management', () => {
     })
   })
 
+  scenario('authz', 'organization counts include only trips filed in that organization', async (s) => {
+    // multi belongs to A and B, and files this trip and expense in B
+    const trip = await db.trip.create({
+      data: {
+        name: 'multi in B',
+        startDate: '2024-11-19T00:00:00.000Z',
+        endDate: '2024-11-20T00:00:00.000Z',
+        userId: s.user.multi.id,
+        projectId: s.project.B.id,
+      },
+    })
+    await db.expense.create({
+      data: {
+        amount: 100,
+        currency: 'NOK',
+        nokAmount: 100,
+        categoryId: s.expenseCategory.travel.id,
+        tripId: trip.id,
+        userId: s.user.multi.id,
+      },
+    })
+    signInAs(s.user.superuser)
+
+    const result = (await managedOrganizations()) as { name: string }[]
+
+    expect(result).toMatchObject([
+      { name: 'Org A', tripCount: 2, expenseCount: 2 },
+      { name: 'Org B', tripCount: 2, expenseCount: 2 },
+    ])
+  })
+
   scenario('authz', 'lists every organization with its size', async (s) => {
     signInAs(s.user.superuser)
 
@@ -72,7 +104,7 @@ describe('superuser user management', () => {
     const orgA = result.find((o) => o.id === s.organization.A.id)
 
     expect(orgA).toMatchObject({
-      userCount: 5,
+      userCount: 6,
       projectCount: 1,
       tripCount: 2,
       expenseCount: 2,
@@ -102,6 +134,23 @@ describe('superuser user management', () => {
       })
     }
   )
+
+  scenario('authz', 'deactivating a member in one organization leaves their other memberships alone', async (s) => {
+    signInAs(s.user.superuser)
+
+    await manageUser({
+      id: s.user.multi.id,
+      input: { organizationId: s.organization.A.id, status: 'INACTIVE' },
+    })
+
+    signInAs(s.user.multi)
+    expect(
+      (await myMemberships()).map((m) => [m.organization.name, m.role, m.status])
+    ).toEqual([
+      ['Org A', 'MEMBER', 'INACTIVE'],
+      ['Org B', 'ADMIN', 'ACTIVE'],
+    ])
+  })
 
   scenario('authz', 'a superuser cannot change their own access', async (s) => {
     signInAs(s.user.superuser)
@@ -192,7 +241,7 @@ describe('superuser user management', () => {
         await db.organization.findUnique({ where: { id: s.organization.A.id } })
       ).toBeNull()
       expect(
-        await db.user.count({ where: { organizationId: s.organization.A.id } })
+        await db.membership.count({ where: { organizationId: s.organization.A.id } })
       ).toBe(0)
       // Organization B's customer and rate (from the scenario) stay
       expect(await db.customer.count()).toBe(1)
@@ -200,8 +249,8 @@ describe('superuser user management', () => {
       expect(await db.workReport.count()).toBe(0)
       // Organization B is untouched
       expect(
-        await db.user.count({ where: { organizationId: s.organization.B.id } })
-      ).toBe(3)
+        await db.membership.count({ where: { organizationId: s.organization.B.id } })
+      ).toBe(4)
       expect(await db.trip.count()).toBe(1)
       expect(deletedFiles()).toEqual([receiptA1])
     }

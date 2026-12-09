@@ -8,12 +8,44 @@ It is written so a developer who is new to the codebase can implement it in orde
 - Testing method: `.claude/skills/tdd/` (read `SKILL.md`, `tests.md`, `mocking.md` before you start).
 - One PR per phase, from a feature branch into `development`. **Read "Start here" first.**
 
-## Start here (state on 2026-12-09)
+## Start here (state on 2026-12-09, after MR)
 
-**Next task: Phase M (section 7b), after #68 and #70 are merged.** 2A and 2B are merged into `development` (PR #67).
-2C is open as PR #68 (branch `auth-phase-2c`), waiting for the owner's browser check and merge. 2D is open as PR #70
-(branch `auth-phase-2d`, base `auth-phase-2c`; retarget to `development` once #68 is merged), browser-checked by the owner. Before 2A reaches `master`, the
-owner runs the last backfill and the check query.
+**Next task: merge M1 (`auth-phase-m1`, owner), then M2 (web switcher, section 7b "Web (M2)").** M1 (API + expand
+migration) and MR (fixes from the M1 review, section 7c) are done on that branch, not merged. All of Phase 2 (2A–2D,
+PRs #67, #68, #70) is merged into `development` and browser-checked by the owner. It is not on `master` yet.
+
+**Releasing Phase 2 to `master`** (owner)
+
+1. **Done (owner, 2026-12-09):** run the backfill one last time on `main` and `dev`, then the check query from "Phase 2 done when → 2A".
+   **Do this before M1's migration reaches that database** (a deploy preview of M1 migrates `dev`): the migration
+   copies `User.role`/`status` into `Membership` once; a backfill after it writes columns nothing reads.
+2. Merge `development` → `test` → `master`. After that, never run the backfill again.
+
+**M1 state**
+
+- Migration `20261209120000_membership_expand` (hand-written; checked on Neon `test`: row copy, no schema drift).
+  Not yet applied to `dev` or `main`. Until `dev` is migrated, the owner's local `yarn rw dev` on this branch fails.
+  After migrating each: `select (select count(*) from "Membership"), (select count(*) from "User" where "organizationId" is not null)` must match.
+- All 11 slices are in. Slices 1–5 and "deactivating … other memberships" were seen red first; slices 6–9 and 11
+  passed on first run because the refactor commit (moving every read to `Membership`) already did the work.
+- Beyond the slice list: an admin's `deleteUser` removes only the membership in their active organization (the
+  user may belong to others); superuser `manageUser` edits the membership in the given organization (else moves
+  the oldest one); `purgeOrganization` deletes only users with no other membership; `User.organizationId`,
+  `status`, `organization` (GraphQL) describe the membership in the caller's active organization and are nullable.
+- "The organization they created" (fallback rule 4) is approximated by the oldest `ADMIN` membership: there is no
+  `Organization.createdById`.
+- A user with no active membership and no waiting request now gets `status: null` (rule 5), also when deactivated.
+- Web: only `OnboardingPage` changed (to `myMemberships`, `cancelJoinRequest(organizationId)`). The rest is M2.
+- `yarn rw type-check`: 185 errors (was 167). The new ones are the same Redwood resolver-type errors as elsewhere.
+
+**MR notes**
+
+- A user-owned rate with no organization or customer now belongs to no organization (no API creates one).
+- `updateUserStatus(id, organizationId)`: superusers may name any organization. The web does not pass it; the Users
+  page only shows the active organization.
+- `User` rows from `usersByOrganization` / `updateUserStatus` describe the membership in that organization.
+- Private fields and `updateUser` need an `ACTIVE` membership, so a deactivated member's bank details are hidden too.
+- Membership rules shared by sign-in, approval, switching and `signInAs` are in `api/src/lib/memberships.ts`.
 
 **2D notes**
 
@@ -40,8 +72,8 @@ owner runs the last backfill and the check query.
 | Step T (test harness) | Done |
 | Phase 0 (emergency fixes) | **Live in production** (PRs #59, #60) |
 | Phase 1 (membership in the database) | **Live in production** (PRs #61–#63). Backfill run on `dev`, and on `main` by the owner. |
-| Phase 2 (database is trusted, every service checks access) | Split into PRs 2A–2D (section 7). 2A and 2B merged into `development`; **2C open as PR #68**; **2D open as PR #70**, browser-checked |
-| Phase M (several organizations per user, section 7b) | Not started. After Phase 2, before 3.4 |
+| Phase 2 (database is trusted, every service checks access) | **Done in `development`** (PRs #67, #68, #70), browser-checked. Not on `master` yet: see "Releasing Phase 2" above |
+| Phase M (several organizations per user, section 7b) | **M1 and MR done on `auth-phase-m1`** (not merged). Next: M2. Before 3.4 |
 | Phases 3–4 | Not started |
 
 **What the app does today**
@@ -82,7 +114,7 @@ owner runs the last backfill and the check query.
 
 **Working in this repo**
 
-- Tests: `yarn rw test api --no-watch`. Last result: 267/267 (on `auth-phase-2d`).
+- Tests: `yarn rw test api --no-watch`. Last result: 285/285 (on `auth-phase-m1`).
 - `yarn rw type-check` already reports 167 errors on `development` (169 on `auth-phase-2b`: the new onboarding
   service has the same Redwood relation-type errors as the other services). Compare against that; do not expect zero.
 - The owner's local `yarn rw dev` runs from the working folder. Checking out a branch with new migrations there
@@ -258,7 +290,10 @@ Use `--watch` while looping on one file.
 - `api/src/lib/authz.scenarios.ts`: organizations A and B; users `adminA`, `memberA1`, `memberA2`, `pendingA`
   (`PENDING`, no role), `adminB`, `memberB`, `superuser` (member of B with `isSuperuser`). `memberA1` has a
   `NOT_REQUESTED` trip with an expense and a receipt, and a `PENDING` trip with an expense. `memberB` has one trip.
-- `api/src/lib/authz.testHelpers.ts`: `signInAs(user, clerkRoles)`. Phase 2 changes its shape (2.1).
+  `inactiveA` is deactivated; `multi` is member of A and admin of B, working in A.
+- `api/src/lib/authz.testHelpers.ts`: `signInAs(user, organizationId?)` signs in a scenario user the way
+  `getCurrentUser` would (from the scenario data, not re-read from the database); `seenAs(clerkId)` is
+  `getCurrentUser` against the database as it is now.
 - Redwood only loads the `.scenarios` file named after the test file, so each test file re-exports `authz` from
   its own scenarios file (`export { authz } from '../../lib/authz.scenarios'`).
 - New access tests go in the existing test file, in a `describe('access', …)` block. When an old test breaks
@@ -884,17 +919,87 @@ Slices, in this order:
 - "Create organization" and "Join an organization" in the switcher menu, reachable after onboarding. Reuse
   `NewOrganization` (onboarding mode) and `OnboardingCell` on a route inside the signed-in set.
 - Show waiting requests with "Cancel request".
+- Rename `onboardCreateOrganization` to `createMyOrganization` (7c, item 10).
 - Manual: create a second organization; ask to join a third; switch; check that each organization shows its own
   trips, projects and users, and that the admin menu shows only where you are admin.
 
 ### Phase M done when
 
-- [ ] All slices green, each seen red first; seam C lists updated.
-- [ ] No service or resolver reads `User.organizationId`, `User.role` or `User.status`
+- [x] All slices green (some green on first run, see "M1 state"); seam C lists updated.
+- [x] No service or resolver reads `User.organizationId`, `User.role` or `User.status`
       (`grep -rn "organizationId" api/src/services` reviewed).
 - [ ] Migration checked on `dev` and `main` (row counts above).
 - [ ] Manual checks above done.
 - [ ] M3 (contract migration) planned as its own PR.
+
+---
+
+## 7c. Phase MR – Fixes from the M1 review
+
+Found by the review of `auth-phase-m1` (2026-12-09), each checked against the code. Do these **on the M1 branch,
+before M1 is merged** (1–4 at least): 1 and 3 are cross-organization leaks that M1 opened. Same loop as section 4:
+one test per behaviour, seen red, then the fix.
+
+### Bugs — seam A unless noted
+
+1. **User-owned rates leak across organizations** (`api/src/lib/authz.ts`, `rateInOrg`). The user branch is
+   `{ user: { Membership: { some: { organizationId: o } } } }`, any status. A rate owned by user U counts as "in" every
+   organization U has a membership in, even a `PENDING` one. Any active member of A can then read, update and delete
+   U's rate (`rates.ts` has no admin check), and an admin of A reads U's org-B work entries through it
+   (`IN_ORG.workEntry`). The record's organization must come from the record, not the owner (comment above `rateInOrg`).
+   Decide: a user-owned rate needs its own organization (e.g. set `Rate.organizationId` when created), or drop the user
+   branch.
+   Slices: `'a member cannot see a rate owned by a user who only asked to join their organization'`,
+   `'an admin cannot read work entries another organization owns through a user rate'`.
+2. **Superusers lose the Users page outside their active organization** (`users.ts`, `User.status` /
+   `User.organizationId` / `User.organization`, and `assertCanManage` / `updateUserStatus` via `membershipHere`).
+   These resolve against the caller's active organization, so a superuser listing another organization through
+   `usersByOrganization` gets `status: null` for everyone and `Users.tsx` filters them all out. A superuser can also no
+   longer approve outside their active organization, although the matrix says "✓ any org". Fix: resolve against the
+   organization being viewed (`usersByOrganization` passes it down, or return the membership as its own field), and let
+   a superuser act on the membership in a named organization.
+   Slices: `'a superuser sees the status of users in any organization'`,
+   `'a superuser can approve a join request in any organization'`.
+3. **A join request exposes the requester to the admin** (`users.ts`, `membershipHere` accepts any status). An admin
+   of A can read the bank details and home address (`canSeePrivate`) of a user who only *asked* to join A while working
+   in B, and overwrite their person-level `email`, `username`, addresses through `updateUser`, which B then sees.
+   Fix: require an `ACTIVE` membership for private fields and `updateUser`; allow `PENDING` only for approval
+   (and the name/email the admin needs to decide).
+   Slices: `'an admin cannot see the bank details of someone who only asked to join'`,
+   `'an admin cannot change the profile of someone who only asked to join'`.
+4. **Organization counts double up** (`superuser.ts`, `managedOrganizations`). Trip and expense counts follow the
+   owner's memberships, so a user in two organizations is counted in both. Count by the record's organization
+   (`IN_ORG.trip` / `IN_ORG.expense`: the project's organization).
+   Slice: `'organization counts include only trips filed in that organization'`.
+5. **Approval can move a user mid-work** (`users.ts`, `updateUserStatus`, rule 3). A stale stored active organization
+   counts as "none", even when rule 4's fallback would give a usable one. Fix: "usable" = what `getCurrentUser` would
+   resolve to (share that logic).
+   Slice: `'approving a join request does not move a user whose fallback organization is usable'`.
+6. **Double-submitted join request returns a raw database error** (`onboarding.ts`, `requestToJoinOrganization`).
+   Check-then-insert races; the second insert hits `Membership_userId_organizationId_key` (P2002, a 500). Catch it and
+   throw the same `ForbiddenError`. No test (a race); fix by inspection.
+
+### Smaller things — no new tests unless noted
+
+7. **Too many queries per user row** (`users.ts`): up to ~11 identical `membershipHere` lookups per `User` (8 private
+   fields + `organizationId`, `status`, `organization`). Look the membership up once per root (memoize per request,
+   or fetch with the user).
+8. **Repeated code**: `orderBy: [{ createdAt: 'asc' }, { id: 'asc' }]` in five places (`auth.ts`, `onboarding.ts`,
+   `superuser.ts` ×2, `scripts/makeSuperuser.ts`) → one constant. "Is there an `ACTIVE` membership in org X" is worked
+   out in `auth.ts`, `switchOrganization` and `updateUserStatus` → one helper (pairs with 5). In
+   `requestToJoinOrganization`, `membershipsOf` runs twice.
+9. **`signInAs` drifts from `getCurrentUser`** (`authz.testHelpers.ts`): for a deactivated user it returns
+   `status: 'INACTIVE'` where seam B gives `null`, and it skips the rule-4 fallback. No test depends on it today. Make
+   it mirror rule 5, or build it from `getCurrentUser`.
+10. **Docs and naming**: section 4.4 still describes `signInAs(user, clerkRoles)`; add `multi`, `seenAs` and the new
+    `signInAs(user, organizationId?)`. Rename `onboardCreateOrganization` to `createMyOrganization` in M2 (the web is
+    touched there anyway).
+
+### Phase MR done when
+
+- [x] 1–4 fixed with their slices seen red, before M1 is merged.
+- [x] 5–6 fixed.
+- [x] 7–10 done; the rename in 10 moved to the M2 list (section 7b).
 
 ---
 
@@ -1052,9 +1157,9 @@ No new behaviour, so no new tests. The whole suite must stay green after each it
 | 2 | Phase 1 (migrations, scripts, dual-write) | Done |
 | 3 | Backfill on production | Done |
 | 4 | PR 2A (roles from the database). Last backfill right before it reaches `master`. | In `development` |
-| 5 | PR 2B (onboarding, directives) and PR 2C (service access), in either order | 2B in `development`; 2C is PR #68 |
-| 6 | PR 2D (closed shared report, graph) | **Next** |
-| 7 | Phase M: M1 (API + expand migration), M2 (web switcher). 3.1 may go before this. | |
+| 5 | PR 2B (onboarding, directives) and PR 2C (service access), in either order | In `development` |
+| 6 | PR 2D (closed shared report, graph) | In `development` |
+| 7 | Phase M: M1 (API + expand migration), MR (review fixes, section 7c, on the M1 branch), M2 (web switcher). 3.1 may go before this. | M1 and MR done; next M2 |
 | 8 | Phase 3 PRs (reimbursement review, then user management 3.4, which needs Phase M). Can be split. | |
 | 9 | M3 contract migration, once M1–M2 are live and checked. | |
 | 10 | Phase 4 cleanup, and the Clerk metadata removal one week after step 6 (all of Phase 2 live). | |
