@@ -131,6 +131,14 @@ export const updateUser: MutationResolvers['updateUser'] = async ({
   input,
 }) => {
   await assertSelfOrCanManage(id)
+  // A join request lets an admin see who is asking, not change them
+  if (
+    id !== context.currentUser.dbUserId &&
+    !hasRole('superuser') &&
+    (await membershipHere(id)).status !== 'ACTIVE'
+  ) {
+    throw new ForbiddenError("You don't have access to this user")
+  }
 
   // Bank details have their own mutation; membership fields are not profile data
   const {
@@ -188,11 +196,12 @@ export const deleteUser: MutationResolvers['deleteUser'] = async ({ id }) => {
   })
 }
 
-// Payment details and home address: the user themself, or an admin of an organization they belong to (to pay out).
+// Payment details and home address: the user themself, or an admin of an organization where they are active (to pay out).
 const canSeePrivate = async (root: { id: number }) =>
   root.id === context.currentUser?.dbUserId ||
   (isOrgAdmin(context.currentUser.organizationId) &&
-    !!(await rowMembership(root, context.currentUser.organizationId)))
+    (await rowMembership(root, context.currentUser.organizationId))?.status ===
+      'ACTIVE')
 
 const PRIVATE_FIELDS = [
   'bankAccount',

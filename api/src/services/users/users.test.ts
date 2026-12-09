@@ -232,6 +232,21 @@ describe('access', () => {
     ).rejects.toThrow(ForbiddenError)
   })
 
+  scenario('authz', 'an admin cannot see the bank details of someone who only asked to join', async (s) => {
+    signInAs(s.user.adminA)
+    const iban = UserFields.iban as (a: unknown, o: unknown) => unknown
+
+    expect(await iban({}, { root: s.user.pendingA })).toEqual(null)
+  })
+
+  scenario('authz', 'an admin cannot change the profile of someone who only asked to join', async (s) => {
+    signInAs(s.user.adminA)
+
+    await expect(
+      updateUser({ id: s.user.pendingA.id, input: { email: 'taken@example.com' } })
+    ).rejects.toThrow(ForbiddenError)
+  })
+
   // <slices>
 })
 
