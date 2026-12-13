@@ -1,8 +1,8 @@
 // Fixed colors for the core categories so they look the same everywhere.
 const CORE = {
   Accommodation: 'hsl(var(--chart-1))',
-  'Car - distance-based': 'hsl(var(--chart-2))',
-  'Fuel Expenses': 'hsl(var(--chart-3))',
+  'Car - distance-based': 'hsl(var(--chart-3))',
+  'Fuel Expenses': 'hsl(var(--chart-2))',
   Flights: 'hsl(var(--chart-4))',
   Groceries: 'hsl(var(--chart-5))',
   'Other miscellaneous': 'hsl(var(--chart-6))',

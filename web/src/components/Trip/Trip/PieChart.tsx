@@ -74,6 +74,7 @@ export function ExpenseChart({ data, type }: ExpenseChartProps) {
                 outerRadius={110}
                 paddingAngle={4}
                 dataKey="value"
+                stroke="none"
               >
                 {chartData.map((entry) => (
                   <Cell key={entry.category} fill={colors[entry.category]} />
