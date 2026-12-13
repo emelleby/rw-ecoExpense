@@ -19,6 +19,8 @@ import {
 import { Link, routes } from '@redwoodjs/router'
 import type { CellSuccessProps, CellFailureProps } from '@redwoodjs/web'
 
+import { categoryColors } from 'src/lib/categoryColors'
+
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/Alert'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card'
 import { GlowEffect } from '@/components/ui/glow-effect'
@@ -340,56 +342,44 @@ interface CarbonCategory {
   unit: string
 }
 
-// Color mapping for carbon categories, using the same colors as PieChart
-const CATEGORY_COLORS = {
-  'Car - distance-based': 'hsl(var(--chart-1))', // Blue
-  Accommodation: 'hsl(var(--chart-2))', // Red
-  'Fuel Expenses': 'hsl(var(--chart-3))', // Green
-  Flights: 'hsl(var(--chart-4))', // Orange
-  'Other miscellaneous': 'hsl(var(--chart-5))', // Purple
-  Groceries: 'hsl(var(--chart-6))', // Teal
-} as const
-
-// Default color for categories not in the mapping
-const DEFAULT_COLOR = 'hsl(var(--primary))'
-
 const CarbonImpactChart = ({
   categories,
 }: {
   categories: CarbonCategory[]
-}) => (
-  <Card>
-    <CardHeader>
-      <CardTitle>Carbon Impact by Category</CardTitle>
-    </CardHeader>
-    <CardContent className="space-y-4">
-      {categories.map((category) => {
-        const categoryColor =
-          CATEGORY_COLORS[category.category as keyof typeof CATEGORY_COLORS] ||
-          DEFAULT_COLOR
-        return (
-          <div key={category.category}>
-            <div className="mb-2 flex items-center justify-between text-sm">
-              <div>{category.category}</div>
-              <div>
-                {category.amount} {category.unit}
+}) => {
+  const colors = categoryColors(categories.map((c) => c.category))
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Carbon Impact by Category</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {categories.map((category) => {
+          const categoryColor = colors[category.category]
+          return (
+            <div key={category.category}>
+              <div className="mb-2 flex items-center justify-between text-sm">
+                <div>{category.category}</div>
+                <div>
+                  {category.amount} {category.unit}
+                </div>
+              </div>
+              <div className="relative h-2 w-full overflow-hidden rounded-full bg-gray-200">
+                <div
+                  className="absolute h-full transition-all"
+                  style={{
+                    width: `${(category.amount / categories.reduce((acc, cat) => acc + cat.amount, 0)) * 100}%`,
+                    backgroundColor: categoryColor,
+                  }}
+                />
               </div>
             </div>
-            <div className="relative h-2 w-full overflow-hidden rounded-full bg-gray-200">
-              <div
-                className="absolute h-full transition-all"
-                style={{
-                  width: `${(category.amount / categories.reduce((acc, cat) => acc + cat.amount, 0)) * 100}%`,
-                  backgroundColor: categoryColor,
-                }}
-              />
-            </div>
-          </div>
-        )
-      })}
-    </CardContent>
-  </Card>
-)
+          )
+        })}
+      </CardContent>
+    </Card>
+  )
+}
 
 interface DashboardData {
   expenses: {
