@@ -2,11 +2,12 @@ import type {
   QueryResolvers,
   MutationResolvers,
   UserRelationResolvers,
+  ResolversTypes,
 } from 'types/graphql'
 
 import { ForbiddenError } from '@redwoodjs/graphql-server'
 
-import { hasRole } from 'src/lib/auth'
+import { hasRole, type CurrentUser } from 'src/lib/auth'
 import {
   audit,
   isOrgAdmin,
@@ -299,7 +300,7 @@ export const updateMyProfile: MutationResolvers['updateMyProfile'] = ({
 // Users manage their own bank details from their profile page.
 export const updateMyBankAccount: MutationResolvers['updateMyBankAccount'] =
   async ({ input }, { context }) => {
-    const userId = context.currentUser.dbUserId
+    const userId = (context.currentUser as CurrentUser).dbUserId
     if (!userId) {
       throw new Error('No user is linked to the current session')
     }
@@ -368,7 +369,10 @@ export const User: UserRelationResolvers = {
   expenses: (_obj, { root }) => {
     return db.user
       .findUnique({ where: { id: root?.id } })
-      .Expense({ where: readableByMe('expense') })
+      .Expense({ where: readableByMe('expense') }) as unknown as Promise<
+      // totalCo2Emissions is computed by the Expense field resolver
+      ResolversTypes['Expense'][]
+    >
   },
   trips: (_obj, { root }) => {
     return db.user

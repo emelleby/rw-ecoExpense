@@ -1,6 +1,6 @@
 import { ForbiddenError } from '@redwoodjs/graphql-server'
 
-import { signInAs } from '../../lib/authz.testHelpers'
+import { resolved, signInAs } from '../../lib/authz.testHelpers'
 
 import {
   customers,
@@ -15,8 +15,8 @@ describe('access', () => {
   scenario('authz', 'a member sees the customers of their organization', async (s) => {
     signInAs(s.user.memberA1)
 
-    expect((await customers()).map((c) => c.name)).toEqual(['Customer A'])
-    expect((await customersByUser()).map((c) => c.name)).toEqual(['Customer A'])
+    expect(resolved(await customers()).map((c) => c.name)).toEqual(['Customer A'])
+    expect(resolved(await customersByUser()).map((c) => c.name)).toEqual(['Customer A'])
   })
 
   scenario('authz', 'a user from another organization cannot read a customer', async (s) => {

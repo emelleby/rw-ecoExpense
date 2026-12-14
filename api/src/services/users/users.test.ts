@@ -2,9 +2,10 @@ import type { User } from '@prisma/client'
 
 import { ForbiddenError } from '@redwoodjs/graphql-server'
 
+import type { CurrentUser } from 'src/lib/auth'
 import { db } from 'src/lib/db'
 
-import { seenAs, signInAs } from '../../lib/authz.testHelpers'
+import { resolved, seenAs, signInAs } from '../../lib/authz.testHelpers'
 import { expenses } from '../expenses/expenses'
 import {
   myMemberships,
@@ -41,7 +42,7 @@ describe('users', () => {
   })
 
   scenario('returns a single user', async (scenario: StandardScenario) => {
-    mockCurrentUser({ dbUserId: scenario.user.one.id })
+    mockCurrentUser({ dbUserId: scenario.user.one.id } as CurrentUser)
 
     const result = await user({ id: scenario.user.one.id })
 
@@ -49,7 +50,7 @@ describe('users', () => {
   })
 
   scenario('deletes a user', async (scenario: StandardScenario) => {
-    mockCurrentUser({ dbUserId: -1, status: 'ACTIVE', isSuperuser: true, roles: ['superuser'] })
+    mockCurrentUser({ dbUserId: -1, status: 'ACTIVE', isSuperuser: true, roles: ['superuser'] } as CurrentUser)
     const original = (await deleteUser({ id: scenario.user.one.id })) as User
     const result = await user({ id: original.id })
 
@@ -136,7 +137,7 @@ describe('access', () => {
       organizationId: s.organization.A.id,
     })
 
-    expect(result.map((u) => u.username).sort()).toEqual([
+    expect(resolved(result).map((u) => u.username).sort()).toEqual([
       'adminA',
       'inactiveA',
       'memberA1',
@@ -252,7 +253,7 @@ describe('access', () => {
     await approveJoinRequest({ userId: s.user.memberA2.id, role: 'MEMBER' })
 
     signInAs(s.user.memberA2)
-    expect((await myMemberships()).map((m) => [m.organization.name, m.status])).toEqual([
+    expect(resolved(await myMemberships()).map((m) => [m.organization.name, m.status])).toEqual([
       ['Org A', 'ACTIVE'],
       ['Org B', 'ACTIVE'],
     ])
@@ -288,7 +289,7 @@ describe('access', () => {
     signInAs(s.user.superuser) // working in B
 
     const listed = await usersByOrganization({ organizationId: s.organization.A.id })
-    const root = listed.find((u) => u.username === 'pendingA')
+    const root = resolved(listed).find((u) => u.username === 'pendingA')
     const status = UserFields.status as (a: unknown, o: unknown) => unknown
 
     expect(await status({}, { root })).toEqual('PENDING')
@@ -549,7 +550,7 @@ describe('relations', () => {
 
     const listed = await usersByOrganization({ organizationId: s.organization.A.id })
     const roleOf = async (username: string) =>
-      field('role', listed.find((u) => u.username === username))
+      field('role', resolved(listed).find((u) => u.username === username))
 
     expect(await roleOf('adminA')).toEqual('ADMIN')
     expect(await roleOf('multi')).toEqual('MEMBER') // admin in B, member in A

@@ -8,7 +8,7 @@ import TasksLayout from './TasksLayout'
 describe('TasksLayout', () => {
   it('renders successfully', () => {
     expect(() => {
-      render(<TasksLayout />)
+      render(<TasksLayout title="Test" />)
     }).not.toThrow()
   })
 })

@@ -12,7 +12,7 @@ import {
   CardFooter,
 } from 'src/components/ui/Card'
 
-import HomeCell from '@/components/HomeCell/HomeCell'
+import HomeCell from 'src/components/HomeCell'
 
 const HomePage = ({ title = 'Dashboard' }) => {
   return (

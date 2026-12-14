@@ -10,14 +10,14 @@ describe('AppshellLayout', () => {
     mockCurrentUser({
       id: 'user_test',
       dbUserId: 42,
-      roles: 'user',
-      firstName: 'Test',
-      lastName: 'User',
-      email: 'test@example.com',
-      emailAddresses: [{ emailAddress: 'test@example.com' }],
+      organizationId: 1,
+      role: 'MEMBER',
+      isSuperuser: false,
+      status: 'ACTIVE',
+      roles: ['member'],
     })
     expect(() => {
-      render(<AppshellLayout />)
+      render(<AppshellLayout title="Test" />)
     }).not.toThrow()
   })
 })

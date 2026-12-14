@@ -12,15 +12,10 @@ const meta: Meta = {
         id: 'user_2pkZyi796FvxrYZlUpFeddb3C0e',
         dbUserId: 4,
         organizationId: 8,
+        role: 'ADMIN',
+        isSuperuser: true,
+        status: 'ACTIVE',
         roles: ['admin', 'superuser'],
-        metadata: {
-          organizationId: 8,
-          roles: ['admin', 'superuser'],
-        },
-        username: 'testuser',
-        primaryEmailAddress: {
-          emailAddress: 'test@example.com',
-        },
       })
 
       return <Story />

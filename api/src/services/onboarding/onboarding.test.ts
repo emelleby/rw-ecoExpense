@@ -4,7 +4,7 @@ import { ForbiddenError } from '@redwoodjs/graphql-server'
 
 import { db } from 'src/lib/db'
 
-import { seenAs, signInAs } from '../../lib/authz.testHelpers'
+import { resolved, seenAs, signInAs } from '../../lib/authz.testHelpers'
 
 import { organizations } from '../organizations/organizations'
 import { approveJoinRequest, user } from '../users/users'
@@ -78,7 +78,7 @@ describe('access', () => {
 
     await requestToJoinOrganization({ organizationId: s.organization.A.id })
 
-    const [result] = await myMemberships()
+    const [result] = resolved(await myMemberships())
     expect([result.status, result.role, result.organization.name]).toEqual([
       'PENDING',
       null,
@@ -103,7 +103,7 @@ describe('access', () => {
       organizationId: s.organization.A.id,
       roles: ['member'],
     })
-    expect((await myMemberships()).map((m) => [m.organization.name, m.status])).toEqual([
+    expect(resolved(await myMemberships()).map((m) => [m.organization.name, m.status])).toEqual([
       ['Org A', 'ACTIVE'],
       ['Org B', 'PENDING'],
     ])
@@ -124,7 +124,7 @@ describe('access', () => {
     await cancelJoinRequest({ organizationId: s.organization.A.id })
     await requestToJoinOrganization({ organizationId: s.organization.B.id })
 
-    expect((await myMemberships()).map((m) => m.organization.name)).toEqual(['Org B'])
+    expect(resolved(await myMemberships()).map((m) => m.organization.name)).toEqual(['Org B'])
   })
 
   scenario('authz', 'a deactivated user cannot cancel their way back into onboarding', async (s) => {
@@ -133,7 +133,7 @@ describe('access', () => {
     await expect(
       cancelJoinRequest({ organizationId: s.organization.A.id })
     ).rejects.toThrow(ForbiddenError)
-    expect((await myMemberships()).map((m) => m.status)).toEqual(['INACTIVE'])
+    expect(resolved(await myMemberships()).map((m) => m.status)).toEqual(['INACTIVE'])
   })
 
   scenario('authz', 'if creating the organization fails, no user is created', async () => {
@@ -158,7 +158,7 @@ describe('access', () => {
     await expect(createMyOrganization({ input: newOrg })).rejects.toThrow()
 
     signInAs(s.user.superuser)
-    expect((await organizations()).map((o) => o.name).sort()).toEqual([
+    expect(resolved(await organizations()).map((o) => o.name).sort()).toEqual([
       'Org A',
       'Org B',
     ])
@@ -226,7 +226,7 @@ describe('access', () => {
 
     await cancelJoinRequest({ organizationId: s.organization.B.id })
 
-    expect((await myMemberships()).map((m) => [m.organization.name, m.status])).toEqual([
+    expect(resolved(await myMemberships()).map((m) => [m.organization.name, m.status])).toEqual([
       ['Org A', 'ACTIVE'],
     ])
     expect((await seenAs('clerk_memberA1')).roles).toEqual(['member'])
@@ -255,7 +255,7 @@ describe('access', () => {
     })
     signInAs(s.user.multi)
 
-    expect((await myMemberships()).map((m) => [m.organization.name, m.status])).toEqual([
+    expect(resolved(await myMemberships()).map((m) => [m.organization.name, m.status])).toEqual([
       ['Org A', 'ACTIVE'],
       ['Org B', 'INACTIVE'],
     ])

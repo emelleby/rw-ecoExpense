@@ -37,8 +37,9 @@ export type ExpenseCategory =
   | 'Groceries'
 
 interface Expense {
-  id: string
-  category: ExpenseCategory
+  id: number | string
+  // Category name, such as one of ExpenseCategory
+  category: string
   amount: number
   emissions: number
   date: string

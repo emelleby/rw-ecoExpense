@@ -9,7 +9,7 @@ export const standard = (/* vars, { ctx, req } */) => ({
     endDate: '2026-03-03T00:00:00.000Z',
     userId: 1,
     approvedDate: null,
-    reimbursementStatus: 'PENDING',
+    reimbursementStatus: 'PENDING' as const,
     transactionId: null,
     secondaryCurrency: null,
     projectId: 1,

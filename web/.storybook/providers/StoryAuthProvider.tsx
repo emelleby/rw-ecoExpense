@@ -1,7 +1,7 @@
 import React from 'react'
 
 import { ClerkProvider } from '@clerk/clerk-react'
-import { AuthProvider as RedwoodAuthProvider } from 'web/src/auth.tsx'
+import { AuthProvider as RedwoodAuthProvider } from 'web/src/auth'
 
 export interface MockUser {
   id: string

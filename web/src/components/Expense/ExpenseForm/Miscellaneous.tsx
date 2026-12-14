@@ -42,7 +42,6 @@ interface ExpenseFormProps {
   onSave: (data: CreateExpenseInput, id?: number) => void // Accept CreateExpenseInput directly
   expense?: FormExpense
   trips: { id: number; name: string }[]
-  projects: { id: number; name: string }[]
   error: RWGqlError
   loading?: boolean
 }
@@ -58,12 +57,28 @@ const QUERY: TypedDocumentNode<FindSectors, FindSectorsVariables> = gql`
   }
 `
 
+// The fields this form reads and writes through formMethods
+interface MiscellaneousFormValues {
+  date: Date | string
+  tripId: number
+  description: string
+  merchant: string
+  amount: number
+  currency: string
+  nokAmount: number
+  // Typing in the rate field stores the cleaned-up text as is
+  exchangeRate: number | string
+  purchaceType: string
+  economy: string
+  sectorId: number
+}
+
 export const Miscellaneous: FC<ExpenseFormProps> = (
   props: ExpenseFormProps
 ) => {
   const date = new Date()
 
-  const formMethods = useForm({
+  const formMethods = useForm<MiscellaneousFormValues>({
     defaultValues: {
       currency: props.expense?.currency || 'NOK',
       exchangeRate: props.expense?.exchangeRate || 1,

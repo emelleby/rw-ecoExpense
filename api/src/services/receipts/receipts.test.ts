@@ -11,10 +11,11 @@ jest.mock('src/lib/storage', () => ({
 
 import { ForbiddenError, SyntaxError } from '@redwoodjs/graphql-server'
 
+import type { CurrentUser } from 'src/lib/auth'
 import { db } from 'src/lib/db'
 import { storage } from 'src/lib/storage'
 
-import { signInAs } from '../../lib/authz.testHelpers'
+import { resolved, signInAs } from '../../lib/authz.testHelpers'
 
 import {
   receipts,
@@ -54,7 +55,7 @@ describe('receipts', () => {
 
     const result = await receipts()
 
-    expect(result.map((r) => r.id)).toEqual([scenario.receipt.draftA1.id])
+    expect(resolved(result).map((r) => r.id)).toEqual([scenario.receipt.draftA1.id])
   })
 
   scenario('authz', 'returns a single receipt', async (scenario) => {
@@ -92,7 +93,7 @@ describe('createUploadUrl', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     mockBucket.mockReturnValue({ file })
-    mockCurrentUser({ dbUserId: 1, status: 'ACTIVE' })
+    mockCurrentUser({ dbUserId: 1, status: 'ACTIVE' } as CurrentUser)
   })
 
   it('returns a signed upload URL and public URL for an image', async () => {

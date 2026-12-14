@@ -2,7 +2,7 @@ import { ForbiddenError, UserInputError } from '@redwoodjs/graphql-server'
 
 import { db } from 'src/lib/db'
 
-import { seenAs, signInAs } from '../../lib/authz.testHelpers'
+import { resolved, seenAs, signInAs } from '../../lib/authz.testHelpers'
 
 import {
   organizations,
@@ -29,7 +29,7 @@ describe('organizations', () => {
     await deleteOrganization({ id: created.id })
 
     expect(updated.regnr).toEqual('reg000004')
-    expect((await organizations()).map((o) => o.name).sort()).toEqual([
+    expect(resolved(await organizations()).map((o) => o.name).sort()).toEqual([
       'Org A',
       'Org B',
     ])
@@ -40,7 +40,7 @@ describe('access', () => {
   scenario('authz', 'a user without membership can list organizations', async (s) => {
     signInAs(s.user.pendingA)
 
-    expect((await organizations()).map((o) => o.name).sort()).toEqual([
+    expect(resolved(await organizations()).map((o) => o.name).sort()).toEqual([
       'Org A',
       'Org B',
     ])
@@ -135,7 +135,7 @@ describe('access', () => {
 
     await updateMyOrganization({ input: { name: 'Org B renamed' } })
 
-    expect((await organizations()).map((o) => o.name).sort()).toEqual([
+    expect(resolved(await organizations()).map((o) => o.name).sort()).toEqual([
       'Org A',
       'Org B renamed',
     ])
@@ -203,9 +203,9 @@ describe('access', () => {
     await deactivateMyOrganization({ confirmName: 'Org A' })
 
     signInAs(s.user.memberB)
-    expect((await organizations()).map((o) => o.name)).toEqual(['Org B'])
+    expect(resolved(await organizations()).map((o) => o.name)).toEqual(['Org B'])
     signInAs(s.user.superuser)
-    expect((await organizations()).map((o) => [o.name, o.status]).sort()).toEqual([
+    expect(resolved(await organizations()).map((o) => [o.name, o.status]).sort()).toEqual([
       ['Org A', 'INACTIVE'],
       ['Org B', 'ACTIVE'],
     ])

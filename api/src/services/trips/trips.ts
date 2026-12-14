@@ -2,6 +2,7 @@ import type {
   QueryResolvers,
   MutationResolvers,
   TripRelationResolvers,
+  ResolversTypes,
 } from 'types/graphql'
 
 import { getConversionRate } from 'src/lib/currency'
@@ -379,7 +380,10 @@ export const Trip: TripRelationResolvers = {
   expenses: (_obj, { root }) => {
     return db.trip
       .findUnique({ where: { id: root?.id } })
-      .Expense({ where: readableByMe('expense') })
+      .Expense({ where: readableByMe('expense') }) as unknown as Promise<
+      // totalCo2Emissions is computed by the Expense field resolver
+      ResolversTypes['Expense'][]
+    >
   },
   project: (_obj, { root }) => {
     return db.trip.findUnique({ where: { id: root?.id } }).Project()

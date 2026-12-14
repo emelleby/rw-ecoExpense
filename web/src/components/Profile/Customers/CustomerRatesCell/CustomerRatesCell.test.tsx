@@ -24,7 +24,7 @@ describe('CustomerRatesCell', () => {
 
   it('renders Failure successfully', async () => {
     expect(() => {
-      render(<Failure error={new Error('Oh no')} />)
+      render(<Failure error={new Error('Oh no')} customerId={1} />)
     }).not.toThrow()
   })
 
@@ -36,7 +36,9 @@ describe('CustomerRatesCell', () => {
 
   it('renders Success successfully', async () => {
     expect(() => {
-      render(<Success customerRates={standard().customerRates} />)
+      render(
+        <Success ratesByCustomer={standard().ratesByCustomer} customerId={1} />
+      )
     }).not.toThrow()
   })
 })

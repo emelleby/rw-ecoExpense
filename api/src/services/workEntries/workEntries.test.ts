@@ -1,6 +1,6 @@
 import { ForbiddenError } from '@redwoodjs/graphql-server'
 
-import { signInAs } from '../../lib/authz.testHelpers'
+import { resolved, signInAs } from '../../lib/authz.testHelpers'
 
 import {
   workEntries,
@@ -24,8 +24,8 @@ describe('access', () => {
 
     const created = await createWorkEntry({ input: newEntry(s.rate.A.id) as never })
 
-    expect((await workEntriesByUser()).map((w) => w.id)).toEqual([created.id])
-    expect((await workEntries()).map((w) => w.id)).toEqual([created.id])
+    expect(resolved(await workEntriesByUser()).map((w) => w.id)).toEqual([created.id])
+    expect(resolved(await workEntries()).map((w) => w.id)).toEqual([created.id])
   })
 
   scenario('authz', "a member cannot read another member's work entry", async (s) => {
@@ -59,7 +59,7 @@ describe('access', () => {
     expect((await workEntry({ id: s.workEntry.A1.id })).id).toEqual(
       s.workEntry.A1.id
     )
-    expect((await workEntries()).map((w) => w.id)).toEqual([s.workEntry.A1.id])
+    expect(resolved(await workEntries()).map((w) => w.id)).toEqual([s.workEntry.A1.id])
   })
 
   scenario('authz', "an admin cannot change a member's work entry", async (s) => {

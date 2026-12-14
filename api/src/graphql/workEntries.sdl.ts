@@ -23,6 +23,7 @@ export const schema = gql`
     endTime: DateTime
     duration: Float!
     rateId: Int!
+    description: String!
   }
 
   input UpdateWorkEntryInput {
@@ -31,6 +32,7 @@ export const schema = gql`
     endTime: DateTime
     duration: Float
     rateId: Int
+    description: String
   }
 
   type Mutation {

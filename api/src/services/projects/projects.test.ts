@@ -1,6 +1,6 @@
 import { ForbiddenError } from '@redwoodjs/graphql-server'
 
-import { signInAs } from '../../lib/authz.testHelpers'
+import { resolved, signInAs } from '../../lib/authz.testHelpers'
 
 import {
   projects,
@@ -17,7 +17,7 @@ describe('projects', () => {
 
     const result = await projects({})
 
-    expect(result.map((p) => p.id)).toEqual([s.project.A.id])
+    expect(resolved(result).map((p) => p.id)).toEqual([s.project.A.id])
   })
 
   scenario('authz', 'returns a single project', async (s) => {
@@ -31,7 +31,7 @@ describe('projects', () => {
   scenario('authz', 'creates a project', async (s) => {
     signInAs(s.user.memberA1)
 
-    const result = await createProject({ input: { name: 'New project' } })
+    const result = await createProject({ input: { name: 'New project', active: true } })
 
     expect(result.name).toEqual('New project')
     expect(result.organizationId).toEqual(s.organization.A.id)
@@ -42,7 +42,7 @@ describe('projects', () => {
 
     const result = await updateProject({
       id: s.project.A.id,
-      input: { name: 'Renamed' },
+      input: { name: 'Renamed', active: true },
     })
 
     expect(result.name).toEqual('Renamed')
@@ -50,12 +50,12 @@ describe('projects', () => {
 
   scenario('authz', 'deletes a project', async (s) => {
     signInAs(s.user.adminA)
-    const created = await createProject({ input: { name: 'Temporary' } })
+    const created = await createProject({ input: { name: 'Temporary', active: true } })
 
     await deleteProject({ id: created.id })
 
     expect(
-      (await projects({})).map((p) => p.id)
+      resolved(await projects({})).map((p) => p.id)
     ).not.toContain(created.id)
   })
 })
@@ -79,7 +79,7 @@ describe('access', () => {
     signInAs(s.user.adminB)
 
     await expect(
-      updateProject({ id: s.project.A.id, input: { name: 'Hacked' } })
+      updateProject({ id: s.project.A.id, input: { name: 'Hacked', active: true } })
     ).rejects.toThrow(ForbiddenError)
     await expect(deleteProject({ id: s.project.A.id })).rejects.toThrow(
       ForbiddenError

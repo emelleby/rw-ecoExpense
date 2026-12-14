@@ -4,7 +4,7 @@ import { ForbiddenError } from '@redwoodjs/graphql-server'
 
 import { db } from 'src/lib/db'
 
-import { seenAs, signInAs } from '../../lib/authz.testHelpers'
+import { resolved, seenAs, signInAs } from '../../lib/authz.testHelpers'
 import { switchOrganization } from '../onboarding/onboarding'
 
 import {
@@ -38,7 +38,7 @@ describe('trips', () => {
 
     const result = await trips()
 
-    expect(result.map((t) => t.id).sort()).toEqual(
+    expect(resolved(result).map((t) => t.id).sort()).toEqual(
       [s.trip.draftA1.id, s.trip.pendingA1.id].sort()
     )
   })
@@ -60,6 +60,7 @@ describe('trips', () => {
         startDate: '2024-11-19T23:29:58.047Z',
         endDate: '2024-11-19T23:29:58.047Z',
         projectId: s.project.A.id,
+        userId: s.user.memberA1.id, // required by the SDL; the service uses the signed-in user
       },
     })
 
@@ -110,7 +111,7 @@ describe('trips', () => {
 
     await deleteTrip({ id: s.trip.draftA1.id })
 
-    expect((await trips()).map((t) => t.id)).toEqual([s.trip.pendingA1.id])
+    expect(resolved(await trips()).map((t) => t.id)).toEqual([s.trip.pendingA1.id])
   })
 
   scenario('authz', 'creates a share link', async (s) => {
@@ -412,6 +413,7 @@ describe('access', () => {
           startDate: '2024-11-19T00:00:00.000Z',
           endDate: '2024-11-20T00:00:00.000Z',
           projectId: s.project.B.id,
+          userId: s.user.memberA1.id, // required by the SDL; the service uses the signed-in user
         },
       })
     ).rejects.toThrow(ForbiddenError)
@@ -427,6 +429,7 @@ describe('access', () => {
           startDate: '2024-11-19T00:00:00.000Z',
           endDate: '2024-11-20T00:00:00.000Z',
           projectId: s.project.A.id,
+          userId: s.user.pendingA.id, // required by the SDL; the service uses the signed-in user
         },
       })
     ).rejects.toThrow('Your membership is not active')
@@ -689,7 +692,7 @@ describe('reimbursement review', () => {
 
   scenario('authz', 'the review list shows an admin the pending requests of their organization only', async (s) => {
     signInAs(s.user.adminA)
-    const ids = (await tripsForReview({ status: 'PENDING' })).map((t) => t.id)
+    const ids = resolved(await tripsForReview({ status: 'PENDING' })).map((t) => t.id)
     expect(ids).toEqual([s.trip.pendingA1.id])
   })
 

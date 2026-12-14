@@ -12,7 +12,7 @@ import { ForbiddenError } from '@redwoodjs/graphql-server'
 
 import { db } from 'src/lib/db'
 
-import { signInAs } from '../../lib/authz.testHelpers'
+import { resolved, signInAs } from '../../lib/authz.testHelpers'
 
 import {
   expenses,
@@ -37,7 +37,7 @@ describe('expenses', () => {
 
     const result = await expenses()
 
-    expect(result.map((e) => e.id).sort()).toEqual(
+    expect(resolved(result).map((e) => e.id).sort()).toEqual(
       [s.expense.draftA1.id, s.expense.pendingA1.id].sort()
     )
   })
@@ -332,7 +332,8 @@ describe('access', () => {
       } as never,
     })
 
-    expect(result.Receipt.url).toEqual(
+    // The service returns the Prisma row, which carries the `Receipt` relation
+    expect((result as unknown as { Receipt: { url: string } }).Receipt.url).toEqual(
       'https://storage.googleapis.com/ecoexpense-receipts/receipts/new.pdf'
     )
   })

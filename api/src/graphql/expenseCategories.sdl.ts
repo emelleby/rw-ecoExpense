@@ -12,10 +12,12 @@ export const schema = gql`
 
   input CreateExpenseCategoryInput {
     name: String!
+    norName: String!
   }
 
   input UpdateExpenseCategoryInput {
     name: String
+    norName: String
   }
 
   type Mutation {

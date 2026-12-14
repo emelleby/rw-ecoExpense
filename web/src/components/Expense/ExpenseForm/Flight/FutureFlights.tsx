@@ -50,7 +50,6 @@ interface ExpenseFormProps {
   onSave: (data: CreateExpenseInput, id?: number) => void
   expense?: FormExpense
   trips: { id: number; name: string }[]
-  projects: { id: number; name: string }[]
   error: RWGqlError
   loading?: boolean
 }
@@ -110,6 +109,25 @@ const toLocalYMD = (d: Date) =>
 const ymdToIso = (day: string) =>
   parse(day, 'yyyy-MM-dd', new Date()).toISOString()
 
+// The fields this form reads and writes through formMethods
+interface FutureFlightFormValues {
+  date: Date | string
+  tripId: number
+  description: string
+  merchant: string
+  amount: number
+  currency: string
+  nokAmount: number
+  // Typing in the rate field stores the cleaned-up text as is
+  exchangeRate: number | string
+  from: string
+  to: string
+  airline: string
+  flightNumber: string
+  flightClass: string
+  passengers: number
+}
+
 export const FutureFlights: FC<ExpenseFormProps> = (
   props: ExpenseFormProps
 ) => {
@@ -153,7 +171,7 @@ export const FutureFlights: FC<ExpenseFormProps> = (
     },
   })
 
-  const formMethods = useForm({
+  const formMethods = useForm<FutureFlightFormValues>({
     defaultValues: {
       currency: props.expense?.currency || 'NOK',
       exchangeRate: props.expense?.exchangeRate || 1,

@@ -39,12 +39,26 @@ interface ExpenseFormProps {
   name: string
 }
 
+// The fields this form reads and writes through formMethods
+interface PublicTransportFormValues {
+  date: Date | string
+  tripId: number
+  description: string
+  merchant: string
+  amount: number
+  currency: string
+  nokAmount: number
+  // Typing in the rate field stores the cleaned-up text as is
+  exchangeRate: number | string
+  kilometers: number
+}
+
 export const PublicTransport: FC<ExpenseFormProps> = (
   props: ExpenseFormProps
 ) => {
   const date = new Date()
 
-  const formMethods = useForm({
+  const formMethods = useForm<PublicTransportFormValues>({
     defaultValues: {
       currency: props.expense?.currency || 'NOK',
       exchangeRate: props.expense?.exchangeRate || 1,

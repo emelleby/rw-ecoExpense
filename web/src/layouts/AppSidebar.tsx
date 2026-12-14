@@ -45,7 +45,12 @@ import {
 import UserSidebarGroupCell from 'src/components/UserSidebarGroup/UserSidebarGroupCell'
 
 // Menu items.
-const items = [
+const items: {
+  title: string
+  url: string
+  icon: typeof Home
+  onlyAdmin?: boolean
+}[] = [
   {
     title: 'Home',
     url: 'homey',

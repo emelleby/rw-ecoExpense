@@ -52,7 +52,6 @@ interface ExpenseFormProps {
   onSave: (data: CreateExpenseInput, id?: number) => void // Accept CreateExpenseInput directly
   expense?: FormExpense
   trips: { id: number; name: string }[]
-  projects: { id: number; name: string }[]
   error: RWGqlError
   loading?: boolean
 }
@@ -66,6 +65,26 @@ interface PastFlightDetails {
   flightClass?: string
   passengers?: number
   radiativeFactor?: boolean
+}
+
+// The fields this form reads and writes through formMethods
+interface PastFlightFormValues {
+  date: Date | string
+  tripId: number
+  description: string
+  merchant: string
+  amount: number
+  currency: string
+  nokAmount: number
+  // Typing in the rate field stores the cleaned-up text as is
+  exchangeRate: number | string
+  from: string
+  to: string
+  via: string
+  flightType: string
+  flightClass: string
+  passengers: number
+  radiativeFactor: number
 }
 
 export const PastFlights: FC<ExpenseFormProps> = (props: ExpenseFormProps) => {
@@ -83,7 +102,7 @@ export const PastFlights: FC<ExpenseFormProps> = (props: ExpenseFormProps) => {
     : new Date()
   const date = initialDate
 
-  const formMethods = useForm({
+  const formMethods = useForm<PastFlightFormValues>({
     defaultValues: {
       currency: props.expense?.currency || 'NOK',
       exchangeRate: props.expense?.exchangeRate || 1,

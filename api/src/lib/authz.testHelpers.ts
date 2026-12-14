@@ -34,3 +34,7 @@ export const signInAs = (
 // What getCurrentUser (seam B) makes of a Clerk user right now
 export const seenAs = (clerkId: string) =>
   getCurrentUser({ id: clerkId }, { token: '', type: 'clerk' }, {} as never)
+
+// Generated resolver types say a list may hold promises (`T | Promise<T>`), but
+// our services return plain rows. This only narrows the type for tests.
+export const resolved = <T>(items: ReadonlyArray<T | Promise<T>>) => items as T[]

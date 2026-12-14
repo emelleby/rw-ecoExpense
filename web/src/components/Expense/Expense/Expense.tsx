@@ -62,7 +62,7 @@ const Expense = ({ expense }: Props) => {
   const userName =
     [expense.user.firstName, expense.user.lastName].filter(Boolean).join(' ') ||
     expense.user.username
-  const rows: Array<[string, unknown]> = [
+  const rows: Array<[string, React.ReactNode]> = [
     ['Id', expense.id],
     ['Category', expense.category.name],
     ['Amount', expense.amount],

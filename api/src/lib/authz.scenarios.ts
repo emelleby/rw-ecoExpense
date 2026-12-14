@@ -73,7 +73,7 @@ const workEntry = (owner: string, org: 'A' | 'B') => (scenario) => ({
   },
 })
 
-export const authz = defineScenario({
+export const authz = defineScenario<{ data: any }, string, string>({
   organization: {
     A: { data: { regnr: '100000001', name: 'Org A' } },
     B: { data: { regnr: '100000002', name: 'Org B' } },

@@ -2,7 +2,7 @@ import { ForbiddenError } from '@redwoodjs/graphql-server'
 
 import { db } from 'src/lib/db'
 
-import { signInAs } from '../../lib/authz.testHelpers'
+import { resolved, signInAs } from '../../lib/authz.testHelpers'
 import { workEntries } from '../workEntries/workEntries'
 
 import {
@@ -27,7 +27,7 @@ describe('access', () => {
       const { id } = await userRate(s.user.pendingA.id)
       signInAs(s.user.memberA1)
 
-      expect((await rates()).map((r) => r.id)).toEqual([s.rate.A.id])
+      expect(resolved(await rates()).map((r) => r.id)).toEqual([s.rate.A.id])
       await expect(rate({ id })).rejects.toThrow(ForbiddenError)
     }
   )
@@ -49,14 +49,14 @@ describe('access', () => {
       })
       signInAs(s.user.adminA)
 
-      expect((await workEntries()).map((w) => w.id)).toEqual([s.workEntry.A1.id])
+      expect(resolved(await workEntries()).map((w) => w.id)).toEqual([s.workEntry.A1.id])
     }
   )
 
   scenario('authz', 'a member sees the rates of their organization', async (s) => {
     signInAs(s.user.memberA1)
 
-    expect((await rates()).map((r) => r.id)).toEqual([s.rate.A.id])
+    expect(resolved(await rates()).map((r) => r.id)).toEqual([s.rate.A.id])
   })
 
   scenario('authz', 'a user from another organization cannot read a rate', async (s) => {
@@ -108,7 +108,7 @@ describe('access', () => {
     })
 
     expect(
-      (await ratesByCustomer({ customerId: s.customer.A.id })).map((r) => r.id)
+      resolved(await ratesByCustomer({ customerId: s.customer.A.id })).map((r) => r.id)
     ).toContain(created.id)
   })
 
