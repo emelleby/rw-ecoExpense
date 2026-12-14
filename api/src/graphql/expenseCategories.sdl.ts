@@ -27,6 +27,7 @@ export const schema = gql`
       id: Int!
       input: UpdateExpenseCategoryInput!
     ): ExpenseCategory! @requireAuth(roles: ["superuser"])
-    deleteExpenseCategory(id: Int!): ExpenseCategory! @requireAuth(roles: ["superuser"])
+    deleteExpenseCategory(id: Int!): ExpenseCategory!
+      @requireAuth(roles: ["superuser"])
   }
 `

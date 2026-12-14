@@ -32,7 +32,9 @@ const membershipsOf = (clerkId: string) =>
     orderBy: OLDEST_FIRST,
   })
 
-const toMembership = (m: Awaited<ReturnType<typeof membershipsOf>>[number]) => ({
+const toMembership = (
+  m: Awaited<ReturnType<typeof membershipsOf>>[number]
+) => ({
   status: statusOf(m),
   role: m.role,
   organization: m.Organization,
@@ -52,7 +54,9 @@ const addMembership = async (
   const existing = await tx.user.findUnique({ where: { clerkId } })
   return existing
     ? tx.user.update({ where: { id: existing.id }, data })
-    : tx.user.create({ data: { ...(await profileFromClerk(clerkId)), ...data } })
+    : tx.user.create({
+        data: { ...(await profileFromClerk(clerkId)), ...data },
+      })
 }
 
 export const myMemberships: QueryResolvers['myMemberships'] = async () =>
@@ -111,7 +115,9 @@ export const switchOrganization: MutationResolvers['switchOrganization'] =
       organizationId
     )
     if (!membership) {
-      throw new ForbiddenError('You are not an active member of that organization')
+      throw new ForbiddenError(
+        'You are not an active member of that organization'
+      )
     }
     await db.user.update({
       where: { id: membership.userId },
@@ -123,7 +129,11 @@ export const switchOrganization: MutationResolvers['switchOrganization'] =
 export const cancelJoinRequest: MutationResolvers['cancelJoinRequest'] =
   async ({ organizationId }) => {
     const { count } = await db.membership.deleteMany({
-      where: { User: { clerkId: clerkIdOf() }, organizationId, status: 'PENDING' },
+      where: {
+        User: { clerkId: clerkIdOf() },
+        organizationId,
+        status: 'PENDING',
+      },
     })
     if (count === 0) throw new ForbiddenError('You have no request to cancel')
     return true

@@ -1,4 +1,3 @@
-
 import { Link, routes } from '@redwoodjs/router'
 import { TypedDocumentNode, useMutation } from '@redwoodjs/web'
 import { toast } from '@redwoodjs/web/toast'
@@ -122,15 +121,17 @@ export function ExpenseTable({
               const disabledReason = !isOwner
                 ? 'Only the trip owner can modify this expense'
                 : isModificationDisabled
-                ? expenseTripStatus === 'PENDING'
-                  ? 'This expense cannot be modified because the trip is pending reimbursement'
-                  : 'This expense cannot be modified because the trip has been reimbursed'
-                : ''
+                  ? expenseTripStatus === 'PENDING'
+                    ? 'This expense cannot be modified because the trip is pending reimbursement'
+                    : 'This expense cannot be modified because the trip has been reimbursed'
+                  : ''
 
               return (
                 <TableRow
                   key={`${expense.id}_${expense.date}`}
-                  className={isModificationDisabled ? 'opacity-80 bg-muted' : ''}
+                  className={
+                    isModificationDisabled ? 'bg-muted opacity-80' : ''
+                  }
                 >
                   <TableCell>
                     <div className="flex items-center gap-2">
@@ -142,9 +143,15 @@ export function ExpenseTable({
                       {isModificationDisabled && (
                         <Tooltip>
                           <TooltipTrigger asChild>
-                            <span className="cursor-help text-muted-foreground">🔒</span>
+                            <span className="cursor-help text-muted-foreground">
+                              🔒
+                            </span>
                           </TooltipTrigger>
-                          <TooltipContent side="right" sideOffset={5} className="z-[100]">
+                          <TooltipContent
+                            side="right"
+                            sideOffset={5}
+                            className="z-[100]"
+                          >
                             <p>{disabledReason}</p>
                           </TooltipContent>
                         </Tooltip>
@@ -171,28 +178,30 @@ export function ExpenseTable({
                 </TableRow>
               )
             })}
-        </TableBody>
+          </TableBody>
 
-        <TableFooter>
-          <TableRow>
-            <TableCell colSpan={1000} className="space-x-6 text-center">
-              {showReimburseButton && (
-                <Button
-                  variant="default"
-                  size="sm"
-                  onClick={() => handleReimburse()}
-                >
-                  {tripStatus === 'REJECTED' ? 'Resubmit' : 'Reimburse'}
+          <TableFooter>
+            <TableRow>
+              <TableCell colSpan={1000} className="space-x-6 text-center">
+                {showReimburseButton && (
+                  <Button
+                    variant="default"
+                    size="sm"
+                    onClick={() => handleReimburse()}
+                  >
+                    {tripStatus === 'REJECTED' ? 'Resubmit' : 'Reimburse'}
+                  </Button>
+                )}
+                <Button variant="link" size="sm" asChild>
+                  <Link to={routes.tripReport({ id: tripId })}>
+                    View report
+                  </Link>
                 </Button>
-              )}
-              <Button variant="link" size="sm" asChild>
-                <Link to={routes.tripReport({ id: tripId })}>View report</Link>
-              </Button>
-            </TableCell>
-          </TableRow>
-        </TableFooter>
-      </Table>
-    </div>
+              </TableCell>
+            </TableRow>
+          </TableFooter>
+        </Table>
+      </div>
     </TooltipProvider>
   )
 }

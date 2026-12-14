@@ -1,4 +1,3 @@
-
 import { TypedDocumentNode, useMutation } from '@redwoodjs/web'
 import { toast } from '@redwoodjs/web/toast'
 
@@ -67,7 +66,8 @@ export function ExpenseDetails({
   console.log('Expense Details Data:', data)
   const showReimburseButton =
     isOwner &&
-    ['NOT_REQUESTED', 'REJECTED'].includes(reimbursementStatus) && data.length > 0
+    ['NOT_REQUESTED', 'REJECTED'].includes(reimbursementStatus) &&
+    data.length > 0
   console.log('Data in Table; ', data)
 
   // TODO
@@ -123,9 +123,7 @@ export function ExpenseDetails({
       </div>
 
       {reimbursementStatus === 'REJECTED' && (
-        <p className="px-2 text-destructive">
-          Rejected: {rejectionReason}
-        </p>
+        <p className="px-2 text-destructive">Rejected: {rejectionReason}</p>
       )}
 
       <ExpenseTable

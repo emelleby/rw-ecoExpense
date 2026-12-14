@@ -14,7 +14,9 @@ describe('requireAuth directive', () => {
     // If you want to set values in context, pass it through e.g.
     // mockRedwoodDirective(requireAuth, { context: { currentUser: { id: 1, name: 'Lebron McGretzky' } }})
     const mockExecution = mockRedwoodDirective(requireAuth, {
-      context: { currentUser: { id: 'clerk_x', status: 'ACTIVE' } as CurrentUser },
+      context: {
+        currentUser: { id: 'clerk_x', status: 'ACTIVE' } as CurrentUser,
+      },
     })
 
     expect(mockExecution).not.toThrowError()

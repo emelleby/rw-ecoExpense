@@ -37,7 +37,8 @@ export const schema = gql`
 
   type Mutation {
     createWorkEntry(input: CreateWorkEntryInput!): WorkEntry! @requireAuth
-    updateWorkEntry(id: Int!, input: UpdateWorkEntryInput!): WorkEntry! @requireAuth
+    updateWorkEntry(id: Int!, input: UpdateWorkEntryInput!): WorkEntry!
+      @requireAuth
     deleteWorkEntry(id: Int!): WorkEntry! @requireAuth
   }
 `

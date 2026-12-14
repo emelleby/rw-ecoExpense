@@ -1,3 +1,5 @@
+import { useState } from 'react'
+
 import type {
   CreateShareLinkMutation,
   CreateShareLinkMutationVariables,
@@ -8,7 +10,6 @@ import type {
 } from 'types/graphql'
 
 import { TypedDocumentNode, useMutation, useQuery } from '@redwoodjs/web'
-import { useState } from 'react'
 
 const QUERY: TypedDocumentNode<
   ShareTripControlsQuery,

@@ -34,9 +34,7 @@ const assertReceiptEditable = async (id: number) => {
 export const createReceipt: MutationResolvers['createReceipt'] = async ({
   input,
 }) => {
-  await assertExpenseEditable(
-    (input as { expenseId?: number }).expenseId ?? 0
-  )
+  await assertExpenseEditable((input as { expenseId?: number }).expenseId ?? 0)
 
   return db.receipt.create({
     data: input as Prisma.ReceiptUncheckedCreateInput,

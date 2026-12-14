@@ -36,7 +36,8 @@ export const schema = gql`
   type Query {
     users: [User!]! @requireAuth(roles: ["superuser"])
     user(id: Int!): User @requireAuth
-    usersByOrganization(organizationId: Int!): [User!]! @requireAuth(roles: ["admin", "superuser"])
+    usersByOrganization(organizationId: Int!): [User!]!
+      @requireAuth(roles: ["admin", "superuser"])
   }
 
   "Profile fields a user may change on their own account. Bank details: updateMyBankAccount."
@@ -64,8 +65,11 @@ export const schema = gql`
   type Mutation {
     updateMyProfile(input: UpdateMyProfileInput!): User! @requireAuth
     updateMyBankAccount(input: UpdateBankAccountInput!): User! @requireAuth
-    approveJoinRequest(userId: Int!, role: USER_ROLE!, organizationId: Int): User!
-      @requireAuth(roles: ["admin", "superuser"])
+    approveJoinRequest(
+      userId: Int!
+      role: USER_ROLE!
+      organizationId: Int
+    ): User! @requireAuth(roles: ["admin", "superuser"])
     rejectJoinRequest(userId: Int!, organizationId: Int): User!
       @requireAuth(roles: ["admin", "superuser"])
     setMemberRole(userId: Int!, role: USER_ROLE!, organizationId: Int): User!

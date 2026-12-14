@@ -29,7 +29,13 @@ interface ReceiptPreviewProps {
  * viewer cannot be rasterized on paper (Chromium prints it as a black box)
  * and shows scrollbars in a fixed container; page images solve both.
  */
-const PdfPreview = ({ url, className }: { url: string; className?: string }) => {
+const PdfPreview = ({
+  url,
+  className,
+}: {
+  url: string
+  className?: string
+}) => {
   const [pages, setPages] = useState<string[] | null>(null)
   const [failed, setFailed] = useState(false)
 

@@ -27,10 +27,13 @@ const ClerkStatusUpdater = () => {
       return
     }
     if (!isLoaded || !isSignedIn || loading || retries.current >= 3) return
-    const timer = setTimeout(() => {
-      retries.current++
-      reauthenticate()
-    }, 500 * 2 ** retries.current)
+    const timer = setTimeout(
+      () => {
+        retries.current++
+        reauthenticate()
+      },
+      500 * 2 ** retries.current
+    )
     return () => clearTimeout(timer)
   }, [isAuthenticated, loading, isSignedIn, isLoaded, reauthenticate])
 

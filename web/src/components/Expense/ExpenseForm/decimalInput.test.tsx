@@ -1,11 +1,15 @@
 import userEvent from '@testing-library/user-event'
 
-import { render, screen, waitFor } from '@redwoodjs/testing/web'
 import { Form, Label, Submit, TextField } from '@redwoodjs/forms'
+import { render, screen, waitFor } from '@redwoodjs/testing/web'
 
 import { decimalField } from './constants'
 
-const Harness = ({ onSubmit }: { onSubmit: (data: Record<string, unknown>) => void }) => (
+const Harness = ({
+  onSubmit,
+}: {
+  onSubmit: (data: Record<string, unknown>) => void
+}) => (
   <Form onSubmit={onSubmit}>
     <Label name="amount">Amount</Label>
     <TextField name="amount" validation={{ required: true, ...decimalField }} />

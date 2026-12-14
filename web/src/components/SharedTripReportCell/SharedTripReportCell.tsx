@@ -9,9 +9,9 @@ import type {
   TypedDocumentNode,
 } from '@redwoodjs/web'
 
+import PageLoading from 'src/components/ui/PageLoading'
 
 import TripReport from '../TripReport/TripReport'
-import PageLoading from 'src/components/ui/PageLoading'
 
 export const QUERY: TypedDocumentNode<
   FindSharedTripByToken,

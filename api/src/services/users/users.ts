@@ -35,7 +35,10 @@ const rowCache = new WeakMap<
   { caller: unknown; byOrg: Map<number, ReturnType<typeof membershipIn>> }
 >()
 
-const rowMembership = (root: { id: number }, organizationId?: number | null) => {
+const rowMembership = (
+  root: { id: number },
+  organizationId?: number | null
+) => {
   let entry = rowCache.get(root)
   if (!entry || entry.caller !== context.currentUser) {
     entry = { caller: context.currentUser, byOrg: new Map() }
@@ -83,7 +86,8 @@ const manageableMembership = async (
     hasRole('superuser') ||
     (hasRole('admin') && orgId === context.currentUser.organizationId)
   const membership = allowed && (await membershipIn(userId, orgId))
-  if (!membership) throw new ForbiddenError("You don't have access to this user")
+  if (!membership)
+    throw new ForbiddenError("You don't have access to this user")
   if (!statuses.includes(membership.status)) {
     throw new ForbiddenError(
       `This membership is ${membership.status.toLowerCase()}`

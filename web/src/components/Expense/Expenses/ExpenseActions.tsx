@@ -80,10 +80,10 @@ export function ExpenseActions({
   const disabledReason = !isOwner
     ? 'Only the trip owner can modify this expense'
     : !editable
-    ? tripStatus === 'PENDING'
-      ? 'This expense cannot be modified because the trip is pending reimbursement'
-      : 'This expense cannot be modified because the trip has been reimbursed'
-    : ''
+      ? tripStatus === 'PENDING'
+        ? 'This expense cannot be modified because the trip is pending reimbursement'
+        : 'This expense cannot be modified because the trip has been reimbursed'
+      : ''
 
   return (
     <TooltipProvider>

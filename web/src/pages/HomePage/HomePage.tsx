@@ -3,6 +3,7 @@
 import { Link, routes } from '@redwoodjs/router'
 import { Metadata } from '@redwoodjs/web'
 
+import HomeCell from 'src/components/HomeCell'
 import { Button } from 'src/components/ui/Button'
 import {
   Card,
@@ -11,8 +12,6 @@ import {
   CardContent,
   CardFooter,
 } from 'src/components/ui/Card'
-
-import HomeCell from 'src/components/HomeCell'
 
 const HomePage = ({ title = 'Dashboard' }) => {
   return (

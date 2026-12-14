@@ -1,5 +1,9 @@
 import { Prisma, Sector } from '@prisma/client'
 
+import { ForbiddenError } from '@redwoodjs/graphql-server'
+
+import { signInAs } from '../../lib/authz.testHelpers'
+
 import {
   sectors,
   sector,
@@ -8,10 +12,6 @@ import {
   deleteSector,
 } from './sectors'
 import type { StandardScenario } from './sectors.scenarios'
-
-import { ForbiddenError } from '@redwoodjs/graphql-server'
-
-import { signInAs } from '../../lib/authz.testHelpers'
 
 // The generated write tests run as a superuser (platform admin).
 const asSuperuser = () =>
@@ -94,7 +94,9 @@ describe('access', () => {
     await expect(
       updateSector({ id: existing.id, input: { name: 'Hacked' } })
     ).rejects.toThrow(ForbiddenError)
-    await expect(deleteSector({ id: existing.id })).rejects.toThrow(ForbiddenError)
+    await expect(deleteSector({ id: existing.id })).rejects.toThrow(
+      ForbiddenError
+    )
     expect((await sector({ id: existing.id })).name).toEqual('Fuel')
   })
 

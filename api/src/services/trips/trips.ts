@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client'
 import type {
   QueryResolvers,
   MutationResolvers,
@@ -5,7 +6,8 @@ import type {
   ResolversTypes,
 } from 'types/graphql'
 
-import { getConversionRate } from 'src/lib/currency'
+import { ForbiddenError, UserInputError } from '@redwoodjs/graphql-server'
+
 import {
   assertProjectInMyOrg,
   assertTripEditable,
@@ -16,9 +18,8 @@ import {
   readableByMe,
   writableByMe,
 } from 'src/lib/authz'
+import { getConversionRate } from 'src/lib/currency'
 import { db } from 'src/lib/db'
-import type { Prisma } from '@prisma/client'
-import { ForbiddenError, UserInputError } from '@redwoodjs/graphql-server'
 
 export const trips: QueryResolvers['trips'] = () => {
   return db.trip.findMany({ where: writableByMe('trip') })
@@ -101,7 +102,8 @@ export const sharedTripReport: QueryResolvers['sharedTripReport'] = async ({
     expenses: Expense.map(({ category, Receipt, ...e }) => ({
       ...e,
       nokAmount: Number(e.nokAmount),
-      secondaryAmount: e.secondaryAmount == null ? null : Number(e.secondaryAmount),
+      secondaryAmount:
+        e.secondaryAmount == null ? null : Number(e.secondaryAmount),
       totalCo2Emissions:
         e.scope1Co2Emissions + e.scope2Co2Emissions + e.scope3Co2Emissions,
       categoryName: category?.name ?? null,
@@ -352,7 +354,9 @@ export const rejectReimbursement: MutationResolvers['rejectReimbursement'] =
 export const confirmReimbursementReceived: MutationResolvers['confirmReimbursementReceived'] =
   ({ id }) => move('confirm', id)
 
-export const tripsForReview: QueryResolvers['tripsForReview'] = ({ status }) => {
+export const tripsForReview: QueryResolvers['tripsForReview'] = ({
+  status,
+}) => {
   if (!isOrgAdmin(me().organizationId)) {
     throw new ForbiddenError('Only an admin can do that')
   }

@@ -55,7 +55,9 @@ describe('receipts', () => {
 
     const result = await receipts()
 
-    expect(resolved(result).map((r) => r.id)).toEqual([scenario.receipt.draftA1.id])
+    expect(resolved(result).map((r) => r.id)).toEqual([
+      scenario.receipt.draftA1.id,
+    ])
   })
 
   scenario('authz', 'returns a single receipt', async (scenario) => {
@@ -212,7 +214,10 @@ describe('deleteReceipt', () => {
     mockBucket.mockReturnValue({ file })
   })
 
-  scenario('authz', 'deletes the storage object and the DB row for a GCS receipt', async (scenario) => {
+  scenario(
+    'authz',
+    'deletes the storage object and the DB row for a GCS receipt',
+    async (scenario) => {
       signInAs(scenario.user.memberA1)
       await storedAs(
         scenario.receipt.draftA1,
@@ -235,7 +240,10 @@ describe('deleteReceipt', () => {
     }
   )
 
-  scenario('authz', 'strips query strings from the URL before deleting the object', async (scenario) => {
+  scenario(
+    'authz',
+    'strips query strings from the URL before deleting the object',
+    async (scenario) => {
       signInAs(scenario.user.memberA1)
       await storedAs(
         scenario.receipt.draftA1,
@@ -253,7 +261,10 @@ describe('deleteReceipt', () => {
     }
   )
 
-  scenario('authz', 'still deletes the DB row when the storage object cannot be deleted', async (scenario) => {
+  scenario(
+    'authz',
+    'still deletes the DB row when the storage object cannot be deleted',
+    async (scenario) => {
       signInAs(scenario.user.memberA1)
       await storedAs(
         scenario.receipt.draftA1,
@@ -272,7 +283,10 @@ describe('deleteReceipt', () => {
     }
   )
 
-  scenario('authz', 'skips storage deletion for legacy Filestack URLs', async (scenario) => {
+  scenario(
+    'authz',
+    'skips storage deletion for legacy Filestack URLs',
+    async (scenario) => {
       signInAs(scenario.user.memberA1)
       await storedAs(
         scenario.receipt.draftA1,
@@ -290,21 +304,18 @@ describe('deleteReceipt', () => {
     }
   )
 
-  it(
-    'only deletes the storage object when the receipt was not saved yet',
-    async () => {
-      mockFile.delete.mockResolvedValueOnce([{}])
+  it('only deletes the storage object when the receipt was not saved yet', async () => {
+    mockFile.delete.mockResolvedValueOnce([{}])
 
-      const result = await deleteReceipt({
-        id: 0,
-        url: 'https://storage.googleapis.com/ecoexpense-receipts/receipts/pending/unsaved.jpg',
-      })
+    const result = await deleteReceipt({
+      id: 0,
+      url: 'https://storage.googleapis.com/ecoexpense-receipts/receipts/pending/unsaved.jpg',
+    })
 
-      expect(mockFile.delete).toHaveBeenCalledWith({ ignoreNotFound: true })
-      expect(result).toEqual({ success: true })
-      expect(result.id).toBeUndefined()
-    }
-  )
+    expect(mockFile.delete).toHaveBeenCalledWith({ ignoreNotFound: true })
+    expect(result).toEqual({ success: true })
+    expect(result.id).toBeUndefined()
+  })
 
   it('does not touch storage when the url is empty', async () => {
     const result = await deleteReceipt({ id: 0, url: '' })
@@ -320,117 +331,173 @@ describe('access', () => {
     mockBucket.mockReturnValue({ file })
   })
 
-  scenario('authz', "a member cannot list other members' receipts", async (s) => {
-    signInAs(s.user.memberA2)
+  scenario(
+    'authz',
+    "a member cannot list other members' receipts",
+    async (s) => {
+      signInAs(s.user.memberA2)
 
-    expect(await receipts()).toEqual([])
-  })
+      expect(await receipts()).toEqual([])
+    }
+  )
 
-  scenario('authz', "a member cannot read another member's receipt", async (s) => {
-    signInAs(s.user.memberA2)
+  scenario(
+    'authz',
+    "a member cannot read another member's receipt",
+    async (s) => {
+      signInAs(s.user.memberA2)
 
-    expect(await receipt({ id: s.receipt.draftA1.id })).toEqual(null)
-  })
+      expect(await receipt({ id: s.receipt.draftA1.id })).toEqual(null)
+    }
+  )
 
-  scenario('authz', "a member cannot delete another member's receipt", async (s) => {
-    signInAs(s.user.memberA2)
+  scenario(
+    'authz',
+    "a member cannot delete another member's receipt",
+    async (s) => {
+      signInAs(s.user.memberA2)
 
-    await expect(
-      deleteReceipt({ id: s.receipt.draftA1.id, url: 'https://storage.googleapis.com/ecoexpense-receipts/receipts/a1.pdf' })
-    ).rejects.toThrow(ForbiddenError)
+      await expect(
+        deleteReceipt({
+          id: s.receipt.draftA1.id,
+          url: 'https://storage.googleapis.com/ecoexpense-receipts/receipts/a1.pdf',
+        })
+      ).rejects.toThrow(ForbiddenError)
 
-    signInAs(s.user.memberA1)
-    expect(await receipt({ id: s.receipt.draftA1.id })).not.toEqual(null)
-  })
+      signInAs(s.user.memberA1)
+      expect(await receipt({ id: s.receipt.draftA1.id })).not.toEqual(null)
+    }
+  )
 
-  scenario('authz', "deleting another member's receipt leaves the stored file alone", async (s) => {
-    signInAs(s.user.memberA2)
+  scenario(
+    'authz',
+    "deleting another member's receipt leaves the stored file alone",
+    async (s) => {
+      signInAs(s.user.memberA2)
 
-    await expect(
-      deleteReceipt({ id: s.receipt.draftA1.id, url: 'https://storage.googleapis.com/ecoexpense-receipts/receipts/a1.pdf' })
-    ).rejects.toThrow(ForbiddenError)
+      await expect(
+        deleteReceipt({
+          id: s.receipt.draftA1.id,
+          url: 'https://storage.googleapis.com/ecoexpense-receipts/receipts/a1.pdf',
+        })
+      ).rejects.toThrow(ForbiddenError)
 
-    expect(mockFile.delete).not.toHaveBeenCalled()
-  })
+      expect(mockFile.delete).not.toHaveBeenCalled()
+    }
+  )
 
-  scenario('authz', 'deleting my receipt removes the file the database points at, not the URL I send', async (s) => {
-    signInAs(s.user.memberA1)
+  scenario(
+    'authz',
+    'deleting my receipt removes the file the database points at, not the URL I send',
+    async (s) => {
+      signInAs(s.user.memberA1)
 
-    await deleteReceipt({
-      id: s.receipt.draftA1.id,
-      url: 'https://storage.googleapis.com/ecoexpense-receipts/receipts/someone-elses.pdf',
-    })
-
-    expect(file).toHaveBeenCalledWith('receipts/a1.pdf')
-    expect(file).not.toHaveBeenCalledWith('receipts/someone-elses.pdf')
-  })
-
-  scenario('authz', 'an unsaved upload can only be discarded from the pending folder', async (s) => {
-    signInAs(s.user.memberA1)
-
-    await deleteReceipt({ id: 0, url: 'https://storage.googleapis.com/ecoexpense-receipts/receipts/abc.pdf' })
-    expect(mockFile.delete).not.toHaveBeenCalled()
-
-    await deleteReceipt({ id: 0, url: 'https://storage.googleapis.com/ecoexpense-receipts/receipts/pending/abc.pdf' })
-    expect(file).toHaveBeenCalledWith('receipts/pending/abc.pdf')
-  })
-
-  scenario('authz', "a member cannot attach a receipt to another member's expense", async (s) => {
-    signInAs(s.user.memberA2)
-
-    await expect(
-      createReceipt({
-        input: receiptInput({
-          url: 'x',
-          fileName: 'x',
-          fileType: 'x',
-          expenseId: s.expense.pendingA1.id,
-        }),
+      await deleteReceipt({
+        id: s.receipt.draftA1.id,
+        url: 'https://storage.googleapis.com/ecoexpense-receipts/receipts/someone-elses.pdf',
       })
-    ).rejects.toThrow(ForbiddenError)
-  })
 
-  scenario('authz', 'a disguised URL cannot discard a saved file', async (s) => {
-    signInAs(s.user.memberA2)
+      expect(file).toHaveBeenCalledWith('receipts/a1.pdf')
+      expect(file).not.toHaveBeenCalledWith('receipts/someone-elses.pdf')
+    }
+  )
 
-    await deleteReceipt({
-      id: 0,
-      url: 'https://storage.googleapis.com/ecoexpense-receipts/receipts/victim.pdf?https://storage.googleapis.com/ecoexpense-receipts/receipts/pending/',
-    })
+  scenario(
+    'authz',
+    'an unsaved upload can only be discarded from the pending folder',
+    async (s) => {
+      signInAs(s.user.memberA1)
 
-    expect(mockFile.delete).not.toHaveBeenCalled()
-  })
-
-  scenario('authz', 'saving a disguised URL leaves the saved file alone', async (s) => {
-    await finalizePendingReceipt(
-      'https://storage.googleapis.com/ecoexpense-receipts/receipts/victim.pdf?https://storage.googleapis.com/ecoexpense-receipts/receipts/pending/'
-    )
-
-    expect(mockFile.delete).not.toHaveBeenCalled()
-  })
-
-  scenario('authz', "an admin can read a member's receipt in their organization", async (s) => {
-    signInAs(s.user.adminA)
-
-    expect((await receipt({ id: s.receipt.draftA1.id })).fileName).toEqual(
-      'a1.pdf'
-    )
-  })
-
-  scenario('authz', 'the owner cannot attach a receipt to an expense on a trip waiting for approval', async (s) => {
-    signInAs(s.user.memberA1)
-
-    await expect(
-      createReceipt({
-        input: receiptInput({
-          url: 'x',
-          fileName: 'x',
-          fileType: 'x',
-          expenseId: s.expense.pendingA1.id,
-        }),
+      await deleteReceipt({
+        id: 0,
+        url: 'https://storage.googleapis.com/ecoexpense-receipts/receipts/abc.pdf',
       })
-    ).rejects.toThrow('Cannot modify a trip that is pending')
-  })
+      expect(mockFile.delete).not.toHaveBeenCalled()
+
+      await deleteReceipt({
+        id: 0,
+        url: 'https://storage.googleapis.com/ecoexpense-receipts/receipts/pending/abc.pdf',
+      })
+      expect(file).toHaveBeenCalledWith('receipts/pending/abc.pdf')
+    }
+  )
+
+  scenario(
+    'authz',
+    "a member cannot attach a receipt to another member's expense",
+    async (s) => {
+      signInAs(s.user.memberA2)
+
+      await expect(
+        createReceipt({
+          input: receiptInput({
+            url: 'x',
+            fileName: 'x',
+            fileType: 'x',
+            expenseId: s.expense.pendingA1.id,
+          }),
+        })
+      ).rejects.toThrow(ForbiddenError)
+    }
+  )
+
+  scenario(
+    'authz',
+    'a disguised URL cannot discard a saved file',
+    async (s) => {
+      signInAs(s.user.memberA2)
+
+      await deleteReceipt({
+        id: 0,
+        url: 'https://storage.googleapis.com/ecoexpense-receipts/receipts/victim.pdf?https://storage.googleapis.com/ecoexpense-receipts/receipts/pending/',
+      })
+
+      expect(mockFile.delete).not.toHaveBeenCalled()
+    }
+  )
+
+  scenario(
+    'authz',
+    'saving a disguised URL leaves the saved file alone',
+    async (s) => {
+      await finalizePendingReceipt(
+        'https://storage.googleapis.com/ecoexpense-receipts/receipts/victim.pdf?https://storage.googleapis.com/ecoexpense-receipts/receipts/pending/'
+      )
+
+      expect(mockFile.delete).not.toHaveBeenCalled()
+    }
+  )
+
+  scenario(
+    'authz',
+    "an admin can read a member's receipt in their organization",
+    async (s) => {
+      signInAs(s.user.adminA)
+
+      expect((await receipt({ id: s.receipt.draftA1.id })).fileName).toEqual(
+        'a1.pdf'
+      )
+    }
+  )
+
+  scenario(
+    'authz',
+    'the owner cannot attach a receipt to an expense on a trip waiting for approval',
+    async (s) => {
+      signInAs(s.user.memberA1)
+
+      await expect(
+        createReceipt({
+          input: receiptInput({
+            url: 'x',
+            fileName: 'x',
+            fileType: 'x',
+            expenseId: s.expense.pendingA1.id,
+          }),
+        })
+      ).rejects.toThrow('Cannot modify a trip that is pending')
+    }
+  )
 
   scenario('authz', 'a pending user cannot get an upload link', async (s) => {
     signInAs(s.user.pendingA)
@@ -449,11 +516,15 @@ describe('access', () => {
     )
   })
 
-  scenario('authz', 'a user from another organization cannot read a receipt', async (s) => {
-    signInAs(s.user.adminB)
+  scenario(
+    'authz',
+    'a user from another organization cannot read a receipt',
+    async (s) => {
+      signInAs(s.user.adminB)
 
-    expect(await receipt({ id: s.receipt.draftA1.id })).toEqual(null)
-  })
+      expect(await receipt({ id: s.receipt.draftA1.id })).toEqual(null)
+    }
+  )
 
   scenario('authz', "an admin cannot delete a member's receipt", async (s) => {
     signInAs(s.user.adminA)
@@ -466,19 +537,23 @@ describe('access', () => {
     expect(await receipt({ id: s.receipt.draftA1.id })).not.toEqual(null)
   })
 
-  scenario('authz', 'the owner cannot delete a receipt once the trip was reimbursed', async (s) => {
-    await db.trip.update({
-      where: { id: s.trip.draftA1.id },
-      data: { reimbursementStatus: 'REIMBURSED' },
-    })
-    signInAs(s.user.memberA1)
+  scenario(
+    'authz',
+    'the owner cannot delete a receipt once the trip was reimbursed',
+    async (s) => {
+      await db.trip.update({
+        where: { id: s.trip.draftA1.id },
+        data: { reimbursementStatus: 'REIMBURSED' },
+      })
+      signInAs(s.user.memberA1)
 
-    await expect(
-      deleteReceipt({ id: s.receipt.draftA1.id, url: 'x' })
-    ).rejects.toThrow('Cannot modify a trip that is reimbursed')
+      await expect(
+        deleteReceipt({ id: s.receipt.draftA1.id, url: 'x' })
+      ).rejects.toThrow('Cannot modify a trip that is reimbursed')
 
-    expect(await receipt({ id: s.receipt.draftA1.id })).not.toEqual(null)
-  })
+      expect(await receipt({ id: s.receipt.draftA1.id })).not.toEqual(null)
+    }
+  )
 
   // <slices>
 })

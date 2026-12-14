@@ -48,7 +48,10 @@ export const updateProject: MutationResolvers['updateProject'] = async ({
 }) => {
   const { organizationId } = await assertProjectInMyOrg(id)
 
-  return db.project.update({ data: { ...input, organizationId }, where: { id } })
+  return db.project.update({
+    data: { ...input, organizationId },
+    where: { id },
+  })
 }
 
 export const deleteProject: MutationResolvers['deleteProject'] = async ({

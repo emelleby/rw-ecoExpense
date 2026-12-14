@@ -23,7 +23,8 @@ export const isOrgAdmin = (organizationId: number) => {
 /** Platform admin only (sectors, expense categories, organizations). */
 export const requireSuperuser = () => {
   const u = me()
-  if (!u.isSuperuser) throw new ForbiddenError("You don't have access to do that.")
+  if (!u.isSuperuser)
+    throw new ForbiddenError("You don't have access to do that.")
   return u
 }
 
@@ -36,10 +37,7 @@ export const requireSuperuser = () => {
  * its owner can be in several (D10). No API creates such rates.
  */
 const rateInOrg = (o: number) => ({
-  OR: [
-    { organizationId: o },
-    { customer: { organizationId: o } },
-  ],
+  OR: [{ organizationId: o }, { customer: { organizationId: o } }],
 })
 
 export const IN_ORG = {
@@ -52,14 +50,18 @@ export const IN_ORG = {
 /** Prisma `where` for records a user may WRITE in the active organization: always only their own. */
 export const writableByMe = <M extends keyof typeof IN_ORG>(model: M) => {
   const u = me()
-  const inOrg = IN_ORG[model](u.organizationId) as ReturnType<(typeof IN_ORG)[M]>
+  const inOrg = IN_ORG[model](u.organizationId) as ReturnType<
+    (typeof IN_ORG)[M]
+  >
   return { AND: [inOrg, { userId: u.dbUserId }] }
 }
 
 /** Prisma `where` for records a user may READ in the active organization: own, or all if admin. */
 export const readableByMe = <M extends keyof typeof IN_ORG>(model: M) => {
   const u = me()
-  const inOrg = IN_ORG[model](u.organizationId) as ReturnType<(typeof IN_ORG)[M]>
+  const inOrg = IN_ORG[model](u.organizationId) as ReturnType<
+    (typeof IN_ORG)[M]
+  >
   return u.role === 'ADMIN' ? inOrg : { AND: [inOrg, { userId: u.dbUserId }] }
 }
 
@@ -91,14 +93,18 @@ export const assertCustomerInMyOrg = async (id: number) => {
 }
 
 export const assertTripReadable = async (tripId: number) => {
-  const trip = await db.trip.findFirst({ where: { id: tripId, ...readableByMe('trip') } })
+  const trip = await db.trip.findFirst({
+    where: { id: tripId, ...readableByMe('trip') },
+  })
   if (!trip) throw new ForbiddenError(NOT_FOUND)
   return trip
 }
 
 /** The trip is the caller's own and still open for changes (NOT_REQUESTED or REJECTED). */
 export const assertTripEditable = async (tripId: number) => {
-  const trip = await db.trip.findFirst({ where: { id: tripId, ...writableByMe('trip') } })
+  const trip = await db.trip.findFirst({
+    where: { id: tripId, ...writableByMe('trip') },
+  })
   if (!trip) throw new ForbiddenError(NOT_FOUND)
   if (!['NOT_REQUESTED', 'REJECTED'].includes(trip.reimbursementStatus)) {
     throw new ForbiddenError(

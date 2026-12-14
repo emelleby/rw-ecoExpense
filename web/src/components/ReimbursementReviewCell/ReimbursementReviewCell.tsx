@@ -1,7 +1,7 @@
+import { Link, routes } from '@redwoodjs/router'
 import type { CellFailureProps, CellSuccessProps } from '@redwoodjs/web'
 import { useMutation } from '@redwoodjs/web'
 import { toast } from '@redwoodjs/web/toast'
-import { Link, routes } from '@redwoodjs/router'
 
 import { Button } from 'src/components/ui/Button'
 import PageLoading from 'src/components/ui/PageLoading'
@@ -49,7 +49,9 @@ const REJECT = gql`
 
 export const Loading = PageLoading
 
-export const Empty = () => <div className="p-4">No requests waiting for review.</div>
+export const Empty = () => (
+  <div className="p-4">No requests waiting for review.</div>
+)
 
 export const Failure = ({ error }: CellFailureProps) => (
   <div className="rw-cell-error">{error?.message}</div>
@@ -88,22 +90,33 @@ export const Success = ({
           {tripsForReview.map((t) => (
             <TableRow key={t.id}>
               <TableCell>
-                <Link to={routes.tripReport({ id: t.id })} className="underline">
+                <Link
+                  to={routes.tripReport({ id: t.id })}
+                  className="underline"
+                >
                   {t.name}
                 </Link>
               </TableCell>
               <TableCell>
-                {[t.user.firstName, t.user.lastName].filter(Boolean).join(' ') ||
-                  t.user.email}
+                {[t.user.firstName, t.user.lastName]
+                  .filter(Boolean)
+                  .join(' ') || t.user.email}
               </TableCell>
               <TableCell>
                 {t.startDate.slice(0, 10)} – {t.endDate.slice(0, 10)}
               </TableCell>
               <TableCell className="space-x-2">
-                <Button size="sm" onClick={() => approve({ variables: { id: t.id } })}>
+                <Button
+                  size="sm"
+                  onClick={() => approve({ variables: { id: t.id } })}
+                >
                   Approve
                 </Button>
-                <Button size="sm" variant="destructive" onClick={() => onReject(t.id)}>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  onClick={() => onReject(t.id)}
+                >
                   Reject
                 </Button>
               </TableCell>

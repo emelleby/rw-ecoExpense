@@ -5,13 +5,13 @@ import type { FindTripById } from 'types/graphql'
 
 import { Link, routes } from '@redwoodjs/router'
 
+import { useAuth } from 'src/auth'
 import {
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
 } from 'src/components/ui/Tabs'
-import { useAuth } from 'src/auth'
 import { formatCurrency } from 'src/lib/formatters'
 
 import { ExpenseDetails } from '../../Expense/Expenses/ExpenseDetails'
