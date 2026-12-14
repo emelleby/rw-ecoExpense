@@ -1,3 +1,5 @@
+import type { TripsForReview } from 'types/graphql'
+
 import { Link, routes } from '@redwoodjs/router'
 import type { CellFailureProps, CellSuccessProps } from '@redwoodjs/web'
 import { useMutation } from '@redwoodjs/web'
@@ -59,7 +61,7 @@ export const Failure = ({ error }: CellFailureProps) => (
 
 export const Success = ({
   tripsForReview,
-}: CellSuccessProps<{ tripsForReview: any[] }>) => {
+}: CellSuccessProps<TripsForReview>) => {
   const opts = {
     onCompleted: () => toast.success('Done'),
     onError: (e) => toast.error(e.message),

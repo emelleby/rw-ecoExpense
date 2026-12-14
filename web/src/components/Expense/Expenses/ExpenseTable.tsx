@@ -3,7 +3,6 @@ import { TypedDocumentNode, useMutation } from '@redwoodjs/web'
 import { toast } from '@redwoodjs/web/toast'
 
 import { QUERY } from 'src/components/Trip/TripCell/TripCell'
-import { Alert, AlertDescription } from 'src/components/ui/Alert'
 import { Button } from 'src/components/ui/Button'
 import {
   Table,

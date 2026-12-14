@@ -126,7 +126,7 @@ export const Miscellaneous: FC<ExpenseFormProps> = (
           formMethods.setValue('nokAmount', parseInt(nokAmount))
         }
       }
-    } catch (error) {
+    } catch {
       formMethods.setError('exchangeRate', {
         type: 'manual',
         message: 'Failed to fetch exchange rate. Please enter manually.',

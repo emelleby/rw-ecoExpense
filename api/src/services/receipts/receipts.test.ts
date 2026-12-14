@@ -459,7 +459,7 @@ describe('access', () => {
   scenario(
     'authz',
     'saving a disguised URL leaves the saved file alone',
-    async (s) => {
+    async () => {
       await finalizePendingReceipt(
         'https://storage.googleapis.com/ecoexpense-receipts/receipts/victim.pdf?https://storage.googleapis.com/ecoexpense-receipts/receipts/pending/'
       )

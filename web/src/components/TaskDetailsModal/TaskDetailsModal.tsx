@@ -20,7 +20,7 @@ interface Task {
   priority: string
   dependencies: number[]
   status: string
-  subtasks: any[]
+  subtasks: string[]
   isFromFallback?: boolean
 }
 

@@ -189,9 +189,10 @@ const TripReport = ({ trip }: TripReportProps) => {
                     International Bank Details
                   </h4>
                   <p className="mt-1 text-xs text-slate-500">
-                    If you're sending money from a bank in SEPA, you can use
-                    these details to make a domestic transfer. If you're sending
-                    from somewhere else, make an international Swift transfer.
+                    If you&apos;re sending money from a bank in SEPA, you can
+                    use these details to make a domestic transfer. If
+                    you&apos;re sending from somewhere else, make an
+                    international Swift transfer.
                   </p>
                   <dl className="mt-3 grid grid-cols-1 gap-x-8 gap-y-1 sm:grid-cols-2 print:grid-cols-2">
                     {internationalBankDetails.map((detail) => (

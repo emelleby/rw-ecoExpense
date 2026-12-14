@@ -21,12 +21,8 @@ interface Task {
   priority: string
   dependencies: number[]
   status: string
-  subtasks: any[]
+  subtasks: string[]
   isFromFallback?: boolean
-}
-
-interface TasksData {
-  tasks: Task[]
 }
 
 export const QUERY = gql`

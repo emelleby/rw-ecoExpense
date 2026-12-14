@@ -7,7 +7,6 @@ import {
   Home,
   Inbox,
   BookOpen,
-  Bot,
   Command,
   Frame,
   GalleryVerticalEnd,
@@ -15,22 +14,18 @@ import {
   PieChart,
   Settings2,
   SquareTerminal,
-  FolderOpenDot,
-  FlaskRound,
   UserCircle,
 } from 'lucide-react'
 
-import { NavLink, Link, routes } from '@redwoodjs/router'
+import { Link, routes } from '@redwoodjs/router'
 import { useLocation } from '@redwoodjs/router'
 
 import { useAuth } from 'src/auth'
 import { QUERY as EXPENSES_QUERY } from 'src/components/Expense/ExpensesCell/ExpensesCell'
 import { QUERY as NEW_EXPENSE_QUERY } from 'src/components/Expense/NewExpenseCell/NewExpenseCell'
 import { NavMain } from 'src/components/NavMain'
-import { NavProjects } from 'src/components/NavProjects'
 import { NavUser } from 'src/components/NavUser'
 import OrganizationSwitcher from 'src/components/OrganizationSwitcher/OrganizationSwitcher'
-import { TeamSwitcher } from 'src/components/TeamSwitcher'
 import {
   Sidebar,
   SidebarContent,
