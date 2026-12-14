@@ -15,7 +15,7 @@ import type { CurrentUser } from 'src/lib/auth'
 import { db } from 'src/lib/db'
 import { storage } from 'src/lib/storage'
 
-import { resolved, signInAs } from '../../lib/authz.testHelpers'
+import { withoutPromiseTypes, signInAs } from '../../lib/authz.testHelpers'
 
 import {
   receipts,
@@ -55,7 +55,7 @@ describe('receipts', () => {
 
     const result = await receipts()
 
-    expect(resolved(result).map((r) => r.id)).toEqual([
+    expect(withoutPromiseTypes(result).map((r) => r.id)).toEqual([
       scenario.receipt.draftA1.id,
     ])
   })

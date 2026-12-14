@@ -32,6 +32,7 @@ import { Loading } from '../EditExpenseCell'
 
 import { CommonFields } from './CommonFields'
 import { CURRENCIES_OF_COUTRIES, decimalField, parseDecimal } from './constants'
+import type { BaseExpenseFormValues } from './formValues'
 import SaveButton from './SaveButton'
 import { getCurrencyConversionRate } from './service'
 import UploadReciepts from './UploadReciepts'
@@ -58,16 +59,7 @@ const QUERY: TypedDocumentNode<FindSectors, FindSectorsVariables> = gql`
 `
 
 // The fields this form reads and writes through formMethods
-interface MiscellaneousFormValues {
-  date: Date | string
-  tripId: number
-  description: string
-  merchant: string
-  amount: number
-  currency: string
-  nokAmount: number
-  // Typing in the rate field stores the cleaned-up text as is
-  exchangeRate: number | string
+interface MiscellaneousFormValues extends BaseExpenseFormValues {
   purchaceType: string
   economy: string
   sectorId: number

@@ -2,7 +2,11 @@ import { ForbiddenError, UserInputError } from '@redwoodjs/graphql-server'
 
 import { db } from 'src/lib/db'
 
-import { resolved, seenAs, signInAs } from '../../lib/authz.testHelpers'
+import {
+  withoutPromiseTypes,
+  seenAs,
+  signInAs,
+} from '../../lib/authz.testHelpers'
 
 import {
   organizations,
@@ -33,7 +37,7 @@ describe('organizations', () => {
 
       expect(updated.regnr).toEqual('reg000004')
       expect(
-        resolved(await organizations())
+        withoutPromiseTypes(await organizations())
           .map((o) => o.name)
           .sort()
       ).toEqual(['Org A', 'Org B'])
@@ -49,7 +53,7 @@ describe('access', () => {
       signInAs(s.user.pendingA)
 
       expect(
-        resolved(await organizations())
+        withoutPromiseTypes(await organizations())
           .map((o) => o.name)
           .sort()
       ).toEqual(['Org A', 'Org B'])
@@ -176,7 +180,7 @@ describe('access', () => {
       await updateMyOrganization({ input: { name: 'Org B renamed' } })
 
       expect(
-        resolved(await organizations())
+        withoutPromiseTypes(await organizations())
           .map((o) => o.name)
           .sort()
       ).toEqual(['Org A', 'Org B renamed'])
@@ -274,12 +278,12 @@ describe('access', () => {
       await deactivateMyOrganization({ confirmName: 'Org A' })
 
       signInAs(s.user.memberB)
-      expect(resolved(await organizations()).map((o) => o.name)).toEqual([
-        'Org B',
-      ])
+      expect(
+        withoutPromiseTypes(await organizations()).map((o) => o.name)
+      ).toEqual(['Org B'])
       signInAs(s.user.superuser)
       expect(
-        resolved(await organizations())
+        withoutPromiseTypes(await organizations())
           .map((o) => [o.name, o.status])
           .sort()
       ).toEqual([

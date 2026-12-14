@@ -4,7 +4,11 @@ import { ForbiddenError } from '@redwoodjs/graphql-server'
 
 import { db } from 'src/lib/db'
 
-import { resolved, seenAs, signInAs } from '../../lib/authz.testHelpers'
+import {
+  withoutPromiseTypes,
+  seenAs,
+  signInAs,
+} from '../../lib/authz.testHelpers'
 import { switchOrganization } from '../onboarding/onboarding'
 
 import {
@@ -39,7 +43,7 @@ describe('trips', () => {
     const result = await trips()
 
     expect(
-      resolved(result)
+      withoutPromiseTypes(result)
         .map((t) => t.id)
         .sort()
     ).toEqual([s.trip.draftA1.id, s.trip.pendingA1.id].sort())
@@ -113,7 +117,7 @@ describe('trips', () => {
 
     await deleteTrip({ id: s.trip.draftA1.id })
 
-    expect(resolved(await trips()).map((t) => t.id)).toEqual([
+    expect(withoutPromiseTypes(await trips()).map((t) => t.id)).toEqual([
       s.trip.pendingA1.id,
     ])
   })
@@ -829,9 +833,9 @@ describe('reimbursement review', () => {
     'the review list shows an admin the pending requests of their organization only',
     async (s) => {
       signInAs(s.user.adminA)
-      const ids = resolved(await tripsForReview({ status: 'PENDING' })).map(
-        (t) => t.id
-      )
+      const ids = withoutPromiseTypes(
+        await tripsForReview({ status: 'PENDING' })
+      ).map((t) => t.id)
       expect(ids).toEqual([s.trip.pendingA1.id])
     }
   )

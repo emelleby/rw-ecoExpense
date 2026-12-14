@@ -2,7 +2,6 @@ import type {
   QueryResolvers,
   MutationResolvers,
   ExpenseRelationResolvers,
-  ResolversTypes,
 } from 'types/graphql'
 
 import { ForbiddenError } from '@redwoodjs/graphql-server'
@@ -17,15 +16,12 @@ import {
 } from 'src/lib/authz'
 import { getConversionRate } from 'src/lib/currency'
 import { db } from 'src/lib/db'
+import { asGqlExpense, asGqlExpenses } from 'src/lib/gqlExpense'
 import { logger } from 'src/lib/logger'
 import {
   deleteReceiptObject,
   finalizePendingReceipt,
 } from 'src/services/receipts/receipts'
-
-// `totalCo2Emissions` is only in the SDL: the `Expense.totalCo2Emissions` field
-// resolver computes it, so Prisma rows are cast to the GraphQL Expense here.
-type ExpenseRow = ResolversTypes['Expense']
 
 /**
  * Convert an expense into the secondary (reimbursement) currency configured on
@@ -97,17 +93,19 @@ const receiptWithStoredUrl = async <T extends { url: string }>(
 }
 
 export const expenses: QueryResolvers['expenses'] = () => {
-  return db.expense.findMany({
-    where: writableByMe('expense'),
-    include: {
-      Receipt: true,
-      Trip: true, // Include the Trip relation
-    },
-  }) as unknown as Promise<ExpenseRow[]>
+  return asGqlExpenses(
+    db.expense.findMany({
+      where: writableByMe('expense'),
+      include: {
+        Receipt: true,
+        Trip: true, // Include the Trip relation
+      },
+    })
+  )
 }
 
 export const expense: QueryResolvers['expense'] = ({ id }) =>
-  assertExpenseReadable(id) as unknown as Promise<ExpenseRow>
+  assertExpenseReadable(id).then(asGqlExpense)
 
 export const createExpense: MutationResolvers['createExpense'] = async ({
   input,
@@ -144,12 +142,14 @@ export const createExpense: MutationResolvers['createExpense'] = async ({
     input,
   })
 
-  return db.expense.create({
-    data,
-    include: {
-      Receipt: true,
-    },
-  }) as unknown as Promise<ExpenseRow>
+  return asGqlExpense(
+    await db.expense.create({
+      data,
+      include: {
+        Receipt: true,
+      },
+    })
+  )
 }
 
 export const updateExpense: MutationResolvers['updateExpense'] = async ({
@@ -195,7 +195,7 @@ export const updateExpense: MutationResolvers['updateExpense'] = async ({
     },
   })
 
-  return { __typename: 'Expense', ...updatedExpense } as unknown as ExpenseRow
+  return asGqlExpense({ __typename: 'Expense', ...updatedExpense })
 }
 
 export const deleteExpense: MutationResolvers['deleteExpense'] = async ({
@@ -220,7 +220,7 @@ export const deleteExpense: MutationResolvers['deleteExpense'] = async ({
     where: { id },
   })
 
-  return { __typename: 'Expense', ...deletedExpense } as unknown as ExpenseRow
+  return asGqlExpense({ __typename: 'Expense', ...deletedExpense })
 }
 
 export const ExpenseResult = {

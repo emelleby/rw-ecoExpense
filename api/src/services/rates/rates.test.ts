@@ -2,7 +2,7 @@ import { ForbiddenError } from '@redwoodjs/graphql-server'
 
 import { db } from 'src/lib/db'
 
-import { resolved, signInAs } from '../../lib/authz.testHelpers'
+import { withoutPromiseTypes, signInAs } from '../../lib/authz.testHelpers'
 import { workEntries } from '../workEntries/workEntries'
 
 import {
@@ -27,7 +27,9 @@ describe('access', () => {
       const { id } = await userRate(s.user.pendingA.id)
       signInAs(s.user.memberA1)
 
-      expect(resolved(await rates()).map((r) => r.id)).toEqual([s.rate.A.id])
+      expect(withoutPromiseTypes(await rates()).map((r) => r.id)).toEqual([
+        s.rate.A.id,
+      ])
       await expect(rate({ id })).rejects.toThrow(ForbiddenError)
     }
   )
@@ -49,9 +51,9 @@ describe('access', () => {
       })
       signInAs(s.user.adminA)
 
-      expect(resolved(await workEntries()).map((w) => w.id)).toEqual([
-        s.workEntry.A1.id,
-      ])
+      expect(withoutPromiseTypes(await workEntries()).map((w) => w.id)).toEqual(
+        [s.workEntry.A1.id]
+      )
     }
   )
 
@@ -61,7 +63,9 @@ describe('access', () => {
     async (s) => {
       signInAs(s.user.memberA1)
 
-      expect(resolved(await rates()).map((r) => r.id)).toEqual([s.rate.A.id])
+      expect(withoutPromiseTypes(await rates()).map((r) => r.id)).toEqual([
+        s.rate.A.id,
+      ])
     }
   )
 
@@ -139,9 +143,9 @@ describe('access', () => {
       })
 
       expect(
-        resolved(await ratesByCustomer({ customerId: s.customer.A.id })).map(
-          (r) => r.id
-        )
+        withoutPromiseTypes(
+          await ratesByCustomer({ customerId: s.customer.A.id })
+        ).map((r) => r.id)
       ).toContain(created.id)
     }
   )

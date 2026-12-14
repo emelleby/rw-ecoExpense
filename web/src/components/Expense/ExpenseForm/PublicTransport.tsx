@@ -23,6 +23,7 @@ import {
   parseDecimal,
   TRAVEL_DISTANCE_FACTORS,
 } from './constants'
+import type { BaseExpenseFormValues } from './formValues'
 import SaveButton from './SaveButton'
 import { getCurrencyConversionRate } from './service'
 import UploadReciepts from './UploadReciepts'
@@ -40,16 +41,7 @@ interface ExpenseFormProps {
 }
 
 // The fields this form reads and writes through formMethods
-interface PublicTransportFormValues {
-  date: Date | string
-  tripId: number
-  description: string
-  merchant: string
-  amount: number
-  currency: string
-  nokAmount: number
-  // Typing in the rate field stores the cleaned-up text as is
-  exchangeRate: number | string
+interface PublicTransportFormValues extends BaseExpenseFormValues {
   kilometers: number
 }
 

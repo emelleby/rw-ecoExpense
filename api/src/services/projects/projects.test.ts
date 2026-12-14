@@ -1,6 +1,6 @@
 import { ForbiddenError } from '@redwoodjs/graphql-server'
 
-import { resolved, signInAs } from '../../lib/authz.testHelpers'
+import { withoutPromiseTypes, signInAs } from '../../lib/authz.testHelpers'
 
 import {
   projects,
@@ -17,7 +17,9 @@ describe('projects', () => {
 
     const result = await projects({})
 
-    expect(resolved(result).map((p) => p.id)).toEqual([s.project.A.id])
+    expect(withoutPromiseTypes(result).map((p) => p.id)).toEqual([
+      s.project.A.id,
+    ])
   })
 
   scenario('authz', 'returns a single project', async (s) => {
@@ -58,9 +60,9 @@ describe('projects', () => {
 
     await deleteProject({ id: created.id })
 
-    expect(resolved(await projects({})).map((p) => p.id)).not.toContain(
-      created.id
-    )
+    expect(
+      withoutPromiseTypes(await projects({})).map((p) => p.id)
+    ).not.toContain(created.id)
   })
 })
 

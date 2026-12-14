@@ -1,6 +1,6 @@
 import { ForbiddenError } from '@redwoodjs/graphql-server'
 
-import { resolved, signInAs } from '../../lib/authz.testHelpers'
+import { withoutPromiseTypes, signInAs } from '../../lib/authz.testHelpers'
 
 import {
   workEntries,
@@ -29,12 +29,12 @@ describe('access', () => {
         input: newEntry(s.rate.A.id) as never,
       })
 
-      expect(resolved(await workEntriesByUser()).map((w) => w.id)).toEqual([
-        created.id,
-      ])
-      expect(resolved(await workEntries()).map((w) => w.id)).toEqual([
-        created.id,
-      ])
+      expect(
+        withoutPromiseTypes(await workEntriesByUser()).map((w) => w.id)
+      ).toEqual([created.id])
+      expect(withoutPromiseTypes(await workEntries()).map((w) => w.id)).toEqual(
+        [created.id]
+      )
     }
   )
 
@@ -80,9 +80,9 @@ describe('access', () => {
       expect((await workEntry({ id: s.workEntry.A1.id })).id).toEqual(
         s.workEntry.A1.id
       )
-      expect(resolved(await workEntries()).map((w) => w.id)).toEqual([
-        s.workEntry.A1.id,
-      ])
+      expect(withoutPromiseTypes(await workEntries()).map((w) => w.id)).toEqual(
+        [s.workEntry.A1.id]
+      )
     }
   )
 

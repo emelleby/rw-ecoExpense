@@ -37,5 +37,5 @@ export const seenAs = (clerkId: string) =>
 
 // Generated resolver types say a list may hold promises (`T | Promise<T>`), but
 // our services return plain rows. This only narrows the type for tests.
-export const resolved = <T>(items: ReadonlyArray<T | Promise<T>>) =>
+export const withoutPromiseTypes = <T>(items: ReadonlyArray<T | Promise<T>>) =>
   items as T[]

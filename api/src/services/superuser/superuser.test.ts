@@ -3,7 +3,7 @@ import { ForbiddenError, UserInputError } from '@redwoodjs/graphql-server'
 import { db } from 'src/lib/db'
 import { deleteReceiptObject } from 'src/services/receipts/receipts'
 
-import { resolved, signInAs } from '../../lib/authz.testHelpers'
+import { withoutPromiseTypes, signInAs } from '../../lib/authz.testHelpers'
 import { myMemberships } from '../onboarding/onboarding'
 
 import {
@@ -174,7 +174,7 @@ describe('superuser user management', () => {
 
       signInAs(s.user.multi)
       expect(
-        resolved(await myMemberships()).map((m) => [
+        withoutPromiseTypes(await myMemberships()).map((m) => [
           m.organization.name,
           m.role,
           m.status,

@@ -15,7 +15,7 @@ import { ForbiddenError } from '@redwoodjs/graphql-server'
 
 import { db } from 'src/lib/db'
 
-import { resolved, signInAs } from '../../lib/authz.testHelpers'
+import { withoutPromiseTypes, signInAs } from '../../lib/authz.testHelpers'
 
 import {
   expenses,
@@ -41,7 +41,7 @@ describe('expenses', () => {
     const result = await expenses()
 
     expect(
-      resolved(result)
+      withoutPromiseTypes(result)
         .map((e) => e.id)
         .sort()
     ).toEqual([s.expense.draftA1.id, s.expense.pendingA1.id].sort())

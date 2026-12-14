@@ -4,7 +4,11 @@ import { ForbiddenError } from '@redwoodjs/graphql-server'
 
 import { db } from 'src/lib/db'
 
-import { resolved, seenAs, signInAs } from '../../lib/authz.testHelpers'
+import {
+  withoutPromiseTypes,
+  seenAs,
+  signInAs,
+} from '../../lib/authz.testHelpers'
 import { organizations } from '../organizations/organizations'
 import { approveJoinRequest, user } from '../users/users'
 
@@ -85,7 +89,7 @@ describe('access', () => {
 
     await requestToJoinOrganization({ organizationId: s.organization.A.id })
 
-    const [result] = resolved(await myMemberships())
+    const [result] = withoutPromiseTypes(await myMemberships())
     expect([result.status, result.role, result.organization.name]).toEqual([
       'PENDING',
       null,
@@ -114,7 +118,7 @@ describe('access', () => {
         roles: ['member'],
       })
       expect(
-        resolved(await myMemberships()).map((m) => [
+        withoutPromiseTypes(await myMemberships()).map((m) => [
           m.organization.name,
           m.status,
         ])
@@ -148,7 +152,9 @@ describe('access', () => {
       await requestToJoinOrganization({ organizationId: s.organization.B.id })
 
       expect(
-        resolved(await myMemberships()).map((m) => m.organization.name)
+        withoutPromiseTypes(await myMemberships()).map(
+          (m) => m.organization.name
+        )
       ).toEqual(['Org B'])
     }
   )
@@ -162,9 +168,9 @@ describe('access', () => {
       await expect(
         cancelJoinRequest({ organizationId: s.organization.A.id })
       ).rejects.toThrow(ForbiddenError)
-      expect(resolved(await myMemberships()).map((m) => m.status)).toEqual([
-        'INACTIVE',
-      ])
+      expect(
+        withoutPromiseTypes(await myMemberships()).map((m) => m.status)
+      ).toEqual(['INACTIVE'])
     }
   )
 
@@ -198,7 +204,7 @@ describe('access', () => {
 
       signInAs(s.user.superuser)
       expect(
-        resolved(await organizations())
+        withoutPromiseTypes(await organizations())
           .map((o) => o.name)
           .sort()
       ).toEqual(['Org A', 'Org B'])
@@ -293,7 +299,7 @@ describe('access', () => {
       await cancelJoinRequest({ organizationId: s.organization.B.id })
 
       expect(
-        resolved(await myMemberships()).map((m) => [
+        withoutPromiseTypes(await myMemberships()).map((m) => [
           m.organization.name,
           m.status,
         ])
@@ -333,7 +339,7 @@ describe('access', () => {
       signInAs(s.user.multi)
 
       expect(
-        resolved(await myMemberships()).map((m) => [
+        withoutPromiseTypes(await myMemberships()).map((m) => [
           m.organization.name,
           m.status,
         ])

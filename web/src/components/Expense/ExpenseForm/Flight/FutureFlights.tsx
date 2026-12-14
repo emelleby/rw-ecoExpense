@@ -38,6 +38,7 @@ import {
   FLIGHT_CLASSES,
   parseDecimal,
 } from '../constants'
+import type { BaseExpenseFormValues } from '../formValues'
 import SaveButton from '../SaveButton'
 import { FlightEmissionResult, getCurrencyConversionRate } from '../service'
 import UploadReciepts from '../UploadReciepts'
@@ -110,16 +111,7 @@ const ymdToIso = (day: string) =>
   parse(day, 'yyyy-MM-dd', new Date()).toISOString()
 
 // The fields this form reads and writes through formMethods
-interface FutureFlightFormValues {
-  date: Date | string
-  tripId: number
-  description: string
-  merchant: string
-  amount: number
-  currency: string
-  nokAmount: number
-  // Typing in the rate field stores the cleaned-up text as is
-  exchangeRate: number | string
+interface FutureFlightFormValues extends BaseExpenseFormValues {
   from: string
   to: string
   airline: string

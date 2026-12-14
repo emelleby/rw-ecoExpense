@@ -5,7 +5,11 @@ import { ForbiddenError } from '@redwoodjs/graphql-server'
 import type { CurrentUser } from 'src/lib/auth'
 import { db } from 'src/lib/db'
 
-import { resolved, seenAs, signInAs } from '../../lib/authz.testHelpers'
+import {
+  withoutPromiseTypes,
+  seenAs,
+  signInAs,
+} from '../../lib/authz.testHelpers'
 import { expenses } from '../expenses/expenses'
 import {
   myMemberships,
@@ -162,7 +166,7 @@ describe('access', () => {
       })
 
       expect(
-        resolved(result)
+        withoutPromiseTypes(result)
           .map((u) => u.username)
           .sort()
       ).toEqual([
@@ -306,7 +310,7 @@ describe('access', () => {
 
       signInAs(s.user.memberA2)
       expect(
-        resolved(await myMemberships()).map((m) => [
+        withoutPromiseTypes(await myMemberships()).map((m) => [
           m.organization.name,
           m.status,
         ])
@@ -369,7 +373,9 @@ describe('access', () => {
       const listed = await usersByOrganization({
         organizationId: s.organization.A.id,
       })
-      const root = resolved(listed).find((u) => u.username === 'pendingA')
+      const root = withoutPromiseTypes(listed).find(
+        (u) => u.username === 'pendingA'
+      )
       const status = UserFields.status as (a: unknown, o: unknown) => unknown
 
       expect(await status({}, { root })).toEqual('PENDING')
@@ -733,7 +739,7 @@ describe('relations', () => {
       const roleOf = async (username: string) =>
         field(
           'role',
-          resolved(listed).find((u) => u.username === username)
+          withoutPromiseTypes(listed).find((u) => u.username === username)
         )
 
       expect(await roleOf('adminA')).toEqual('ADMIN')

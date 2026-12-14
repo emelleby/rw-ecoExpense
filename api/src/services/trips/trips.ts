@@ -3,7 +3,6 @@ import type {
   QueryResolvers,
   MutationResolvers,
   TripRelationResolvers,
-  ResolversTypes,
 } from 'types/graphql'
 
 import { ForbiddenError, UserInputError } from '@redwoodjs/graphql-server'
@@ -20,6 +19,7 @@ import {
 } from 'src/lib/authz'
 import { getConversionRate } from 'src/lib/currency'
 import { db } from 'src/lib/db'
+import { asGqlExpenses } from 'src/lib/gqlExpense'
 
 export const trips: QueryResolvers['trips'] = () => {
   return db.trip.findMany({ where: writableByMe('trip') })
@@ -381,14 +381,12 @@ export const Trip: TripRelationResolvers = {
   user: (_obj, { root }) => {
     return db.trip.findUnique({ where: { id: root?.id } }).User()
   },
-  expenses: (_obj, { root }) => {
-    return db.trip
-      .findUnique({ where: { id: root?.id } })
-      .Expense({ where: readableByMe('expense') }) as unknown as Promise<
-      // totalCo2Emissions is computed by the Expense field resolver
-      ResolversTypes['Expense'][]
-    >
-  },
+  expenses: (_obj, { root }) =>
+    asGqlExpenses(
+      db.trip
+        .findUnique({ where: { id: root?.id } })
+        .Expense({ where: readableByMe('expense') })
+    ),
   project: (_obj, { root }) => {
     return db.trip.findUnique({ where: { id: root?.id } }).Project()
   },

@@ -2,11 +2,11 @@ import type {
   QueryResolvers,
   MutationResolvers,
   ProjectRelationResolvers,
-  ResolversTypes,
 } from 'types/graphql'
 
 import { assertProjectInMyOrg, me, readableByMe } from 'src/lib/authz'
 import { db } from 'src/lib/db'
+import { asGqlExpenses } from 'src/lib/gqlExpense'
 
 export const projects: QueryResolvers['projects'] = ({
   take,
@@ -69,14 +69,12 @@ export const Project: ProjectRelationResolvers = {
   createdBy: (_obj, { root }) => {
     return db.project.findUnique({ where: { id: root?.id } }).createdBy()
   },
-  expenses: (_obj, { root }) => {
-    return db.project
-      .findUnique({ where: { id: root?.id } })
-      .Expense({ where: readableByMe('expense') }) as unknown as Promise<
-      // totalCo2Emissions is computed by the Expense field resolver
-      ResolversTypes['Expense'][]
-    >
-  },
+  expenses: (_obj, { root }) =>
+    asGqlExpenses(
+      db.project
+        .findUnique({ where: { id: root?.id } })
+        .Expense({ where: readableByMe('expense') })
+    ),
   trips: (_obj, { root }) => {
     return db.project
       .findUnique({ where: { id: root?.id } })
