@@ -1,8 +1,9 @@
 import {
-  canAutoReload,
+  hasAutoReloadBudget,
   installClerkRefreshGuard,
   isClerkTokenRefreshNetworkError,
   isTransientNetworkError,
+  recordAutoReload,
   waitForConnection,
 } from './networkResilience'
 
@@ -28,6 +29,7 @@ describe('isTransientNetworkError', () => {
       )
     ).toBe(false)
     expect(isTransientNetworkError(undefined)).toBe(false)
+    expect(isTransientNetworkError(null)).toBe(false)
   })
 })
 
@@ -36,7 +38,7 @@ describe('isClerkTokenRefreshNetworkError', () => {
     expect(isClerkTokenRefreshNetworkError(clerkError)).toBe(true)
   })
 
-  it('leaves other Clerk failures alone', () => {
+  it('leaves other Clerk failures and plain network errors alone', () => {
     expect(
       isClerkTokenRefreshNetworkError(
         new Error("ClerkJS: Token refresh failed (error='Unauthorized')")
@@ -49,77 +51,101 @@ describe('isClerkTokenRefreshNetworkError', () => {
 })
 
 describe('installClerkRefreshGuard', () => {
-  it('marks only Clerk network refresh rejections as handled', () => {
-    const listeners: Array<(e: unknown) => void> = []
-    const target = {
-      addEventListener: (_: string, fn: (e: unknown) => void) =>
-        listeners.push(fn),
-    } as unknown as Window
-    jest.spyOn(console, 'warn').mockImplementation(() => {})
+  const rejection = (reason: unknown) => {
+    const event = new Event('unhandledrejection', { cancelable: true })
+    Object.assign(event, { reason })
+    window.dispatchEvent(event)
+    return event
+  }
 
-    installClerkRefreshGuard(target)
-    expect(listeners).toHaveLength(1)
+  afterEach(() => jest.restoreAllMocks())
 
-    const clerkEvent = { reason: clerkError, preventDefault: jest.fn() }
-    listeners[0](clerkEvent)
-    expect(clerkEvent.preventDefault).toHaveBeenCalled()
+  it('marks only Clerk network refresh rejections as handled, once', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    installClerkRefreshGuard()
+    installClerkRefreshGuard()
 
-    const otherEvent = { reason: new Error('boom'), preventDefault: jest.fn() }
-    listeners[0](otherEvent)
-    expect(otherEvent.preventDefault).not.toHaveBeenCalled()
+    expect(rejection(clerkError).defaultPrevented).toBe(true)
+    expect(warn).toHaveBeenCalledTimes(1)
+
+    expect(rejection(new Error('boom')).defaultPrevented).toBe(false)
+    expect(rejection(new Error('Failed to fetch')).defaultPrevented).toBe(false)
+    expect(warn).toHaveBeenCalledTimes(1)
   })
 })
 
 describe('waitForConnection', () => {
   beforeEach(() => jest.useFakeTimers())
-  afterEach(() => jest.useRealTimers())
+  afterEach(() => {
+    jest.useRealTimers()
+    jest.restoreAllMocks()
+  })
 
-  it('retries with backoff until the probe succeeds', async () => {
-    const probe = jest
+  it('probes the origin with HEAD, backing off until it answers', async () => {
+    const fetchMock = jest
       .fn()
       .mockRejectedValueOnce(new TypeError('Failed to fetch'))
-      .mockResolvedValueOnce(false)
-      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce({ ok: false })
+      .mockResolvedValueOnce({ ok: true })
+    global.fetch = fetchMock as unknown as typeof fetch
     const done = jest.fn()
-    waitForConnection({ initialDelay: 100, maxDelay: 1000, probe }).then(done)
+    waitForConnection(new AbortController().signal).then(done)
 
-    await jest.advanceTimersByTimeAsync(100)
-    expect(probe).toHaveBeenCalledTimes(1)
-    await jest.advanceTimersByTimeAsync(200)
-    expect(probe).toHaveBeenCalledTimes(2)
-    await jest.advanceTimersByTimeAsync(400)
-    expect(probe).toHaveBeenCalledTimes(3)
+    await jest.advanceTimersByTimeAsync(1000)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock).toHaveBeenCalledWith(
+      window.location.origin + '/',
+      expect.objectContaining({ method: 'HEAD', cache: 'no-store' })
+    )
+    await jest.advanceTimersByTimeAsync(2000)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(done).not.toHaveBeenCalled()
+    await jest.advanceTimersByTimeAsync(4000)
+    expect(fetchMock).toHaveBeenCalledTimes(3)
     expect(done).toHaveBeenCalled()
   })
 
-  it('stops when cancelled', async () => {
-    const probe = jest.fn().mockResolvedValue(false)
-    const signal = { cancelled: false }
-    waitForConnection({ initialDelay: 100, probe }, signal)
-    await jest.advanceTimersByTimeAsync(100)
-    signal.cancelled = true
-    await jest.advanceTimersByTimeAsync(10000)
-    expect(probe).toHaveBeenCalledTimes(1)
+  it('stops when aborted', async () => {
+    const fetchMock = jest.fn().mockResolvedValue({ ok: false })
+    global.fetch = fetchMock as unknown as typeof fetch
+    const controller = new AbortController()
+    waitForConnection(controller.signal)
+    await jest.advanceTimersByTimeAsync(1000)
+    controller.abort()
+    await jest.advanceTimersByTimeAsync(60000)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 })
 
-describe('canAutoReload', () => {
-  const memoryStorage = () => {
-    const data: Record<string, string> = {}
-    return {
-      getItem: (k: string) => data[k] ?? null,
-      setItem: (k: string, v: string) => {
-        data[k] = v
-      },
-    }
-  }
+describe('auto reload budget', () => {
+  beforeEach(() => {
+    window.sessionStorage.clear()
+    jest.useFakeTimers({ now: 0 })
+  })
+  afterEach(() => {
+    jest.useRealTimers()
+    jest.restoreAllMocks()
+  })
 
-  it('allows three reloads within two minutes, then stops', () => {
-    const storage = memoryStorage()
-    expect(canAutoReload(storage, 0)).toBe(true)
-    expect(canAutoReload(storage, 1000)).toBe(true)
-    expect(canAutoReload(storage, 2000)).toBe(true)
-    expect(canAutoReload(storage, 3000)).toBe(false)
-    expect(canAutoReload(storage, 2 * 60 * 1000 + 1)).toBe(true)
+  it('reading the budget does not spend it', () => {
+    for (let i = 0; i < 10; i++) expect(hasAutoReloadBudget()).toBe(true)
+  })
+
+  it('allows three recorded reloads within two minutes, then stops', () => {
+    for (let i = 0; i < 3; i++) {
+      expect(hasAutoReloadBudget()).toBe(true)
+      expect(recordAutoReload()).toBe(true)
+      jest.advanceTimersByTime(1000)
+    }
+    expect(hasAutoReloadBudget()).toBe(false)
+    jest.advanceTimersByTime(2 * 60 * 1000)
+    expect(hasAutoReloadBudget()).toBe(true)
+  })
+
+  it('refuses to reload when the attempt cannot be recorded', () => {
+    jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError')
+    })
+    expect(recordAutoReload()).toBe(false)
   })
 })

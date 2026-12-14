@@ -13,11 +13,15 @@ import { useEffect, useState } from 'react'
 import { DevFatalErrorPage } from '@redwoodjs/web/dist/components/DevFatalErrorPage'
 
 import {
-  canAutoReload,
+  hasAutoReloadBudget,
   isTransientNetworkError,
+  recordAutoReload,
+  reloadPage,
   waitForConnection,
 } from 'src/lib/networkResilience'
 
+// Plain CSS rather than Tailwind/shadcn: this page renders when the app tree
+// may be broken, so it depends on as little of it as possible.
 const styles = `
   html, body {
     margin: 0;
@@ -63,32 +67,23 @@ const styles = `
   }
 `
 
-const reload = () => window.location.reload()
-
 // A page chunk or request that failed because the network dropped (laptop
 // waking up, flaky Wi-Fi) lands here. Wait for the connection to come back
-// and reload once, instead of asking the user to do it.
-export const ProdFatalErrorPage = ({
-  error,
-  onReload = reload,
-}: {
-  error?: unknown
-  onReload?: () => void
-}) => {
+// and reload, instead of asking the user to do it. The reload button stays on
+// the reconnecting screen for anyone who knows they are back online sooner.
+export const ProdFatalErrorPage = ({ error }: { error?: unknown }) => {
   const [autoRetry] = useState(
-    () => isTransientNetworkError(error) && canAutoReload()
+    () => isTransientNetworkError(error) && hasAutoReloadBudget()
   )
 
   useEffect(() => {
     if (!autoRetry) return
-    const signal = { cancelled: false }
-    waitForConnection({}, signal).then(() => {
-      if (!signal.cancelled) onReload()
+    const controller = new AbortController()
+    waitForConnection(controller.signal).then(() => {
+      if (!controller.signal.aborted && recordAutoReload()) reloadPage()
     })
-    return () => {
-      signal.cancelled = true
-    }
-  }, [autoRetry, onReload])
+    return () => controller.abort()
+  }, [autoRetry])
 
   return (
     <main>
@@ -109,7 +104,7 @@ export const ProdFatalErrorPage = ({
             <span>Something went wrong</span>
           </h1>
         )}
-        <button type="button" onClick={() => onReload()}>
+        <button type="button" onClick={reloadPage}>
           Reload page
         </button>
       </section>
