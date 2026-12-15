@@ -35,7 +35,10 @@ describe('getConversionRate', () => {
   })
 
   it('quotes a past expense at its own date, not today', async () => {
-    mockFetch(async () => ({ ok: true, json: async () => ({ rates: { EUR: 1 } }) }))
+    mockFetch(async () => ({
+      ok: true,
+      json: async () => ({ rates: { EUR: 1 } }),
+    }))
 
     await getConversionRate('NOK', 'EUR', new Date('2025-01-15'))
 

@@ -30,6 +30,7 @@ import {
   decimalField,
   parseDecimal,
 } from './constants'
+import type { BaseExpenseFormValues } from './formValues'
 import SaveButton from './SaveButton'
 import { getCurrencyConversionRate } from './service'
 import UploadReciepts from './UploadReciepts'
@@ -44,10 +45,17 @@ interface ExpenseFormProps {
   loading?: boolean
 }
 
+// The fields this form reads and writes through formMethods
+interface GroceriesFormValues extends BaseExpenseFormValues {
+  purchaceType: string
+  economy: string
+  bucketFactor: number
+}
+
 export const Groceries: FC<ExpenseFormProps> = (props: ExpenseFormProps) => {
   const date = new Date()
 
-  const formMethods = useForm({
+  const formMethods = useForm<GroceriesFormValues>({
     defaultValues: {
       currency: props.expense?.currency || 'NOK',
       exchangeRate: props.expense?.exchangeRate || 1,

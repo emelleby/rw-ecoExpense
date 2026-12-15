@@ -7,7 +7,15 @@ import TestPage from './TestPage'
 
 describe('TestPage', () => {
   it('renders successfully', () => {
-    mockCurrentUser({ id: 'user_test', dbUserId: 42, roles: 'user' })
+    mockCurrentUser({
+      id: 'user_test',
+      dbUserId: 42,
+      organizationId: 1,
+      role: 'MEMBER',
+      isSuperuser: false,
+      status: 'ACTIVE',
+      roles: ['member'],
+    })
     expect(() => {
       render(<TestPage />)
     }).not.toThrow()

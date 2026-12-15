@@ -8,7 +8,7 @@ import {
   DeleteReceiptMutationVariables,
 } from 'types/graphql'
 
-import { gql, TypedDocumentNode, useMutation } from '@redwoodjs/web'
+import { TypedDocumentNode, useMutation } from '@redwoodjs/web'
 import { toast } from '@redwoodjs/web/toast'
 
 import ReceiptPreview from 'src/components/ReceiptPreview/ReceiptPreview'

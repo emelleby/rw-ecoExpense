@@ -9,9 +9,9 @@ import type {
 } from '@redwoodjs/web'
 
 import Projects from 'src/components/Project/Projects'
+import PageLoading from 'src/components/ui/PageLoading'
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/Alert'
-import PageLoading from 'src/components/ui/PageLoading'
 
 export const QUERY: TypedDocumentNode<FindProjects, FindProjectsVariables> =
   gql`
@@ -50,7 +50,7 @@ export const Empty = () => {
         <p>Your organization needs at least one project to track expenses.</p>
         <Link
           to={routes.newProject()}
-          className="text-warning hover:text-warning/80 mt-2 inline-block font-medium"
+          className="mt-2 inline-block font-medium text-warning hover:text-warning/80"
         >
           Create First Project →
         </Link>

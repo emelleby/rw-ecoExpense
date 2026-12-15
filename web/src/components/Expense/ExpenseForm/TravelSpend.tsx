@@ -22,6 +22,7 @@ import {
   parseDecimal,
   TRAVEL_SPEND_FACTORS,
 } from './constants'
+import type { BaseExpenseFormValues } from './formValues'
 import SaveButton from './SaveButton'
 import { getCurrencyConversionRate } from './service'
 import UploadReciepts from './UploadReciepts'
@@ -38,10 +39,13 @@ interface ExpenseFormProps {
   name: string
 }
 
+// The fields this form reads and writes through formMethods
+type TravelSpendFormValues = BaseExpenseFormValues
+
 export const TravelSpend: FC<ExpenseFormProps> = (props: ExpenseFormProps) => {
   const date = new Date()
 
-  const formMethods = useForm({
+  const formMethods = useForm<TravelSpendFormValues>({
     defaultValues: {
       currency: props.expense?.currency || 'NOK',
       exchangeRate: props.expense?.exchangeRate || 1,

@@ -11,8 +11,10 @@ const mockClerkState = { signedIn: false }
 jest.mock('@clerk/clerk-react', () => ({
   SignInButton: ({ children }) => <>{children}</>,
   useUser: () => ({ isLoaded: true }),
-  SignedOut: ({ children }) => (mockClerkState.signedIn ? null : <>{children}</>),
-  SignedIn: ({ children }) => (mockClerkState.signedIn ? <>{children}</> : null),
+  SignedOut: ({ children }) =>
+    mockClerkState.signedIn ? null : <>{children}</>,
+  SignedIn: ({ children }) =>
+    mockClerkState.signedIn ? <>{children}</> : null,
 }))
 
 const mockUseAuth = jest.fn()
@@ -62,7 +64,9 @@ describe('LoginPage', () => {
       jest.advanceTimersByTime(10000)
     })
 
-    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Try again' })
+    ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument()
     jest.useRealTimers()
   })

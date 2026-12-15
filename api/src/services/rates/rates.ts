@@ -26,13 +26,18 @@ export const ratesByCustomer: QueryResolvers['ratesByCustomer'] = async ({
 
 export const rate: QueryResolvers['rate'] = ({ id }) => assertRateInMyOrg(id)
 
-export const createRate: MutationResolvers['createRate'] = async ({ input }) => {
+export const createRate: MutationResolvers['createRate'] = async ({
+  input,
+}) => {
   await assertCustomerInMyOrg(input.customerId)
 
   return db.rate.create({ data: input })
 }
 
-export const updateRate: MutationResolvers['updateRate'] = async ({ id, input }) => {
+export const updateRate: MutationResolvers['updateRate'] = async ({
+  id,
+  input,
+}) => {
   await assertRateInMyOrg(id)
   if (input.customerId) await assertCustomerInMyOrg(input.customerId)
 

@@ -27,39 +27,51 @@ describe('getCurrentUser', () => {
     expect(result.roles).toEqual([])
   })
 
-  scenario('authz', 'an active member gets their roles and status', async () => {
-    const result = await currentUserFor('clerk_memberA1', {
-      metadata: { roles: ['member'] },
-    })
+  scenario(
+    'authz',
+    'an active member gets their roles and status',
+    async () => {
+      const result = await currentUserFor('clerk_memberA1', {
+        metadata: { roles: ['member'] },
+      })
 
-    expect(result).toMatchObject({ roles: ['member'], status: 'ACTIVE' })
-  })
+      expect(result).toMatchObject({ roles: ['member'], status: 'ACTIVE' })
+    }
+  )
 
-  scenario('authz', 'organization comes from the database, not the token', async (s) => {
-    const result = await currentUserFor('clerk_memberA1', {
-      metadata: { organizationId: s.organization.B.id },
-    })
+  scenario(
+    'authz',
+    'organization comes from the database, not the token',
+    async (s) => {
+      const result = await currentUserFor('clerk_memberA1', {
+        metadata: { organizationId: s.organization.B.id },
+      })
 
-    expect(result.organizationId).toEqual(s.organization.A.id)
-  })
+      expect(result.organizationId).toEqual(s.organization.A.id)
+    }
+  )
 
-  scenario('authz', 'the current user has exactly the documented fields', async () => {
-    const result = await currentUserFor('clerk_memberA1', {
-      email: 'x@example.com',
-      sid: 'session',
-      foo: 'bar',
-    })
+  scenario(
+    'authz',
+    'the current user has exactly the documented fields',
+    async () => {
+      const result = await currentUserFor('clerk_memberA1', {
+        email: 'x@example.com',
+        sid: 'session',
+        foo: 'bar',
+      })
 
-    expect(Object.keys(result).sort()).toEqual([
-      'dbUserId',
-      'id',
-      'isSuperuser',
-      'organizationId',
-      'role',
-      'roles',
-      'status',
-    ])
-  })
+      expect(Object.keys(result).sort()).toEqual([
+        'dbUserId',
+        'id',
+        'isSuperuser',
+        'organizationId',
+        'role',
+        'roles',
+        'status',
+      ])
+    }
+  )
 
   scenario('authz', 'roles come from the database, not Clerk', async () => {
     const result = await currentUserFor('clerk_memberA1', {
@@ -90,20 +102,31 @@ describe('getCurrentUser', () => {
       metadata: { roles: ['member'] },
     })
 
-    expect(result).toMatchObject({ roles: [], status: null, organizationId: null })
-  })
-
-  scenario('authz', 'a user whose active organization was deactivated falls back to the organization they created', async (s) => {
-    signInAs(s.user.superuser)
-    await manageUser({
-      id: s.user.multi.id,
-      input: { organizationId: s.organization.A.id, status: 'INACTIVE' },
+    expect(result).toMatchObject({
+      roles: [],
+      status: null,
+      organizationId: null,
     })
-
-    const result = await currentUserFor('clerk_multi')
-
-    expect(result).toMatchObject({ organizationId: s.organization.B.id, roles: ['admin'] })
   })
+
+  scenario(
+    'authz',
+    'a user whose active organization was deactivated falls back to the organization they created',
+    async (s) => {
+      signInAs(s.user.superuser)
+      await manageUser({
+        id: s.user.multi.id,
+        input: { organizationId: s.organization.A.id, status: 'INACTIVE' },
+      })
+
+      const result = await currentUserFor('clerk_multi')
+
+      expect(result).toMatchObject({
+        organizationId: s.organization.B.id,
+        roles: ['admin'],
+      })
+    }
+  )
 
   // <slices>
 })

@@ -48,7 +48,7 @@ export const Empty = () => {
       <AlertDescription>
         <Link
           to={routes.newProject()}
-          className="text-warning hover:text-warning/80 mt-2 inline-block font-medium"
+          className="mt-2 inline-block font-medium text-warning hover:text-warning/80"
           onClick={handleLinkClick}
         >
           Create First Project →

@@ -9,13 +9,7 @@ type LayoutProps = {
   children: React.ReactNode
 }
 
-const ScaffoldLayout = ({
-  title,
-  titleTo,
-  buttonLabel,
-  buttonTo,
-  children,
-}: LayoutProps) => {
+const ScaffoldLayout = ({ title, buttonLabel, children }: LayoutProps) => {
   return (
     <div className="rw-scaffold min-h-screen">
       <Toaster toastOptions={{ className: 'rw-toast', duration: 6000 }} />
