@@ -15,7 +15,6 @@ export default function AirportSelect({
   value,
   onChange,
   placeholder,
-  label,
 }: AirportSelectProps) {
   const [isOpen, setIsOpen] = useState(false)
   const [inputValue, setInputValue] = useState(value || '')

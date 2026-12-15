@@ -67,7 +67,7 @@ export const checkboxInputTag2 = (checked: boolean) => {
   return <input type="checkbox" checked={checked} disabled />
 }
 export const checkboxInputTag = (checked: boolean) => {
-  return <Checkbox type="checkbox" checked={checked} disabled />
+  return <Checkbox checked={checked} disabled />
 }
 
 export const formatCurrency = (amount: number) => {

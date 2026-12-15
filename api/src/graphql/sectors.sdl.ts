@@ -24,8 +24,10 @@ export const schema = gql`
   }
 
   type Mutation {
-    createSector(input: CreateSectorInput!): Sector! @requireAuth(roles: ["superuser"])
-    updateSector(id: Int!, input: UpdateSectorInput!): Sector! @requireAuth(roles: ["superuser"])
+    createSector(input: CreateSectorInput!): Sector!
+      @requireAuth(roles: ["superuser"])
+    updateSector(id: Int!, input: UpdateSectorInput!): Sector!
+      @requireAuth(roles: ["superuser"])
     deleteSector(id: Int!): Sector! @requireAuth(roles: ["superuser"])
   }
 `

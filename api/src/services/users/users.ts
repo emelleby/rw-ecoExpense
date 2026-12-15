@@ -15,6 +15,7 @@ import {
   requireSuperuser,
 } from 'src/lib/authz'
 import { db } from 'src/lib/db'
+import { asGqlExpenses } from 'src/lib/gqlExpense'
 import { OLDEST_FIRST, usableMembership } from 'src/lib/memberships'
 
 /** The user's membership (any status) in an organization, or null. */
@@ -34,7 +35,10 @@ const rowCache = new WeakMap<
   { caller: unknown; byOrg: Map<number, ReturnType<typeof membershipIn>> }
 >()
 
-const rowMembership = (root: { id: number }, organizationId?: number | null) => {
+const rowMembership = (
+  root: { id: number },
+  organizationId?: number | null
+) => {
   let entry = rowCache.get(root)
   if (!entry || entry.caller !== context.currentUser) {
     entry = { caller: context.currentUser, byOrg: new Map() }
@@ -82,7 +86,8 @@ const manageableMembership = async (
     hasRole('superuser') ||
     (hasRole('admin') && orgId === context.currentUser.organizationId)
   const membership = allowed && (await membershipIn(userId, orgId))
-  if (!membership) throw new ForbiddenError("You don't have access to this user")
+  if (!membership)
+    throw new ForbiddenError("You don't have access to this user")
   if (!statuses.includes(membership.status)) {
     throw new ForbiddenError(
       `This membership is ${membership.status.toLowerCase()}`
@@ -298,7 +303,7 @@ export const updateMyProfile: MutationResolvers['updateMyProfile'] = ({
 
 // Users manage their own bank details from their profile page.
 export const updateMyBankAccount: MutationResolvers['updateMyBankAccount'] =
-  async ({ input }, { context }) => {
+  async ({ input }) => {
     const userId = context.currentUser.dbUserId
     if (!userId) {
       throw new Error('No user is linked to the current session')
@@ -365,11 +370,12 @@ export const User: UserRelationResolvers = {
     const m = await shownMembership(root)
     return m && db.organization.findUnique({ where: { id: m.organizationId } })
   },
-  expenses: (_obj, { root }) => {
-    return db.user
-      .findUnique({ where: { id: root?.id } })
-      .Expense({ where: readableByMe('expense') })
-  },
+  expenses: (_obj, { root }) =>
+    asGqlExpenses(
+      db.user
+        .findUnique({ where: { id: root?.id } })
+        .Expense({ where: readableByMe('expense') })
+    ),
   trips: (_obj, { root }) => {
     return db.user
       .findUnique({ where: { id: root?.id } })

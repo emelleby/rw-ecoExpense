@@ -1,5 +1,9 @@
 import type { ExpenseCategory } from '@prisma/client'
 
+import { ForbiddenError } from '@redwoodjs/graphql-server'
+
+import { signInAs } from '../../lib/authz.testHelpers'
+
 import {
   expenseCategories,
   expenseCategory,
@@ -8,10 +12,6 @@ import {
   deleteExpenseCategory,
 } from './expenseCategories'
 import type { StandardScenario } from './expenseCategories.scenarios'
-
-import { ForbiddenError } from '@redwoodjs/graphql-server'
-
-import { signInAs } from '../../lib/authz.testHelpers'
 
 // The generated write tests run as a superuser (platform admin).
 const asSuperuser = () =>

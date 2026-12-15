@@ -23,7 +23,8 @@ export const schema = gql`
 
   type Mutation {
     createCustomer(input: CreateCustomerInput!): Customer! @requireAuth
-    updateCustomer(id: Int!, input: UpdateCustomerInput!): Customer! @requireAuth
+    updateCustomer(id: Int!, input: UpdateCustomerInput!): Customer!
+      @requireAuth
     deleteCustomer(id: Int!): Customer! @requireAuth
   }
 `

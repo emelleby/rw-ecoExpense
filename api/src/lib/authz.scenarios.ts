@@ -18,7 +18,9 @@ const userIn =
         email: `${key}@example.com`,
         homeAddress: `${key} home`,
         iban: `IBAN-${key}`,
-        activeOrganizationId: active ? scenario.organization[active[0]].id : null,
+        activeOrganizationId: active
+          ? scenario.organization[active[0]].id
+          : null,
         Membership: {
           create: memberships.map(([org, status, role]) => ({
             organizationId: scenario.organization[org].id,
@@ -39,16 +41,18 @@ const user = (
   isSuperuser = false
 ) => userIn(key, [[org, status, role]], isSuperuser)
 
-const trip = (owner: string, status = 'NOT_REQUESTED') => (scenario) => ({
-  data: {
-    name: `${owner} ${status}`,
-    startDate: '2024-11-19T00:00:00.000Z',
-    endDate: '2024-11-20T00:00:00.000Z',
-    reimbursementStatus: status as 'NOT_REQUESTED' | 'PENDING',
-    userId: scenario.user[owner].id,
-    projectId: scenario.project[owner === 'memberB' ? 'B' : 'A'].id,
-  },
-})
+const trip =
+  (owner: string, status = 'NOT_REQUESTED') =>
+  (scenario) => ({
+    data: {
+      name: `${owner} ${status}`,
+      startDate: '2024-11-19T00:00:00.000Z',
+      endDate: '2024-11-20T00:00:00.000Z',
+      reimbursementStatus: status as 'NOT_REQUESTED' | 'PENDING',
+      userId: scenario.user[owner].id,
+      projectId: scenario.project[owner === 'memberB' ? 'B' : 'A'].id,
+    },
+  })
 
 const expense = (owner: string, tripKey: string) => (scenario) => ({
   data: {
@@ -73,7 +77,7 @@ const workEntry = (owner: string, org: 'A' | 'B') => (scenario) => ({
   },
 })
 
-export const authz = defineScenario({
+export const authz = defineScenario<{ data: unknown }, string, string>({
   organization: {
     A: { data: { regnr: '100000001', name: 'Org A' } },
     B: { data: { regnr: '100000002', name: 'Org B' } },

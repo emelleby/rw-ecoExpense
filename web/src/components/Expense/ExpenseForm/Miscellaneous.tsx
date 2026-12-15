@@ -32,6 +32,7 @@ import { Loading } from '../EditExpenseCell'
 
 import { CommonFields } from './CommonFields'
 import { CURRENCIES_OF_COUTRIES, decimalField, parseDecimal } from './constants'
+import type { BaseExpenseFormValues } from './formValues'
 import SaveButton from './SaveButton'
 import { getCurrencyConversionRate } from './service'
 import UploadReciepts from './UploadReciepts'
@@ -42,7 +43,6 @@ interface ExpenseFormProps {
   onSave: (data: CreateExpenseInput, id?: number) => void // Accept CreateExpenseInput directly
   expense?: FormExpense
   trips: { id: number; name: string }[]
-  projects: { id: number; name: string }[]
   error: RWGqlError
   loading?: boolean
 }
@@ -58,12 +58,19 @@ const QUERY: TypedDocumentNode<FindSectors, FindSectorsVariables> = gql`
   }
 `
 
+// The fields this form reads and writes through formMethods
+interface MiscellaneousFormValues extends BaseExpenseFormValues {
+  purchaceType: string
+  economy: string
+  sectorId: number
+}
+
 export const Miscellaneous: FC<ExpenseFormProps> = (
   props: ExpenseFormProps
 ) => {
   const date = new Date()
 
-  const formMethods = useForm({
+  const formMethods = useForm<MiscellaneousFormValues>({
     defaultValues: {
       currency: props.expense?.currency || 'NOK',
       exchangeRate: props.expense?.exchangeRate || 1,
@@ -111,7 +118,7 @@ export const Miscellaneous: FC<ExpenseFormProps> = (
           formMethods.setValue('nokAmount', parseInt(nokAmount))
         }
       }
-    } catch (error) {
+    } catch {
       formMethods.setError('exchangeRate', {
         type: 'manual',
         message: 'Failed to fetch exchange rate. Please enter manually.',

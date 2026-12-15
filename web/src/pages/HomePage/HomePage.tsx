@@ -1,20 +1,10 @@
 // import { Link, routes } from '@redwoodjs/router'
 
-import { Link, routes } from '@redwoodjs/router'
 import { Metadata } from '@redwoodjs/web'
 
-import { Button } from 'src/components/ui/Button'
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardContent,
-  CardFooter,
-} from 'src/components/ui/Card'
+import HomeCell from 'src/components/HomeCell'
 
-import HomeCell from '@/components/HomeCell/HomeCell'
-
-const HomePage = ({ title = 'Dashboard' }) => {
+const HomePage = () => {
   return (
     <>
       <Metadata title="Home" description="Home page" />

@@ -1,6 +1,6 @@
 import { ForbiddenError } from '@redwoodjs/graphql-server'
 
-import { signInAs } from '../../lib/authz.testHelpers'
+import { withoutPromiseTypes, signInAs } from '../../lib/authz.testHelpers'
 
 import {
   projects,
@@ -17,7 +17,9 @@ describe('projects', () => {
 
     const result = await projects({})
 
-    expect(result.map((p) => p.id)).toEqual([s.project.A.id])
+    expect(withoutPromiseTypes(result).map((p) => p.id)).toEqual([
+      s.project.A.id,
+    ])
   })
 
   scenario('authz', 'returns a single project', async (s) => {
@@ -31,7 +33,9 @@ describe('projects', () => {
   scenario('authz', 'creates a project', async (s) => {
     signInAs(s.user.memberA1)
 
-    const result = await createProject({ input: { name: 'New project' } })
+    const result = await createProject({
+      input: { name: 'New project', active: true },
+    })
 
     expect(result.name).toEqual('New project')
     expect(result.organizationId).toEqual(s.organization.A.id)
@@ -42,7 +46,7 @@ describe('projects', () => {
 
     const result = await updateProject({
       id: s.project.A.id,
-      input: { name: 'Renamed' },
+      input: { name: 'Renamed', active: true },
     })
 
     expect(result.name).toEqual('Renamed')
@@ -50,22 +54,30 @@ describe('projects', () => {
 
   scenario('authz', 'deletes a project', async (s) => {
     signInAs(s.user.adminA)
-    const created = await createProject({ input: { name: 'Temporary' } })
+    const created = await createProject({
+      input: { name: 'Temporary', active: true },
+    })
 
     await deleteProject({ id: created.id })
 
     expect(
-      (await projects({})).map((p) => p.id)
+      withoutPromiseTypes(await projects({})).map((p) => p.id)
     ).not.toContain(created.id)
   })
 })
 
 describe('access', () => {
-  scenario('authz', 'a user from another organization cannot read a project', async (s) => {
-    signInAs(s.user.memberB)
+  scenario(
+    'authz',
+    'a user from another organization cannot read a project',
+    async (s) => {
+      signInAs(s.user.memberB)
 
-    await expect(project({ id: s.project.A.id })).rejects.toThrow(ForbiddenError)
-  })
+      await expect(project({ id: s.project.A.id })).rejects.toThrow(
+        ForbiddenError
+      )
+    }
+  )
 
   scenario('authz', 'a pending user cannot list projects', async (s) => {
     signInAs(s.user.pendingA)
@@ -75,45 +87,66 @@ describe('access', () => {
     )
   })
 
-  scenario('authz', 'a user from another organization cannot change a project', async (s) => {
-    signInAs(s.user.adminB)
+  scenario(
+    'authz',
+    'a user from another organization cannot change a project',
+    async (s) => {
+      signInAs(s.user.adminB)
 
-    await expect(
-      updateProject({ id: s.project.A.id, input: { name: 'Hacked' } })
-    ).rejects.toThrow(ForbiddenError)
-    await expect(deleteProject({ id: s.project.A.id })).rejects.toThrow(
-      ForbiddenError
-    )
-    signInAs(s.user.memberA1)
-    expect((await project({ id: s.project.A.id })).name).toEqual('Project A')
-  })
+      await expect(
+        updateProject({
+          id: s.project.A.id,
+          input: { name: 'Hacked', active: true },
+        })
+      ).rejects.toThrow(ForbiddenError)
+      await expect(deleteProject({ id: s.project.A.id })).rejects.toThrow(
+        ForbiddenError
+      )
+      signInAs(s.user.memberA1)
+      expect((await project({ id: s.project.A.id })).name).toEqual('Project A')
+    }
+  )
 
-  scenario('authz', 'a new project always belongs to my organization', async (s) => {
-    signInAs(s.user.memberA1)
+  scenario(
+    'authz',
+    'a new project always belongs to my organization',
+    async (s) => {
+      signInAs(s.user.memberA1)
 
-    const result = await createProject({
-      input: { name: 'Sneaky', organizationId: s.organization.B.id } as never,
-    })
+      const result = await createProject({
+        input: { name: 'Sneaky', organizationId: s.organization.B.id } as never,
+      })
 
-    expect(result.organizationId).toEqual(s.organization.A.id)
-  })
+      expect(result.organizationId).toEqual(s.organization.A.id)
+    }
+  )
 
-  scenario('authz', 'a project cannot be moved to another organization', async (s) => {
-    signInAs(s.user.memberA1)
+  scenario(
+    'authz',
+    'a project cannot be moved to another organization',
+    async (s) => {
+      signInAs(s.user.memberA1)
 
-    const result = await updateProject({
-      id: s.project.A.id,
-      input: { organizationId: s.organization.B.id } as never,
-    })
+      const result = await updateProject({
+        id: s.project.A.id,
+        input: { organizationId: s.organization.B.id } as never,
+      })
 
-    expect(result.organizationId).toEqual(s.organization.A.id)
-  })
+      expect(result.organizationId).toEqual(s.organization.A.id)
+    }
+  )
 
-  scenario('authz', 'a project shows a member only their own trips', async (s) => {
-    signInAs(s.user.memberA2)
+  scenario(
+    'authz',
+    'a project shows a member only their own trips',
+    async (s) => {
+      signInAs(s.user.memberA2)
 
-    expect(await Project.trips({}, { root: s.project.A } as never)).toEqual([])
-  })
+      expect(await Project.trips({}, { root: s.project.A } as never)).toEqual(
+        []
+      )
+    }
+  )
 
   scenario('authz', 'a project shows an admin all trips in it', async (s) => {
     signInAs(s.user.adminA)
@@ -126,11 +159,17 @@ describe('access', () => {
     )
   })
 
-  scenario('authz', 'a project shows a member only their own expenses', async (s) => {
-    signInAs(s.user.memberA2)
+  scenario(
+    'authz',
+    'a project shows a member only their own expenses',
+    async (s) => {
+      signInAs(s.user.memberA2)
 
-    expect(await Project.expenses({}, { root: s.project.A } as never)).toEqual([])
-  })
+      expect(
+        await Project.expenses({}, { root: s.project.A } as never)
+      ).toEqual([])
+    }
+  )
 
   // <slices>
 })

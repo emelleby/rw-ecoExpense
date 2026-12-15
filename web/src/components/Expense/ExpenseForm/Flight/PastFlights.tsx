@@ -19,8 +19,8 @@ import {
   useForm,
 } from '@redwoodjs/forms'
 
-import DatetimeLocalField from 'src/components/Custom/DatePicker'
 import { useAuth } from 'src/auth'
+import DatetimeLocalField from 'src/components/Custom/DatePicker'
 import { Combobox } from 'src/components/ui/combobox'
 import {
   Select,
@@ -39,6 +39,7 @@ import {
   FLIGHT_CLASSES,
   parseDecimal,
 } from '../constants'
+import type { BaseExpenseFormValues } from '../formValues'
 import SaveButton from '../SaveButton'
 import { calculateEmissions, getCurrencyConversionRate } from '../service'
 import UploadReciepts from '../UploadReciepts'
@@ -52,7 +53,6 @@ interface ExpenseFormProps {
   onSave: (data: CreateExpenseInput, id?: number) => void // Accept CreateExpenseInput directly
   expense?: FormExpense
   trips: { id: number; name: string }[]
-  projects: { id: number; name: string }[]
   error: RWGqlError
   loading?: boolean
 }
@@ -66,6 +66,17 @@ interface PastFlightDetails {
   flightClass?: string
   passengers?: number
   radiativeFactor?: boolean
+}
+
+// The fields this form reads and writes through formMethods
+interface PastFlightFormValues extends BaseExpenseFormValues {
+  from: string
+  to: string
+  via: string
+  flightType: string
+  flightClass: string
+  passengers: number
+  radiativeFactor: number
 }
 
 export const PastFlights: FC<ExpenseFormProps> = (props: ExpenseFormProps) => {
@@ -83,7 +94,7 @@ export const PastFlights: FC<ExpenseFormProps> = (props: ExpenseFormProps) => {
     : new Date()
   const date = initialDate
 
-  const formMethods = useForm({
+  const formMethods = useForm<PastFlightFormValues>({
     defaultValues: {
       currency: props.expense?.currency || 'NOK',
       exchangeRate: props.expense?.exchangeRate || 1,

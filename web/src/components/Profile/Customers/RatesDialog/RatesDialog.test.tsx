@@ -8,7 +8,15 @@ import RatesDialog from './RatesDialog'
 describe('RatesDialog', () => {
   it('renders successfully', () => {
     expect(() => {
-      render(<RatesDialog />)
+      render(
+        <RatesDialog
+          open
+          onOpenChange={() => {}}
+          customerId={1}
+          customerName="Customer A"
+          onComplete={() => {}}
+        />
+      )
     }).not.toThrow()
   })
 })

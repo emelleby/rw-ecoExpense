@@ -7,7 +7,8 @@ import { Button } from 'src/components/ui/Button'
 
 import { FLIGHT_CLASSES } from '../constants'
 
-export interface FlightSegment {
+// A type, not an interface, so segments fit the JSON `flightDetails` field
+export type FlightSegment = {
   origin: string
   destination: string
   operatingCarrierCode: string

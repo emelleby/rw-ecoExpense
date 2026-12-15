@@ -6,6 +6,7 @@ import type {
 
 import { assertProjectInMyOrg, me, readableByMe } from 'src/lib/authz'
 import { db } from 'src/lib/db'
+import { asGqlExpenses } from 'src/lib/gqlExpense'
 
 export const projects: QueryResolvers['projects'] = ({
   take,
@@ -47,7 +48,10 @@ export const updateProject: MutationResolvers['updateProject'] = async ({
 }) => {
   const { organizationId } = await assertProjectInMyOrg(id)
 
-  return db.project.update({ data: { ...input, organizationId }, where: { id } })
+  return db.project.update({
+    data: { ...input, organizationId },
+    where: { id },
+  })
 }
 
 export const deleteProject: MutationResolvers['deleteProject'] = async ({
@@ -65,11 +69,12 @@ export const Project: ProjectRelationResolvers = {
   createdBy: (_obj, { root }) => {
     return db.project.findUnique({ where: { id: root?.id } }).createdBy()
   },
-  expenses: (_obj, { root }) => {
-    return db.project
-      .findUnique({ where: { id: root?.id } })
-      .Expense({ where: readableByMe('expense') })
-  },
+  expenses: (_obj, { root }) =>
+    asGqlExpenses(
+      db.project
+        .findUnique({ where: { id: root?.id } })
+        .Expense({ where: readableByMe('expense') })
+    ),
   trips: (_obj, { root }) => {
     return db.project
       .findUnique({ where: { id: root?.id } })

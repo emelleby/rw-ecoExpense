@@ -1,5 +1,6 @@
 import { UserButton } from '@clerk/clerk-react'
 import { Moon, Sun } from 'lucide-react'
+
 import { Link, routes } from '@redwoodjs/router'
 import { Toaster } from '@redwoodjs/web/toast'
 
@@ -33,7 +34,10 @@ const TaskLayout = ({ title, children }: TaskLayoutProps) => {
     <div className="min-h-screen bg-background text-foreground">
       <Toaster toastOptions={{ className: 'rw-toast', duration: 6000 }} />
       <header className="flex h-14 items-center justify-between border-b border-border px-4">
-        <Link to={routes.homey()} className="text-foreground hover:text-primary">
+        <Link
+          to={routes.homey()}
+          className="text-foreground hover:text-primary"
+        >
           Home
         </Link>
         <h1 className="text-xl font-semibold">{title}</h1>
@@ -48,4 +52,3 @@ const TaskLayout = ({ title, children }: TaskLayoutProps) => {
 }
 
 export default TaskLayout
-

@@ -36,7 +36,7 @@ describe('OrganizationCell', () => {
 
   it('renders Success successfully', async () => {
     expect(() => {
-      render(<Success organization={standard().organization} />)
+      render(<Success organizations={standard().organizations} />)
     }).not.toThrow()
   })
 })

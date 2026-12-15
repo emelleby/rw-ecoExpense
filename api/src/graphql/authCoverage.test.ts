@@ -102,12 +102,18 @@ describe('schema access', () => {
       .filter((f) => f.endsWith('.sdl.ts'))
       .flatMap((f) => require(path.join(__dirname, f)).schema.definitions)
       .filter((def) => def.kind === 'InputObjectTypeDefinition')
-      .flatMap((def) => def.fields.map((f) => `${def.name.value}.${f.name.value}`))
+      .flatMap((def) =>
+        def.fields.map((f) => `${def.name.value}.${f.name.value}`)
+      )
     const mutationArgs = fields()
       .filter(({ name }) => name.startsWith('Mutation.'))
-      .flatMap(({ name, field }) => (field.arguments ?? []).map((a) => `${name}(${a.name.value})`))
+      .flatMap(({ name, field }) =>
+        (field.arguments ?? []).map((a) => `${name}(${a.name.value})`)
+      )
 
-    expect([...inputs, ...mutationArgs].filter((f) => /isSuperuser/i.test(f))).toEqual([])
+    expect(
+      [...inputs, ...mutationArgs].filter((f) => /isSuperuser/i.test(f))
+    ).toEqual([])
     expect(inputs.length).toBeGreaterThan(0)
   })
 

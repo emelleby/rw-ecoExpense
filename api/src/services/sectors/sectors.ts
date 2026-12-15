@@ -1,7 +1,4 @@
-import type {
-  QueryResolvers,
-  MutationResolvers,
-} from 'types/graphql'
+import type { QueryResolvers, MutationResolvers } from 'types/graphql'
 
 import { requireSuperuser } from 'src/lib/authz'
 import { db } from 'src/lib/db'
@@ -16,7 +13,9 @@ export const sector: QueryResolvers['sector'] = ({ id }) => {
   })
 }
 
-export const createSector: MutationResolvers['createSector'] = async ({ input }) => {
+export const createSector: MutationResolvers['createSector'] = async ({
+  input,
+}) => {
   requireSuperuser()
 
   return db.sector.create({
@@ -36,7 +35,9 @@ export const updateSector: MutationResolvers['updateSector'] = async ({
   })
 }
 
-export const deleteSector: MutationResolvers['deleteSector'] = async ({ id }) => {
+export const deleteSector: MutationResolvers['deleteSector'] = async ({
+  id,
+}) => {
   requireSuperuser()
 
   return db.sector.delete({

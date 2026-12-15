@@ -10,6 +10,7 @@ import { SyntaxError } from '@redwoodjs/graphql-server'
 
 import { assertExpenseEditable, me, readableByMe } from 'src/lib/authz'
 import { db } from 'src/lib/db'
+import { asGqlExpense } from 'src/lib/gqlExpense'
 import { logger } from 'src/lib/logger'
 import { storage, bucketName } from 'src/lib/storage'
 
@@ -34,9 +35,7 @@ const assertReceiptEditable = async (id: number) => {
 export const createReceipt: MutationResolvers['createReceipt'] = async ({
   input,
 }) => {
-  await assertExpenseEditable(
-    (input as { expenseId?: number }).expenseId ?? 0
-  )
+  await assertExpenseEditable((input as { expenseId?: number }).expenseId ?? 0)
 
   return db.receipt.create({
     data: input as Prisma.ReceiptUncheckedCreateInput,
@@ -191,8 +190,6 @@ export const Receipt: ReceiptRelationResolvers = {
     const expense = await db.receipt
       .findUnique({ where: { id: root?.id } })
       .Expense()
-    return expense as unknown as ReturnType<
-      NonNullable<ReceiptRelationResolvers['expense']>
-    >
+    return asGqlExpense(expense)
   },
 }

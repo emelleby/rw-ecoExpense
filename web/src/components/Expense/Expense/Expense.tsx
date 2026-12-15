@@ -62,7 +62,7 @@ const Expense = ({ expense }: Props) => {
   const userName =
     [expense.user.firstName, expense.user.lastName].filter(Boolean).join(' ') ||
     expense.user.username
-  const rows: Array<[string, unknown]> = [
+  const rows: Array<[string, React.ReactNode]> = [
     ['Id', expense.id],
     ['Category', expense.category.name],
     ['Amount', expense.amount],
@@ -98,8 +98,8 @@ const Expense = ({ expense }: Props) => {
               {!isOwner
                 ? 'Only the trip owner can modify this expense'
                 : expense.trip.reimbursementStatus === 'PENDING'
-                ? 'This expense cannot be modified because the trip is pending reimbursement'
-                : 'This expense cannot be modified because the trip has been reimbursed'}
+                  ? 'This expense cannot be modified because the trip is pending reimbursement'
+                  : 'This expense cannot be modified because the trip has been reimbursed'}
             </AlertDescription>
           </Alert>
         )}
