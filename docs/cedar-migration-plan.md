@@ -28,8 +28,14 @@ unchanged gates. Phase 6 (Cedar 6.0.2: flat `eslint.config.mjs`, `CedarProvider`
 (`included_files` ships its `package.json` and `dist/index.js` for its
 self-lookup). Phase 7 is Cedar 7.2.1 only: correction to section 2.3, v7 does
 not require React 19 (`@cedarjs/web` 7.2.1 peers `react` 18.3.1 and the v7
-guide lists React 19 under v8), so React 19 moves to the v8 work. Phase 8 is
-not started.
+guide lists React 19 under v8), so React 19 moves to the v8 work. Phase 8
+(cleanup): `yarn rw`/`yarn redwood` became `yarn cedar` in agent docs, docs,
+scripts and `.vscode/launch.json`; `.claude/settings.json` allows the `yarn
+cedar` commands; Netlify builds with `yarn cedar deploy netlify`; the inline
+`wrap` closures in `Routes.tsx` are typed with `WrapperProps`. Kept on purpose:
+`[dev] framework = "redwoodjs"` (Cedar's own Netlify template still writes it),
+`REDWOOD_SEED_ARGS` (only our seed script reads it), and the historical
+`scripts/prd.txt` and `tasks/`.
 
 ## 1. Summary
 
