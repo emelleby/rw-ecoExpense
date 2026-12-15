@@ -15,7 +15,13 @@ user's consent. Phase 3 (Cedar 3.1.1, Prisma 7.5 with `@prisma/adapter-pg`)
 followed on 2026-12-15 with the same results; besides the codemod it needed
 `export * from 'api/db/generated/prisma/client.mts'` in `api/src/lib/db.ts`
 and `"module": "node20"` in the api and scripts tsconfigs, as in the Cedar
-template. Phases 4 to 8 are not started.
+template. On Netlify the functions then failed with `ERR_REQUIRE_ESM` (the
+runtime's Node is too old to `require()` the `.mts` client, and
+`AWS_LAMBDA_JS_RUNTIME` did not change that); `netlify.toml` now bundles
+functions with esbuild (`external_node_modules = ["@cedarjs/api"]`). Phase 4
+(Cedar 4.2.0, Vite 7.3, `cedar.toml`, `.cedar/`, shadcn CLI 2.10 instead of
+`rw-shad`, `web/components.json`) followed the same day with unchanged gates.
+Phases 5 to 8 are not started.
 
 ## 1. Summary
 
