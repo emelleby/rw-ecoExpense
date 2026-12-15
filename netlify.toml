@@ -18,9 +18,14 @@
   # Node 22.18+ (require(esm) and type stripping); esbuild compiles them into the
   # CommonJS function bundle, so the functions work on any Lambda Node runtime.
   node_bundler = "esbuild"
-  # @cedarjs/api finds its own package.json with require.resolve at load time,
-  # so it has to ship as a real package in node_modules, not inside the bundle.
-  external_node_modules = ["@cedarjs/api"]
+  # Everything is bundled, @cedarjs/api included: since Cedar 6 it is an ES
+  # module, which the runtime cannot require() either. It also finds its own
+  # package.json with require.resolve at load time, so those two files ship
+  # next to the bundle.
+  included_files = [
+    "node_modules/@cedarjs/api/package.json",
+    "node_modules/@cedarjs/api/dist/index.js",
+  ]
 
 [[redirects]]
   from = "/*"
