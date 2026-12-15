@@ -5,7 +5,7 @@ import type {
   TripRelationResolvers,
 } from 'types/graphql'
 
-import { ForbiddenError, UserInputError } from '@redwoodjs/graphql-server'
+import { ForbiddenError, UserInputError } from '@cedarjs/graphql-server'
 
 import {
   assertProjectInMyOrg,

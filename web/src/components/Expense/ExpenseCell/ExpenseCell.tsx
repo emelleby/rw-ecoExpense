@@ -4,7 +4,7 @@ import type {
   CellSuccessProps,
   CellFailureProps,
   TypedDocumentNode,
-} from '@redwoodjs/web'
+} from '@cedarjs/web'
 
 import Expense from 'src/components/Expense/Expense'
 import PageLoading from 'src/components/ui/PageLoading'

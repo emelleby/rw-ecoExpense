@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@redwoodjs/testing/web'
+import { act, fireEvent, render, screen } from '@cedarjs/testing/web'
 
 import * as networkResilience from 'src/lib/networkResilience'
 

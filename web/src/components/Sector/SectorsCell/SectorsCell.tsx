@@ -1,11 +1,11 @@
 import type { FindSectors, FindSectorsVariables } from 'types/graphql'
 
-import { Link, routes } from '@redwoodjs/router'
+import { Link, routes } from '@cedarjs/router'
 import type {
   CellSuccessProps,
   CellFailureProps,
   TypedDocumentNode,
-} from '@redwoodjs/web'
+} from '@cedarjs/web'
 
 import Sectors from 'src/components/Sector/Sectors'
 import PageLoading from 'src/components/ui/PageLoading'

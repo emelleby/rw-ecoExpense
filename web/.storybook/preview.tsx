@@ -3,8 +3,8 @@ import React from 'react'
 
 // import { AuthProvider } from 'web/src/auth.tsx' // your custom auth provider, configured for Clerk
 
-// import { RedwoodProvider } from '@redwoodjs/web'
-// import { RedwoodApolloProvider } from '@redwoodjs/web/apollo'
+// import { RedwoodProvider } from '@cedarjs/web'
+// import { RedwoodApolloProvider } from '@cedarjs/web/apollo'
 
 // export const decorators = [
 //   (Story) => (

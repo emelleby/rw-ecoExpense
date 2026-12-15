@@ -1,8 +1,8 @@
 // api/src/functions/flightEmissions.ts
 import axios from 'axios'
 
-import { clerkAuthDecoder as authDecoder } from '@redwoodjs/auth-clerk-api'
-import { useRequireAuth } from '@redwoodjs/graphql-server'
+import { clerkAuthDecoder as authDecoder } from '@cedarjs/auth-clerk-api'
+import { useRequireAuth } from '@cedarjs/graphql-server'
 
 import { getCurrentUser, hasRole } from 'src/lib/auth'
 

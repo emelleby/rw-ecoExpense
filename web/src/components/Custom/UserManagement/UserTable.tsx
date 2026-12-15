@@ -1,6 +1,6 @@
 import type { FindUsersByOrganization } from 'types/graphql'
 
-import { Link, routes } from '@redwoodjs/router'
+import { Link, routes } from '@cedarjs/router'
 
 import type { useMembershipActions } from 'src/hooks/useMembershipActions'
 

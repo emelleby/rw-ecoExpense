@@ -1,12 +1,12 @@
 import { AlertCircle } from 'lucide-react'
 import type { FindProjects, FindProjectsVariables } from 'types/graphql'
 
-import { Link, routes } from '@redwoodjs/router'
+import { Link, routes } from '@cedarjs/router'
 import type {
   CellSuccessProps,
   CellFailureProps,
   TypedDocumentNode,
-} from '@redwoodjs/web'
+} from '@cedarjs/web'
 
 import Projects from 'src/components/Project/Projects'
 import PageLoading from 'src/components/ui/PageLoading'

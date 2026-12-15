@@ -1,6 +1,6 @@
 import type { ExpenseCategory } from '@prisma/client'
 
-import { ForbiddenError } from '@redwoodjs/graphql-server'
+import { ForbiddenError } from '@cedarjs/graphql-server'
 
 import { signInAs } from '../../lib/authz.testHelpers'
 

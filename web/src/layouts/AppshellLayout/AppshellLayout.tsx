@@ -1,7 +1,7 @@
 import { Moon, Sun } from 'lucide-react'
 
-import { Link, routes, useLocation } from '@redwoodjs/router'
-import { Toaster } from '@redwoodjs/web/toast'
+import { Link, routes, useLocation } from '@cedarjs/router'
+import { Toaster } from '@cedarjs/web/toast'
 
 import { Button } from '@/components/ui/Button'
 import { SidebarProvider, SidebarTrigger } from '@/components/ui/Sidebar'

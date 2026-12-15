@@ -4,12 +4,12 @@ import type {
   UserSidebarGroupQueryVariables,
 } from 'types/graphql'
 
-import { Link, routes } from '@redwoodjs/router'
+import { Link, routes } from '@cedarjs/router'
 import type {
   CellSuccessProps,
   CellFailureProps,
   TypedDocumentNode,
-} from '@redwoodjs/web'
+} from '@cedarjs/web'
 
 import { useSidebar } from 'src/components/ui/Sidebar'
 import UserSidebarGroup from 'src/components/UserSidebarGroup/UserSidebarGroup'

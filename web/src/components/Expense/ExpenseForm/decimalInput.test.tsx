@@ -1,7 +1,7 @@
 import userEvent from '@testing-library/user-event'
 
-import { Form, Label, Submit, TextField } from '@redwoodjs/forms'
-import { render, screen, waitFor } from '@redwoodjs/testing/web'
+import { Form, Label, Submit, TextField } from '@cedarjs/forms'
+import { render, screen, waitFor } from '@cedarjs/testing/web'
 
 import { decimalField } from './constants'
 

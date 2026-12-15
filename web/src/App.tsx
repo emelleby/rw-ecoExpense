@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
-import { FatalErrorBoundary, RedwoodProvider } from '@redwoodjs/web'
-import { RedwoodApolloProvider } from '@redwoodjs/web/apollo'
+import { FatalErrorBoundary, RedwoodProvider } from '@cedarjs/web'
+import { RedwoodApolloProvider } from '@cedarjs/web/apollo'
 
 import { installClerkRefreshGuard } from 'src/lib/networkResilience'
 import FatalErrorPage from 'src/pages/FatalErrorPage'

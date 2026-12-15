@@ -6,12 +6,12 @@ import {
   render,
   screen,
   waitFor,
-} from '@redwoodjs/testing/web'
-import { toast } from '@redwoodjs/web/toast'
+} from '@cedarjs/testing/web'
+import { toast } from '@cedarjs/web/toast'
 
 import UploadReciepts from './UploadReciepts'
 
-jest.mock('@redwoodjs/web/toast', () => {
+jest.mock('@cedarjs/web/toast', () => {
   return {
     toast: { success: jest.fn(), error: jest.fn() },
     Toaster: () => null,

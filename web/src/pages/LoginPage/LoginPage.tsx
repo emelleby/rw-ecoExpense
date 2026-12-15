@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 
 import { SignInButton, SignedIn, SignedOut, useUser } from '@clerk/clerk-react'
 
-import { Redirect, routes } from '@redwoodjs/router'
-import { Metadata } from '@redwoodjs/web'
+import { Redirect, routes } from '@cedarjs/router'
+import { Metadata } from '@cedarjs/web'
 
 import { useAuth } from 'src/auth'
 

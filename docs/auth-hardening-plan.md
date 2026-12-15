@@ -619,7 +619,7 @@ These helpers exist so every service applies the same rules. They are **not** a 
 by the seam A tests in 2.4. Write each helper only when a 2.4 slice needs it.
 
 ```ts
-import { ForbiddenError } from '@redwoodjs/graphql-server'
+import { ForbiddenError } from '@cedarjs/graphql-server'
 import { db } from 'src/lib/db'
 
 const NOT_FOUND = 'Not found' // same message for "missing" and "not yours": do not leak which ids exist

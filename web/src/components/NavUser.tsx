@@ -1,7 +1,7 @@
 import { useClerk } from '@clerk/clerk-react'
 import { ChevronsUpDown, LogOut, Settings, UserCircle } from 'lucide-react'
 
-import { navigate, routes } from '@redwoodjs/router'
+import { navigate, routes } from '@cedarjs/router'
 
 import { useAuth } from 'src/auth'
 import { Avatar, AvatarFallback, AvatarImage } from 'src/components/ui/Avatar'
