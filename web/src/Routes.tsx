@@ -7,6 +7,7 @@
 // 'src/pages/HomePage/HomePage.js'         -> HomePage
 // 'src/pages/Admin/BooksPage/BooksPage.js' -> AdminBooksPage
 import { PrivateSet, Set, Router, Route } from '@cedarjs/router'
+import type { WrapperProps } from '@cedarjs/router'
 
 import AppshellLayout from 'src/layouts/AppshellLayout'
 import ReportLayout from 'src/layouts/ReportLayout/ReportLayout'
@@ -26,7 +27,7 @@ const Routes = () => {
         <Route path="/onboarding" page={OnboardingPage} name="onboarding" />
 
         <PrivateSet unauthenticated="login" roles={['admin', 'member']}>
-          <Set whileLoadingPage={PageLoading} wrap={(props) => <AppshellLayout {...props} title="EcoExpense" />}>
+          <Set whileLoadingPage={PageLoading} wrap={(props: WrapperProps) => <AppshellLayout {...props} title="EcoExpense" />}>
             <Route path="/test" page={TestPage} name="test" />
             <Route path="/home" page={HomePage} name="homey" />
             <Route path="/profile" page={ProfilePage} name="profile" />
@@ -43,23 +44,23 @@ const Routes = () => {
             <Route path="/expenses" page={ExpenseExpensesPage} name="expenses" />
           </Set>
 
-          <Set whileLoadingPage={PageLoading} wrap={(props) => <AppshellLayout {...props} title="Trips" />}>
+          <Set whileLoadingPage={PageLoading} wrap={(props: WrapperProps) => <AppshellLayout {...props} title="Trips" />}>
             <Route path="/trip/new" page={TripNewTripPage} name="newTrip" />
             <Route path="/trip/{id:Int}/edit" page={TripEditTripPage} name="editTrip" />
             <Route path="/trip/{id:Int}" page={TripTripPage} name="trip" />
             <Route path="/trips" page={TripTripsPage} name="trips" />
           </Set>
 
-          <Set whileLoadingPage={PageLoading} wrap={(props) => <AppshellLayout {...props} title="Users" titleTo="users" />}>
+          <Set whileLoadingPage={PageLoading} wrap={(props: WrapperProps) => <AppshellLayout {...props} title="Users" titleTo="users" />}>
             <Route path="/users/{id:Int}/edit" page={UserEditUserPage} name="editUser" />
             <Route path="/users/{id:Int}" page={UserUserPage} name="user" />
             <Route path="/users" page={UserUsersPage} name="users" />
           </Set>
           <PrivateSet unauthenticated="homey" roles={['admin']}>
-            <Set whileLoadingPage={PageLoading} wrap={(props) => <AppshellLayout {...props} title="Reimbursement requests" />}>
+            <Set whileLoadingPage={PageLoading} wrap={(props: WrapperProps) => <AppshellLayout {...props} title="Reimbursement requests" />}>
               <Route path="/reimbursements" page={ReimbursementReviewPage} name="reimbursementReview" />
             </Set>
-            <Set whileLoadingPage={PageLoading} wrap={(props) => <AppshellLayout {...props} title="Organization" titleTo="myOrganization" />}>
+            <Set whileLoadingPage={PageLoading} wrap={(props: WrapperProps) => <AppshellLayout {...props} title="Organization" titleTo="myOrganization" />}>
               <Route path="/organization" page={MyOrganizationPage} name="myOrganization" />
             </Set>
           </PrivateSet>
@@ -68,19 +69,19 @@ const Routes = () => {
           </Set>
         </PrivateSet>
       </PrivateSet>
-      <PrivateSet wrap={(props) => <ScaffoldLayout {...props} title="Sectors" titleTo="sectors" buttonLabel="New Sector" buttonTo="newSector" />} whileLoadingPage={LoaderSpinner} unauthenticated="homey" roles={['superuser']}>
+      <PrivateSet wrap={(props: WrapperProps) => <ScaffoldLayout {...props} title="Sectors" titleTo="sectors" buttonLabel="New Sector" buttonTo="newSector" />} whileLoadingPage={LoaderSpinner} unauthenticated="homey" roles={['superuser']}>
         <Route path="/admin/sectors/new" page={SectorNewSectorPage} name="newSector" />
         <Route path="/admin/sectors/{id:Int}/edit" page={SectorEditSectorPage} name="editSector" />
         <Route path="/admin/sectors/{id:Int}" page={SectorSectorPage} name="sector" />
         <Route path="/admin/sectors" page={SectorSectorsPage} name="sectors" />
       </PrivateSet>
-      <PrivateSet wrap={(props) => <TasksLayout {...props} title="Tasks" />} whileLoadingPage={LoaderSpinner} unauthenticated="homey" roles={['superuser']}>
+      <PrivateSet wrap={(props: WrapperProps) => <TasksLayout {...props} title="Tasks" />} whileLoadingPage={LoaderSpinner} unauthenticated="homey" roles={['superuser']}>
         <Route path="/admin/tasks" page={TasksPage} name="tasks" />
       </PrivateSet>
-      <PrivateSet wrap={(props) => <AppshellLayout {...props} title="Manage users" />} whileLoadingPage={PageLoading} unauthenticated="homey" roles={['superuser']}>
+      <PrivateSet wrap={(props: WrapperProps) => <AppshellLayout {...props} title="Manage users" />} whileLoadingPage={PageLoading} unauthenticated="homey" roles={['superuser']}>
         <Route path="/admin/manage-users" page={SuperuserManageUsersPage} name="manageUsers" />
       </PrivateSet>
-      <PrivateSet wrap={(props) => <ScaffoldLayout {...props} title="Organizations" titleTo="organizations" buttonLabel="New Organization" buttonTo="newOrganization" />} whileLoadingPage={LoaderSpinner} unauthenticated="homey" roles={['superuser']}>
+      <PrivateSet wrap={(props: WrapperProps) => <ScaffoldLayout {...props} title="Organizations" titleTo="organizations" buttonLabel="New Organization" buttonTo="newOrganization" />} whileLoadingPage={LoaderSpinner} unauthenticated="homey" roles={['superuser']}>
         <Route path="/admin/organizations/new" page={OrganizationNewOrganizationPage} name="newOrganization" />
         <Route path="/admin/organizations/{id:Int}/edit" page={OrganizationEditOrganizationPage} name="editOrganization" />
         <Route path="/admin/organizations/{id:Int}" page={OrganizationOrganizationPage} name="organization" />

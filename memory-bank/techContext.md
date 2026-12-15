@@ -55,20 +55,20 @@
 2. Install dependencies: `yarn install`
 3. Set up environment variables (see `.env.defaults` for required values)
 4. Create local or cloud database
-5. Run migrations: `yarn rw prisma migrate dev`
-6. Start development server: `yarn rw dev`
+5. Run migrations: `yarn cedar prisma migrate dev`
+6. Start development server: `yarn cedar dev`
 
 ### Development Commands
-- `yarn rw dev` - Start development server
-- `yarn rw test` - Run tests
-- `yarn rw prisma studio` - Open Prisma Studio for database management
-- `yarn rw prisma migrate dev` - Apply database migrations
-- `yarn rw storybook` - Start Storybook for component development
-- `yarn rw g page <name>` - Generate a new page
-- `yarn rw g component <name>` - Generate a new component
-- `yarn rw g cell <name>` - Generate a new cell
-- `yarn rw g service <name>` - Generate a new service
-- `yarn rw g sdl <name>` - Generate a new SDL file
+- `yarn cedar dev` - Start development server
+- `yarn cedar test` - Run tests
+- `yarn cedar prisma studio` - Open Prisma Studio for database management
+- `yarn cedar prisma migrate dev` - Apply database migrations
+- `yarn cedar storybook` - Start Storybook for component development
+- `yarn cedar g page <name>` - Generate a new page
+- `yarn cedar g component <name>` - Generate a new component
+- `yarn cedar g cell <name>` - Generate a new cell
+- `yarn cedar g service <name>` - Generate a new service
+- `yarn cedar g sdl <name>` - Generate a new SDL file
 
 ## Project Structure
 

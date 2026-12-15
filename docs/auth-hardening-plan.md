@@ -38,7 +38,7 @@ Neon `test`, and the Clerk metadata removal (Phase 4, not before 2026-12-16).
 - `graphql.ts`: `loggerConfig.options.data` is `false`.
 - `CLAUDE.md` "Accessing authentication" rewritten; ADR `docs/adr/0001-membership-in-database.md` records D1/D10.
 - API tests 325/325 (local PostgreSQL). Web tests 94/95: `TestPage.test.tsx` fails the same way on `master`
-  (`roles.join is not a function`), not caused by this work. `yarn rw type-check`: 170 (was 192).
+  (`roles.join is not a function`), not caused by this work. `yarn cedar type-check`: 170 (was 192).
 
 **3.4 state**
 
@@ -61,7 +61,7 @@ Neon `test`, and the Clerk metadata removal (Phase 4, not before 2026-12-16).
   `web/src/hooks/useMembershipActions.ts`.
 - Tests were run against a local PostgreSQL (`TEST_DATABASE_URL=postgresql://…localhost/ecotest`) because the cloud
   session could not reach Neon on port 5432. Run them once against Neon `test` before merging.
-- `yarn rw type-check`: 192 (was 185 after M1); the new ones are the usual Redwood resolver-type / `mockCurrentUser`
+- `yarn cedar type-check`: 192 (was 185 after M1); the new ones are the usual Redwood resolver-type / `mockCurrentUser`
   errors in `users.ts` and `users.test.ts`.
 
 **3.1 state**
@@ -84,7 +84,7 @@ Neon `test`, and the Clerk metadata removal (Phase 4, not before 2026-12-16).
 - No service or resolver change was needed; only the `users` and `trips` standard scenarios (dropped their unused
   `Organization` create) and `scripts/backfillRolesFromClerk.*` (deleted: it wrote `User.role`). Tests 290/290.
 - Neon `dev` is contracted: any branch made before M3 fails on `User` queries (its Prisma client selects the dropped
-  columns). Rebase old branches on `development`; run `yarn rw prisma generate` after switching.
+  columns). Rebase old branches on `development`; run `yarn cedar prisma generate` after switching.
 - M3 reaches `master` in the same release as M1: `main` runs expand, organization status and contract in one deploy.
   The guard cannot trip (nothing runs between the copy and the drop), but there is no point to roll back to pre-M1
   code afterwards: only a Neon restore.
@@ -115,7 +115,7 @@ Neon `test`, and the Clerk metadata removal (Phase 4, not before 2026-12-16).
   `Organization.createdById`.
 - A user with no active membership and no waiting request now gets `status: null` (rule 5), also when deactivated.
 - Web: only `OnboardingPage` changed (to `myMemberships`, `cancelJoinRequest(organizationId)`). The rest is M2.
-- `yarn rw type-check`: 185 errors (was 167). The new ones are the same Redwood resolver-type errors as elsewhere.
+- `yarn cedar type-check`: 185 errors (was 167). The new ones are the same Redwood resolver-type errors as elsewhere.
 
 **Organization page (after M2)**
 
@@ -207,10 +207,10 @@ Neon `test`, and the Clerk metadata removal (Phase 4, not before 2026-12-16).
 
 **Working in this repo**
 
-- Tests: `yarn rw test api --no-watch`. Last result: 325/325 (on `auth-phase-4`).
-- `yarn rw type-check` already reports 167 errors on `development` (169 on `auth-phase-2b`: the new onboarding
+- Tests: `yarn cedar test api --no-watch`. Last result: 325/325 (on `auth-phase-4`).
+- `yarn cedar type-check` already reports 167 errors on `development` (169 on `auth-phase-2b`: the new onboarding
   service has the same Redwood relation-type errors as the other services). Compare against that; do not expect zero.
-- The owner's local `yarn rw dev` runs from the working folder. Checking out a branch with new migrations there
+- The owner's local `yarn cedar dev` runs from the working folder. Checking out a branch with new migrations there
   breaks it until Neon `dev` is migrated. Say so before doing it.
 - Every non-production Netlify build migrates the shared Neon `dev` database; a merge to `master` migrates `main`.
 - Some files use CRLF line endings; keep them as they are.
@@ -371,11 +371,11 @@ Scenario tests need a disposable database (add `--no-watch` outside an interacti
 **`test`** branch (`docs/database-workflow.md`). It is wiped on every run.
 
 ```bash
-yarn rw test api --testPathPattern=receipts
+yarn cedar test api --testPathPattern=receipts
 ```
 
 ```bash
-yarn rw test api --testPathPattern=receipts -t "cannot delete another member"
+yarn cedar test api --testPathPattern=receipts -t "cannot delete another member"
 ```
 
 Use `--watch` while looping on one file.
@@ -1237,7 +1237,7 @@ No new behaviour, so no new tests. The whole suite must stay green after each it
 
 - Delete `api/src/graphql/roles.sdl.ts` (the `Role` table was dropped).
 - Delete `api/src/graphql/suppliers.sdl.ts`, `api/src/services/suppliers/` and every remaining `Supplier`
-  reference, including `Organization.suppliers` and `Expense.supplier`: there is no `Supplier` model. Run `yarn rw type-check` after.
+  reference, including `Organization.suppliers` and `Expense.supplier`: there is no `Supplier` model. Run `yarn cedar type-check` after.
 - Remove the code from `api/src/services/.keep` and `api/src/graphql/.keep`.
 - `api/src/services/flights/` has both `flight.ts` and `flights.ts`, each exporting `submitFutureFlights`. Find
   out which one is used and delete the other.

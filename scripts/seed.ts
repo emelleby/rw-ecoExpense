@@ -3,13 +3,13 @@ import { db } from 'api/src/lib/db'
 import { categories } from './seeds/categories'
 import { sectors } from './seeds/sectors'
 
-// Manually apply seeds via the `yarn rw prisma db seed` command.
-// REDWOOD_SEED_ARGS="categories" yarn rw prisma db seed
+// Manually apply seeds via the `yarn cedar prisma db seed` command.
+// REDWOOD_SEED_ARGS="categories" yarn cedar prisma db seed
 // # or
-// REDWOOD_SEED_ARGS="sectors" yarn rw prisma db seed
+// REDWOOD_SEED_ARGS="sectors" yarn cedar prisma db seed
 //
-// Seeds automatically run the first time you run the `yarn rw prisma migrate dev`
-// command and every time you run the `yarn rw prisma migrate reset` command.
+// Seeds automatically run the first time you run the `yarn cedar prisma migrate dev`
+// command and every time you run the `yarn cedar prisma migrate reset` command.
 //
 // See https://redwoodjs.com/docs/database-seeds for more info
 const seedSectors = async () => {
@@ -56,7 +56,7 @@ export default async () => {
 
   if (!seedType) {
     console.info('Available seeds:', Object.keys(seedFunctions).join(', '))
-    console.info('Usage: yarn rw prisma db seed -- <seedType>')
+    console.info('Usage: yarn cedar prisma db seed -- <seedType>')
     return
   }
 

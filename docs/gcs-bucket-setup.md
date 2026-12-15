@@ -78,7 +78,7 @@ Apply/inspect the lifecycle rule with `yarn gcs:apply-lifecycle` /
 
 | Symptom | Cause / fix |
 | --- | --- |
-| Toast: "Receipt storage is not configured" | `GOOGLE_CLOUD_*` vars missing from the loaded env. Locally: root `.env` + restart `yarn rw dev`. In production: Netlify env vars. |
+| Toast: "Receipt storage is not configured" | `GOOGLE_CLOUD_*` vars missing from the loaded env. Locally: root `.env` + restart `yarn cedar dev`. In production: Netlify env vars. |
 | Toast: "Could not reach the upload destination…" | Bucket CORS config missing or doesn't include the origin → `yarn gcs:apply-cors` after editing `infra/gcs-cors.json`. Verify live config with `yarn gcs:get-cors`. |
 | Toast: "Something went wrong" in production | Any unmasked-server error. Check the Netlify function logs; `createUploadUrl` logs signing failures with details. |
 | Image preview doesn't load (403 on the object URL) | Public read missing → `yarn gcs:make-public` (fails only if public access prevention is *enforced*; then relax it in the GCP console). |
