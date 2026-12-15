@@ -21,7 +21,8 @@ runtime's Node is too old to `require()` the `.mts` client, and
 functions with esbuild (`external_node_modules = ["@cedarjs/api"]`). Phase 4
 (Cedar 4.2.0, Vite 7.3, `cedar.toml`, `.cedar/`, shadcn CLI 2.10 instead of
 `rw-shad`, `web/components.json`) followed the same day with unchanged gates.
-Phases 5 to 8 are not started.
+Phase 5 (Cedar 5.0.8: `web/index.html`, mount id `cedar-app`) followed with
+unchanged gates. Phases 6 to 8 are not started.
 
 ## 1. Summary
 
