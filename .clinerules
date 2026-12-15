@@ -9,7 +9,7 @@ The application is focused on helping organizations track both financial expense
 - **Storybook** 7.x
 - **Jest** 29.x
 - **Clerk** for auth (using @clerk/express)
-- **rw-shad** v2.x for shadcn/ui integration
+- **shadcn CLI** v2.10 (run from `web/`) for shadcn/ui integration
 - **React** 18.x
 - **Tailwind CSS** 3.x
 - **Node** 20.x
@@ -84,7 +84,7 @@ Key features of Clerk implementation:
 This setup provides a complete authentication and authorization system integrated with Clerk's services.
 
 ### 5. shadcn/ui
-- Components installed via rw-shad or shadcn CLI.
+- Components installed via the shadcn CLI (`cd web && npx shadcn@2.10.0 add <component>`).
 - Placed in `web/src/components/ui`.
 - Import pattern:
   ```tsx

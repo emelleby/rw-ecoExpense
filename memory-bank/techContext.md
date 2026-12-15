@@ -14,7 +14,7 @@
 - **Tailwind CSS** 3.x for styling
   - Dark/light theme support via CSS variables
   - Theme-aware color classes
-- **shadcn/ui** (via rw-shad v2.x) for UI components
+- **shadcn/ui** (via the shadcn CLI v2.10, run from `web/`) for UI components
 - **Storybook** 7.x for component development and testing
 
 ### Backend
@@ -103,7 +103,7 @@
 - Trip status validation for expense modifications
 
 ### UI Components
-- shadcn/ui integration through rw-shad
+- shadcn/ui integration through the shadcn CLI (`web/components.json`)
 - Tailwind-based styling with theme support
   - Dark/light mode toggle via useTheme hook
   - Theme-aware color classes (bg-background, text-foreground)

@@ -26,7 +26,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   - `/src/components/` - Reusable React components
   - `/src/pages/` - Page components (Redwood's routing)
   - `/src/layouts/` - Layout components
-  - `/ui/` - shadcn/ui components
+  - `/ui/` - shadcn/ui components (add more from `web/` with `npx shadcn@2.10.0 add <component>`; config in `web/components.json`)
 
 ## Key Models
 
