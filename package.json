@@ -14,10 +14,10 @@
     ]
   },
   "devDependencies": {
-    "@cedarjs/auth-clerk-setup": "3.1.1",
-    "@cedarjs/cli-storybook-vite": "3.1.1",
-    "@cedarjs/core": "3.1.1",
-    "@cedarjs/project-config": "3.1.1",
+    "@cedarjs/auth-clerk-setup": "4.2.0",
+    "@cedarjs/cli-storybook-vite": "4.2.0",
+    "@cedarjs/core": "4.2.0",
+    "@cedarjs/project-config": "4.2.0",
     "prettier-plugin-tailwindcss": "^0.5.12"
   },
   "eslintConfig": {
