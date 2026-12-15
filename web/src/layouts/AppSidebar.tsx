@@ -17,8 +17,8 @@ import {
   UserCircle,
 } from 'lucide-react'
 
-import { Link, routes } from '@redwoodjs/router'
-import { useLocation } from '@redwoodjs/router'
+import { Link, routes } from '@cedarjs/router'
+import { useLocation } from '@cedarjs/router'
 
 import { useAuth } from 'src/auth'
 import { QUERY as EXPENSES_QUERY } from 'src/components/Expense/ExpensesCell/ExpensesCell'

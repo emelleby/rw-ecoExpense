@@ -1,9 +1,9 @@
-// import { Link, routes } from '@redwoodjs/router'
+// import { Link, routes } from '@cedarjs/router'
 import { useUser, UserButton } from '@clerk/clerk-react'
 
-import { Redirect, routes } from '@redwoodjs/router'
-import { Metadata, useMutation, useQuery } from '@redwoodjs/web'
-import { toast } from '@redwoodjs/web/toast'
+import { Redirect, routes } from '@cedarjs/router'
+import { Metadata, useMutation, useQuery } from '@cedarjs/web'
+import { toast } from '@cedarjs/web/toast'
 
 import { useAuth } from 'src/auth'
 import OnboardingCell from 'src/components/OnboardingCell'

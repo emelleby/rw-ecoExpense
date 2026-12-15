@@ -1,12 +1,12 @@
 import { Edit, Trash2 } from 'lucide-react'
 
-import { useMutation } from '@redwoodjs/web'
+import { useMutation } from '@cedarjs/web'
 import type {
   CellSuccessProps,
   CellFailureProps,
   TypedDocumentNode,
-} from '@redwoodjs/web'
-import { toast } from '@redwoodjs/web/toast'
+} from '@cedarjs/web'
+import { toast } from '@cedarjs/web/toast'
 
 // Values match the Prisma RATE_TYPE enum
 export type RateType = 'HOURLY' | 'DAILY' | 'WEEKLY'

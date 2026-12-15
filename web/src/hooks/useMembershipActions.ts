@@ -11,9 +11,9 @@ import type {
   SetMemberRoleMutationVariables,
 } from 'types/graphql'
 
-import { useMutation } from '@redwoodjs/web'
-import type { TypedDocumentNode } from '@redwoodjs/web'
-import { toast } from '@redwoodjs/web/toast'
+import { useMutation } from '@cedarjs/web'
+import type { TypedDocumentNode } from '@cedarjs/web'
+import { toast } from '@cedarjs/web/toast'
 
 // Membership mutations act in the caller's active organization when
 // organizationId is omitted, which is what the web always does.

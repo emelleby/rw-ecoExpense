@@ -2,8 +2,8 @@ import { useEffect, useRef, useCallback } from 'react'
 
 import { PlacePicker } from '@googlemaps/extended-component-library/react'
 
-import { useMutation } from '@redwoodjs/web'
-import { toast } from '@redwoodjs/web/toast'
+import { useMutation } from '@cedarjs/web'
+import { toast } from '@cedarjs/web/toast'
 
 import DistanceCalculation from 'src/components/Profile/Address/DistanceCalculation/DistanceCalculation'
 import { Input } from 'src/components/ui/Input'

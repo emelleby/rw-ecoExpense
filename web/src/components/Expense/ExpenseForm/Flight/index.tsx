@@ -3,7 +3,7 @@ import React, { FC } from 'react'
 import { AlertCircle } from 'lucide-react'
 import { CreateExpenseInput, EditExpenseById } from 'types/graphql'
 
-import { RWGqlError } from '@redwoodjs/forms'
+import { RWGqlError } from '@cedarjs/forms'
 
 import {
   Tabs,

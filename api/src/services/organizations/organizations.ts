@@ -5,7 +5,7 @@ import type {
   OrganizationRelationResolvers,
 } from 'types/graphql'
 
-import { ForbiddenError, UserInputError } from '@redwoodjs/graphql-server'
+import { ForbiddenError, UserInputError } from '@cedarjs/graphql-server'
 
 import { audit, isOrgAdmin, me, requireSuperuser } from 'src/lib/authz'
 import { db } from 'src/lib/db'

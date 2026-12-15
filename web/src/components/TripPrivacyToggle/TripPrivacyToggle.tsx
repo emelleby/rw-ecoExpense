@@ -5,7 +5,7 @@ import type {
   TripPrivacyToggleQueryVariables,
 } from 'types/graphql'
 
-import { TypedDocumentNode, useMutation, useQuery } from '@redwoodjs/web'
+import { TypedDocumentNode, useMutation, useQuery } from '@cedarjs/web'
 
 const QUERY: TypedDocumentNode<
   TripPrivacyToggleQuery,

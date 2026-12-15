@@ -1,4 +1,4 @@
-import { act, render, screen } from '@redwoodjs/testing/web'
+import { act, render, screen } from '@cedarjs/testing/web'
 
 import LoginPage from './LoginPage'
 

@@ -1,12 +1,12 @@
 // import type { FindTrips, FindTripsVariables } from 'types/graphql'
 import type { TripsByUser, TripsByUserVariables } from 'types/graphql'
 
-import { Link, routes } from '@redwoodjs/router'
+import { Link, routes } from '@cedarjs/router'
 import type {
   CellSuccessProps,
   CellFailureProps,
   TypedDocumentNode,
-} from '@redwoodjs/web'
+} from '@cedarjs/web'
 
 import Trips from 'src/components/Trip/Trips'
 import PageLoading from 'src/components/ui/PageLoading'

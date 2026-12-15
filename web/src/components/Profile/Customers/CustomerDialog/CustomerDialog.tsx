@@ -1,6 +1,6 @@
-import { Form, Label, TextField, FieldError, Submit } from '@redwoodjs/forms'
-import { useMutation } from '@redwoodjs/web'
-import { toast } from '@redwoodjs/web/toast'
+import { Form, Label, TextField, FieldError, Submit } from '@cedarjs/forms'
+import { useMutation } from '@cedarjs/web'
+import { toast } from '@cedarjs/web/toast'
 
 import {
   QUERY as CUSTOMERS_QUERY,

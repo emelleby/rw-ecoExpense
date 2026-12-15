@@ -1,4 +1,4 @@
-import { ForbiddenError } from '@redwoodjs/graphql-server'
+import { ForbiddenError } from '@cedarjs/graphql-server'
 
 import { withoutPromiseTypes, signInAs } from '../../lib/authz.testHelpers'
 

@@ -6,7 +6,7 @@
 //
 // 'src/pages/HomePage/HomePage.js'         -> HomePage
 // 'src/pages/Admin/BooksPage/BooksPage.js' -> AdminBooksPage
-import { PrivateSet, Set, Router, Route } from '@redwoodjs/router'
+import { PrivateSet, Set, Router, Route } from '@cedarjs/router'
 
 import AppshellLayout from 'src/layouts/AppshellLayout'
 import ReportLayout from 'src/layouts/ReportLayout/ReportLayout'

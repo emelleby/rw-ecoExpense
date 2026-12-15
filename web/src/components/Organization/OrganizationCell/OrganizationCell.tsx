@@ -9,7 +9,7 @@ import type {
   CellSuccessProps,
   CellFailureProps,
   TypedDocumentNode,
-} from '@redwoodjs/web'
+} from '@cedarjs/web'
 
 import Organization from 'src/components/Organization/Organization'
 import PageLoading from 'src/components/ui/PageLoading'

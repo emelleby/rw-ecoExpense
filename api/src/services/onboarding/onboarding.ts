@@ -1,7 +1,7 @@
 import { clerkClient } from '@clerk/express'
 import type { QueryResolvers, MutationResolvers } from 'types/graphql'
 
-import { ForbiddenError } from '@redwoodjs/graphql-server'
+import { ForbiddenError } from '@cedarjs/graphql-server'
 
 import { db } from 'src/lib/db'
 import { activeIn, OLDEST_FIRST, statusOf } from 'src/lib/memberships'

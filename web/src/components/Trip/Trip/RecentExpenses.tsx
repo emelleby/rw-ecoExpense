@@ -1,4 +1,4 @@
-import { routes, navigate } from '@redwoodjs/router'
+import { routes, navigate } from '@cedarjs/router'
 
 import { Button } from 'src/components/ui/Button'
 import {

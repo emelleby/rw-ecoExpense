@@ -4,7 +4,7 @@
   functions = "api/dist/functions"
 
   [build.environment]
-    NODE_VERSION = "20"
+    NODE_VERSION = "24"
     # These three GCP values are identifiers, not credentials (the private key
     # is the real secret and is still scanned). Their values legitimately
     # appear in docs, tests, and package.json scripts, which would otherwise

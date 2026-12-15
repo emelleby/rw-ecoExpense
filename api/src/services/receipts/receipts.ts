@@ -6,7 +6,7 @@ import type {
 } from 'types/graphql'
 import { v4 as uuidv4 } from 'uuid'
 
-import { SyntaxError } from '@redwoodjs/graphql-server'
+import { SyntaxError } from '@cedarjs/graphql-server'
 
 import { assertExpenseEditable, me, readableByMe } from 'src/lib/authz'
 import { db } from 'src/lib/db'
