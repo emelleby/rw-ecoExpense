@@ -5,10 +5,6 @@
 
   [build.environment]
     NODE_VERSION = "24"
-    # Functions must run on Node 24 too: the Prisma 7 client is generated as
-    # .mts files that db.ts loads with require(), which needs Node's
-    # require(esm) and TypeScript type stripping.
-    AWS_LAMBDA_JS_RUNTIME = "nodejs24.x"
     # These three GCP values are identifiers, not credentials (the private key
     # is the real secret and is still scanned). Their values legitimately
     # appear in docs, tests, and package.json scripts, which would otherwise
