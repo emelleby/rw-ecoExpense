@@ -1,4 +1,3 @@
-import { Prisma } from '@prisma/client'
 import type {
   QueryResolvers,
   MutationResolvers,
@@ -8,6 +7,7 @@ import type {
 import { ForbiddenError, UserInputError } from '@cedarjs/graphql-server'
 
 import { audit, isOrgAdmin, me, requireSuperuser } from 'src/lib/authz'
+import { Prisma } from 'src/lib/db'
 import { db } from 'src/lib/db'
 
 const uniqueConstraintMessage = (target: unknown): string => {

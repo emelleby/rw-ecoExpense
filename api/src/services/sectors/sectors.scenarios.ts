@@ -1,6 +1,6 @@
-import type { Prisma, Sector } from '@prisma/client'
-
 import type { ScenarioData } from '@cedarjs/testing/api'
+
+import type { Prisma, Sector } from 'src/lib/db'
 
 export const standard = defineScenario<Prisma.SectorCreateArgs>({
   sector: {

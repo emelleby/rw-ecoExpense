@@ -1,5 +1,6 @@
-import type { Expense } from '@prisma/client'
 import type { ResolversTypes } from 'types/graphql'
+
+import type { Expense } from 'src/lib/db'
 
 /**
  * The GraphQL `Expense` type has `totalCo2Emissions`, which only exists in the

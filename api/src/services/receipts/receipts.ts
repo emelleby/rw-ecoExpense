@@ -1,4 +1,3 @@
-import type { Prisma } from '@prisma/client'
 import type {
   MutationResolvers,
   QueryResolvers,
@@ -9,6 +8,7 @@ import { v4 as uuidv4 } from 'uuid'
 import { SyntaxError } from '@cedarjs/graphql-server'
 
 import { assertExpenseEditable, me, readableByMe } from 'src/lib/authz'
+import type { Prisma } from 'src/lib/db'
 import { db } from 'src/lib/db'
 import { asGqlExpense } from 'src/lib/gqlExpense'
 import { logger } from 'src/lib/logger'
