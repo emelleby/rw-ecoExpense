@@ -9,10 +9,9 @@ jest.mock('src/lib/storage', () => {
   }
 })
 
-import { Prisma } from '@prisma/client'
-
 import { ForbiddenError } from '@cedarjs/graphql-server'
 
+import { Prisma } from 'src/lib/db'
 import { db } from 'src/lib/db'
 
 import { withoutPromiseTypes, signInAs } from '../../lib/authz.testHelpers'

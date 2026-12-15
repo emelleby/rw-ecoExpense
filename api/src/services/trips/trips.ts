@@ -1,4 +1,3 @@
-import type { Prisma } from '@prisma/client'
 import type {
   QueryResolvers,
   MutationResolvers,
@@ -18,6 +17,7 @@ import {
   writableByMe,
 } from 'src/lib/authz'
 import { getConversionRate } from 'src/lib/currency'
+import type { Prisma } from 'src/lib/db'
 import { db } from 'src/lib/db'
 import { asGqlExpenses } from 'src/lib/gqlExpense'
 

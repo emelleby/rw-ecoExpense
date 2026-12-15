@@ -1,9 +1,9 @@
-import type { Prisma } from '@prisma/client'
 import type { MutationResolvers, QueryResolvers } from 'types/graphql'
 
 import { ForbiddenError, UserInputError } from '@cedarjs/graphql-server'
 
 import { audit, IN_ORG, requireSuperuser } from 'src/lib/authz'
+import type { Prisma } from 'src/lib/db'
 import { db } from 'src/lib/db'
 import { OLDEST_FIRST } from 'src/lib/memberships'
 import { deleteReceiptObject } from 'src/services/receipts/receipts'

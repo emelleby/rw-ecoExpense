@@ -11,7 +11,11 @@ React 5, Storybook 8.6). Baseline then: type-check 0 errors, lint 7 errors and
 5 warnings, 113 web tests and 325 api tests passing; all unchanged after phase
 2. Prisma 6.19 refuses `db push --force-reset` (run by `cedar test api`) from
 AI agents unless `PRISMA_USER_CONSENT_FOR_DANGEROUS_AI_ACTION` carries the
-user's consent. Phases 3 to 8 are not started.
+user's consent. Phase 3 (Cedar 3.1.1, Prisma 7.5 with `@prisma/adapter-pg`)
+followed on 2026-12-15 with the same results; besides the codemod it needed
+`export * from 'api/db/generated/prisma/client.mts'` in `api/src/lib/db.ts`
+and `"module": "node20"` in the api and scripts tsconfigs, as in the Cedar
+template. Phases 4 to 8 are not started.
 
 ## 1. Summary
 

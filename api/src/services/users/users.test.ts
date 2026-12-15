@@ -1,8 +1,7 @@
-import type { User } from '@prisma/client'
-
 import { ForbiddenError } from '@cedarjs/graphql-server'
 
 import type { CurrentUser } from 'src/lib/auth'
+import type { User } from 'src/lib/db'
 import { db } from 'src/lib/db'
 
 import {

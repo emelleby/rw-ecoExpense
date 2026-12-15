@@ -1,6 +1,6 @@
-import type { Prisma, ExpenseCategory } from '@prisma/client'
-
 import type { ScenarioData } from '@cedarjs/testing/api'
+
+import type { Prisma, ExpenseCategory } from 'src/lib/db'
 
 export const standard = defineScenario<Prisma.ExpenseCategoryCreateArgs>({
   expenseCategory: {
