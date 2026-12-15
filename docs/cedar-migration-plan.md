@@ -26,7 +26,10 @@ unchanged gates. Phase 6 (Cedar 6.0.2: flat `eslint.config.mjs`, `CedarProvider`
 `CedarApolloProvider` from `@cedarjs/web/apollo/CedarApolloProvider`) made
 `@cedarjs/api` an ES module, so the Netlify esbuild bundle now includes it too
 (`included_files` ships its `package.json` and `dist/index.js` for its
-self-lookup). Phases 7 and 8 are not started.
+self-lookup). Phase 7 is Cedar 7.2.1 only: correction to section 2.3, v7 does
+not require React 19 (`@cedarjs/web` 7.2.1 peers `react` 18.3.1 and the v7
+guide lists React 19 under v8), so React 19 moves to the v8 work. Phase 8 is
+not started.
 
 ## 1. Summary
 
