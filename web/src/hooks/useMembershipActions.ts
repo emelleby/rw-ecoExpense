@@ -1,3 +1,4 @@
+import type { MutationHookOptions } from '@apollo/client'
 import type {
   ApproveJoinRequestMutation,
   ApproveJoinRequestMutationVariables,
@@ -93,10 +94,7 @@ export interface MemberLike {
 export const memberName = (user: MemberLike) =>
   [user.firstName, user.lastName].filter(Boolean).join(' ') || user.email
 
-type RefetchQueries = GraphQLMutationHookOptions<
-  unknown,
-  unknown
->['refetchQueries']
+type RefetchQueries = MutationHookOptions<unknown, unknown>['refetchQueries']
 
 /**
  * Approve/reject join requests and manage members (role, deactivate,

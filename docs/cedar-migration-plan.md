@@ -22,7 +22,11 @@ functions with esbuild (`external_node_modules = ["@cedarjs/api"]`). Phase 4
 (Cedar 4.2.0, Vite 7.3, `cedar.toml`, `.cedar/`, shadcn CLI 2.10 instead of
 `rw-shad`, `web/components.json`) followed the same day with unchanged gates.
 Phase 5 (Cedar 5.0.8: `web/index.html`, mount id `cedar-app`) followed with
-unchanged gates. Phases 6 to 8 are not started.
+unchanged gates. Phase 6 (Cedar 6.0.2: flat `eslint.config.mjs`, `CedarProvider`,
+`CedarApolloProvider` from `@cedarjs/web/apollo/CedarApolloProvider`) made
+`@cedarjs/api` an ES module, so the Netlify esbuild bundle now includes it too
+(`included_files` ships its `package.json` and `dist/index.js` for its
+self-lookup). Phases 7 and 8 are not started.
 
 ## 1. Summary
 
