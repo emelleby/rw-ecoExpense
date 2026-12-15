@@ -3,7 +3,15 @@
 Researched 2026-12-07/08 against primary sources: the npm registry (versions,
 `engines`, peer dependencies), `cedarjs/cedar` release notes and source,
 cedarjs.com docs, and the Redwood release notes. Section 3 was measured on this
-machine (Node 24.1.0). Nothing in section 4 has been executed yet.
+machine (Node 24.1.0).
+
+**Status 2026-12-15:** phases 0 to 2 are done on branch
+`claude/project-thread-lf20sf` (Cedar 2.8.1, Node 24, Prisma 6.19, Clerk
+React 5, Storybook 8.6). Baseline then: type-check 0 errors, lint 7 errors and
+5 warnings, 113 web tests and 325 api tests passing; all unchanged after phase
+2. Prisma 6.19 refuses `db push --force-reset` (run by `cedar test api`) from
+AI agents unless `PRISMA_USER_CONSENT_FOR_DANGEROUS_AI_ACTION` carries the
+user's consent. Phases 3 to 8 are not started.
 
 ## 1. Summary
 
