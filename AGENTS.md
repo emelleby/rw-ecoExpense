@@ -26,7 +26,7 @@ This file provides guidance to coding agents when working with code in this repo
   - `/src/components/` - Reusable React components
   - `/src/pages/` - Page components (Redwood's routing)
   - `/src/layouts/` - Layout components
-  - `/ui/` - shadcn/ui components
+  - `/ui/` - shadcn/ui components (add more from `web/` with `npx shadcn@2.10.0 add <component>`; config in `web/components.json`)
 
 ## Key Models
 
@@ -89,7 +89,7 @@ yarn rw deploy netlify
 
 ## Environment Variables
 
-Required variables (see redwood.toml):
+Required variables (see cedar.toml):
 - `DATABASE_URL` - PostgreSQL connection string
 - `CLERK_PUBLISHABLE_KEY` - Clerk authentication key
 - `CLERK_SECRET_KEY` - Clerk server-side key

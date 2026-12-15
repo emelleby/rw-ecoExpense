@@ -23,7 +23,7 @@
 - Ensure proper currency conversion for all expense amounts
 - Calculate and track emissions data for relevant expenses
 - Follow RedwoodJS conventions for cells, services, and components
-- Use shadcn/ui components with Tailwind styling whereever possible. Always use the rw-shad cli to install new components.
+- Use shadcn/ui components with Tailwind styling whereever possible. Install new components from `web/` with the shadcn CLI: `npx shadcn@2.10.0 add <component>` (v2 because the app is on Tailwind 3).
 
 ## File Locations
 - GraphQL schemas in `api/src/graphql/*.sdl.ts`
@@ -49,7 +49,7 @@
 - **Storybook** 7.x
 - **Jest** 29.x
 - **Clerk** for auth (using @clerk/express)
-- **rw-shad** v2.x for shadcn/ui integration
+- **shadcn CLI** v2.10 (run from `web/`) for shadcn/ui integration
 - **React** 18.x
 - **Tailwind CSS** 3.x
 - **Node** 20.x
@@ -107,7 +107,7 @@
 - Roles come from Clerk's session or metadata, verified in Redwood's `getCurrentUser` or services.
 
 ### 5. shadcn/ui
-- Components installed via rw-shad or shadcn CLI.
+- Components installed via the shadcn CLI (`cd web && npx shadcn@2.10.0 add <component>`).
 - Placed in `web/src/components/ui`.
 - Import pattern:
   ```tsx
