@@ -92,7 +92,7 @@ yarn rw deploy netlify
 
 ## Environment Variables
 
-Required variables (see redwood.toml):
+Required variables (see cedar.toml):
 - `DATABASE_URL` - PostgreSQL connection string
 - `CLERK_PUBLISHABLE_KEY` - Clerk authentication key
 - `CLERK_SECRET_KEY` - Clerk server-side key
