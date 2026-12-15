@@ -126,9 +126,7 @@ export const FutureFlights: FC<ExpenseFormProps> = (
   // Only restore when the expense was saved as a future flight; a past-flight
   // expense (or a legacy one with no flightDetails) starts blank here.
   const stored = props.expense?.flightDetails as
-    | { mode?: string }
-    | null
-    | undefined
+    { mode?: string } | null | undefined
   const saved: FutureFlightDetails | undefined =
     stored?.mode === 'future' ? (stored as FutureFlightDetails) : undefined
   const lastSegment = saved?.segments?.[saved.segments.length - 1]
