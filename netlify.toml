@@ -11,6 +11,14 @@
     # fail the build's secrets scanning.
     SECRETS_SCAN_OMIT_KEYS = "GOOGLE_CLOUD_PROJECT_ID,GOOGLE_CLOUD_BUCKET_NAME,GOOGLE_CLOUD_CLIENT_EMAIL"
 
+[functions]
+  # Bundle each function with esbuild. The Prisma 7 client is generated as
+  # TypeScript ES modules (api/db/generated/prisma/*.mts) that api/dist/lib/db.js
+  # require()s. The default bundler ships those files as-is, which only loads on
+  # Node 22.18+ (require(esm) and type stripping); esbuild compiles them into the
+  # CommonJS function bundle, so the functions work on any Lambda Node runtime.
+  node_bundler = "esbuild"
+
 [[redirects]]
   from = "/*"
   to = "/200.html"
