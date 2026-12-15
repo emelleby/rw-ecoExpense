@@ -3,12 +3,15 @@ import type { ReactNode } from 'react'
 import { FatalErrorBoundary, RedwoodProvider } from '@redwoodjs/web'
 import { RedwoodApolloProvider } from '@redwoodjs/web/apollo'
 
+import { installClerkRefreshGuard } from 'src/lib/networkResilience'
 import FatalErrorPage from 'src/pages/FatalErrorPage'
 
 import { AuthProvider, useAuth } from './auth'
 
 import './index.css'
 import './scaffold.css'
+
+installClerkRefreshGuard()
 
 interface AppProps {
   children?: ReactNode
