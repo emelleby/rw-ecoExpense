@@ -1,10 +1,12 @@
-jest.mock('uuid', () => ({
+import type { Mock } from 'vitest'
+
+vi.mock('uuid', () => ({
   v4: () => 'test-uuid-1234',
 }))
 
-jest.mock('src/lib/storage', () => ({
+vi.mock('src/lib/storage', () => ({
   storage: {
-    bucket: jest.fn(),
+    bucket: vi.fn(),
   },
   bucketName: 'ecoexpense-receipts',
 }))
@@ -32,13 +34,13 @@ const receiptInput = (
   input: Record<string, unknown>
 ): Parameters<typeof createReceipt>[0]['input'] => input as never
 
-const mockBucket = storage.bucket as jest.Mock
+const mockBucket = storage.bucket as Mock
 const mockFile = {
-  getSignedUrl: jest.fn(),
-  delete: jest.fn(),
-  copy: jest.fn(),
+  getSignedUrl: vi.fn(),
+  delete: vi.fn(),
+  copy: vi.fn(),
 }
-const file = jest.fn((_path: string) => mockFile)
+const file = vi.fn((_path: string) => mockFile)
 
 // deleteReceipt removes what the database points at, so tests choose it here
 const storedAs = (receipt: { id: number }, url: string) =>
@@ -46,7 +48,7 @@ const storedAs = (receipt: { id: number }, url: string) =>
 
 describe('receipts', () => {
   beforeEach(() => {
-    jest.clearAllMocks()
+    vi.clearAllMocks()
     mockBucket.mockReturnValue({ file })
   })
 
@@ -93,7 +95,7 @@ describe('receipts', () => {
 
 describe('createUploadUrl', () => {
   beforeEach(() => {
-    jest.clearAllMocks()
+    vi.clearAllMocks()
     mockBucket.mockReturnValue({ file })
     mockCurrentUser({ dbUserId: 1, status: 'ACTIVE' } as CurrentUser)
   })
@@ -144,7 +146,7 @@ describe('createUploadUrl', () => {
 
 describe('finalizePendingReceipt', () => {
   beforeEach(() => {
-    jest.clearAllMocks()
+    vi.clearAllMocks()
     mockBucket.mockReturnValue({ file })
     mockFile.copy.mockResolvedValue([{}])
     mockFile.delete.mockResolvedValue([{}])
@@ -210,7 +212,7 @@ describe('finalizePendingReceipt', () => {
 
 describe('deleteReceipt', () => {
   beforeEach(() => {
-    jest.clearAllMocks()
+    vi.clearAllMocks()
     mockBucket.mockReturnValue({ file })
   })
 
@@ -327,7 +329,7 @@ describe('deleteReceipt', () => {
 
 describe('access', () => {
   beforeEach(() => {
-    jest.clearAllMocks()
+    vi.clearAllMocks()
     mockBucket.mockReturnValue({ file })
   })
 

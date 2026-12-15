@@ -1,7 +1,7 @@
 import * as React from 'react'
 
 // import { UserButton } from '@clerk/clerk-react'
-import { useApolloClient } from '@apollo/client'
+import { useApolloClient } from '@apollo/client/react'
 import {
   AudioWaveform,
   Home,

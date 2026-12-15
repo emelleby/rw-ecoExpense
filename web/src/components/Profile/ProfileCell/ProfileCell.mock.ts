@@ -9,5 +9,10 @@ export const standard = (/* vars, { ctx, req } */) => ({
     homeLongitude: null,
     workLatitude: null,
     workLongitude: null,
+    bankAccount: null,
+    iban: null,
+    swiftBic: null,
+    internationalAccountName: null,
+    internationalBankAddress: null,
   },
 })

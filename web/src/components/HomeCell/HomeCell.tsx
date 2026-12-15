@@ -425,7 +425,7 @@ export const Success = ({
       <div className="grid gap-4 lg:grid-cols-3">
         <MetricCard
           title="Total Expenses"
-          value={`NOK ${formatCurrency(dashboard.expenses.total.toFixed(2))}`}
+          value={`NOK ${formatCurrency(dashboard.expenses.total)}`}
           percentageChange={dashboard.expenses.percentageChange}
           icon={DollarSign}
         />
@@ -437,7 +437,7 @@ export const Success = ({
         />
         <MetricCard
           title="Pending Reimbursement"
-          value={`NOK ${formatCurrency(dashboard.expenses.pending.amount.toFixed(2))}`}
+          value={`NOK ${formatCurrency(dashboard.expenses.pending.amount)}`}
           subValue={`${dashboard.expenses.pending.count} trips pending`}
           icon={TrendingUp}
         />

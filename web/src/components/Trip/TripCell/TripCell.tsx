@@ -33,6 +33,7 @@ export const QUERY: TypedDocumentNode<FindTripById, FindTripByIdVariables> =
           totalCo2Emissions
           description
           receipt {
+            id
             url
           }
           categoryId
@@ -40,6 +41,7 @@ export const QUERY: TypedDocumentNode<FindTripById, FindTripByIdVariables> =
           kwh
           date
           category {
+            id
             name
           }
         }

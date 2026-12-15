@@ -25,6 +25,7 @@ export const QUERY = gql`
       endDate
       reimbursementStatus
       user {
+        id
         firstName
         lastName
         email

@@ -3,6 +3,8 @@ import type {
   TripsByUser,
   TripsByUserVariables,
   UpdateExpenseInput,
+  UpdateExpenseMutation,
+  UpdateExpenseMutationVariables,
 } from 'types/graphql'
 
 import { navigate, routes } from '@cedarjs/router'
@@ -97,20 +99,23 @@ export const Success = ({
   expenseCategories,
 }: CellSuccessProps<EditExpenseById>) => {
   const [updateExpense, { loading: updateLoading, error: updateError }] =
-    useMutation(UPDATE_EXPENSE_MUTATION, {
-      onCompleted: (data) => {
-        if ('message' in data.updateExpense) {
-          // This is a validation error
-          toast.error(data.updateExpense.message)
-        } else {
-          toast.success('Expense updated')
-          navigate(routes.expenses())
-        }
-      },
-      onError: (error) => {
-        toast.error(error.message)
-      },
-    })
+    useMutation<UpdateExpenseMutation, UpdateExpenseMutationVariables>(
+      UPDATE_EXPENSE_MUTATION,
+      {
+        onCompleted: (data) => {
+          if ('message' in data.updateExpense) {
+            // This is a validation error
+            toast.error(data.updateExpense.message)
+          } else {
+            toast.success('Expense updated')
+            navigate(routes.expenses())
+          }
+        },
+        onError: (error) => {
+          toast.error(error.message)
+        },
+      }
+    )
 
   const {
     data: tripsData,

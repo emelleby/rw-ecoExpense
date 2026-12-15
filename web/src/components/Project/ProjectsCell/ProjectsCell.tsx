@@ -32,6 +32,7 @@ export const QUERY: TypedDocumentNode<FindProjects, FindProjectsVariables> =
         }
 
         createdBy {
+          id
           username
         }
         createdAt

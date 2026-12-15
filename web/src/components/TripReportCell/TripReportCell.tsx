@@ -51,6 +51,7 @@ export const QUERY: TypedDocumentNode<FindTripById, FindTripByIdVariables> =
           description
           merchant
           receipt {
+            id
             url
           }
           categoryId
@@ -59,6 +60,7 @@ export const QUERY: TypedDocumentNode<FindTripById, FindTripByIdVariables> =
           kwh
           date
           category {
+            id
             name
           }
         }

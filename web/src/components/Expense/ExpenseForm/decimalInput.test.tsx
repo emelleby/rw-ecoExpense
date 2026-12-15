@@ -19,7 +19,7 @@ const Harness = ({
 
 describe('decimal amount input', () => {
   it('accepts a comma as decimal delimiter', async () => {
-    const onSubmit = jest.fn()
+    const onSubmit = vi.fn()
     render(<Harness onSubmit={onSubmit} />)
     const user = userEvent.setup()
     await user.type(screen.getByLabelText('Amount'), '12,5')
@@ -29,7 +29,7 @@ describe('decimal amount input', () => {
   })
 
   it('still accepts a dot as decimal delimiter', async () => {
-    const onSubmit = jest.fn()
+    const onSubmit = vi.fn()
     render(<Harness onSubmit={onSubmit} />)
     const user = userEvent.setup()
     await user.type(screen.getByLabelText('Amount'), '12.5')
@@ -39,7 +39,7 @@ describe('decimal amount input', () => {
   })
 
   it('blocks submission when empty', async () => {
-    const onSubmit = jest.fn()
+    const onSubmit = vi.fn()
     render(<Harness onSubmit={onSubmit} />)
     const user = userEvent.setup()
     await user.click(screen.getByText('Save'))

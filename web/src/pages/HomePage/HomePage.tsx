@@ -1,5 +1,3 @@
-// import { Link, routes } from '@cedarjs/router'
-
 import { Metadata } from '@cedarjs/web'
 
 import HomeCell from 'src/components/HomeCell'

@@ -2,7 +2,12 @@ import { FC, useEffect, useRef, useState } from 'react'
 
 import { parse } from 'date-fns'
 import { PlaneTakeoff, PlusIcon } from 'lucide-react'
-import type { EditExpenseById, CreateExpenseInput } from 'types/graphql'
+import type {
+  EditExpenseById,
+  CreateExpenseInput,
+  SubmitFlightsMutation,
+  SubmitFlightsMutationVariables,
+} from 'types/graphql'
 
 import {
   Controller,
@@ -135,7 +140,10 @@ export const FutureFlights: FC<ExpenseFormProps> = (
     ? new Date(props.expense.date)
     : new Date()
 
-  const [submitFlights] = useMutation(SUBMIT_FLIGHTS_MUTATION, {
+  const [submitFlights] = useMutation<
+    SubmitFlightsMutation,
+    SubmitFlightsMutationVariables
+  >(SUBMIT_FLIGHTS_MUTATION, {
     onCompleted: (data) => {
       if (data?.submitFutureFlights?.length > 0) {
         toast.success('Flight emissions calculated successfully')

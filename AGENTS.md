@@ -75,7 +75,7 @@ yarn cedar test api                # API tests only
 yarn cedar test web                # Web tests only
 
 # Run specific test files
-yarn cedar test --testPathPattern="expenses"
+yarn cedar test api expenses       # Vitest filter by file name
 ```
 
 **Production/Deployment:**

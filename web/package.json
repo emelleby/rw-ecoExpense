@@ -11,10 +11,10 @@
     ]
   },
   "dependencies": {
-    "@cedarjs/auth-clerk-web": "7.2.1",
-    "@cedarjs/forms": "7.2.1",
-    "@cedarjs/router": "7.2.1",
-    "@cedarjs/web": "7.2.1",
+    "@cedarjs/auth-clerk-web": "8.0.0-canary.3829",
+    "@cedarjs/forms": "8.0.0-canary.3829",
+    "@cedarjs/router": "8.0.0-canary.3829",
+    "@cedarjs/web": "8.0.0-canary.3829",
     "@clerk/clerk-react": "^5.61.3",
     "@radix-ui/react-accordion": "^1.2.2",
     "@radix-ui/react-avatar": "^1.1.1",
@@ -38,19 +38,23 @@
     "humanize-string": "2.1.0",
     "lucide-react": "^0.460.0",
     "pdfjs-dist": "^4",
-    "react": "18.3.1",
+    "react": "19.3.1",
     "react-day-picker": "8.10.1",
-    "react-dom": "18.3.1",
+    "react-dom": "19.3.1",
     "recharts": "^2.15.0",
     "tailwind-merge": "^2.5.4",
     "tailwindcss-animate": "^1.0.7"
   },
   "devDependencies": {
-    "@cedarjs/vite": "7.2.1",
-    "@types/react": "^18.2.55",
-    "@types/react-dom": "^18.2.19",
+    "@cedarjs/vite": "8.0.0-canary.3829",
+    "@testing-library/jest-dom": "6.9.1",
+    "@testing-library/react": "16.3.3",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
     "autoprefixer": "^10.4.20",
     "postcss": "^8.4.49",
-    "tailwindcss": "^3.4.15"
+    "tailwindcss": "^3.4.15",
+    "vite": "7.3.8",
+    "vitest": "5.1.2"
   }
 }

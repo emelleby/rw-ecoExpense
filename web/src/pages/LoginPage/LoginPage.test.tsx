@@ -8,7 +8,7 @@ import LoginPage from './LoginPage'
 // restoring its Redwood auth state.
 const mockClerkState = { signedIn: false }
 
-jest.mock('@clerk/clerk-react', () => ({
+vi.mock('@clerk/clerk-react', () => ({
   SignInButton: ({ children }) => <>{children}</>,
   useUser: () => ({ isLoaded: true }),
   SignedOut: ({ children }) =>
@@ -17,9 +17,9 @@ jest.mock('@clerk/clerk-react', () => ({
     mockClerkState.signedIn ? <>{children}</> : null,
 }))
 
-const mockUseAuth = jest.fn()
+const mockUseAuth = vi.fn()
 
-jest.mock('src/auth', () => ({
+vi.mock('src/auth', () => ({
   useAuth: () => mockUseAuth(),
 }))
 
@@ -30,9 +30,9 @@ describe('LoginPage', () => {
       isAuthenticated: false,
       loading: false,
       hasRole: () => false,
-      signUp: jest.fn(),
-      reauthenticate: jest.fn(),
-      logOut: jest.fn(),
+      signUp: vi.fn(),
+      reauthenticate: vi.fn(),
+      logOut: vi.fn(),
     })
   })
 
@@ -56,19 +56,19 @@ describe('LoginPage', () => {
   })
 
   it('offers retry and sign-out when the session restore never completes', () => {
-    jest.useFakeTimers()
+    vi.useFakeTimers()
     mockClerkState.signedIn = true
     render(<LoginPage />)
 
     act(() => {
-      jest.advanceTimersByTime(10000)
+      vi.advanceTimersByTime(10000)
     })
 
     expect(
       screen.getByRole('button', { name: 'Try again' })
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument()
-    jest.useRealTimers()
+    vi.useRealTimers()
   })
 
   it('redirects to onboarding when authenticated without a role', () => {
@@ -76,7 +76,7 @@ describe('LoginPage', () => {
       isAuthenticated: true,
       loading: false,
       hasRole: () => false,
-      signUp: jest.fn(),
+      signUp: vi.fn(),
     })
     render(<LoginPage />)
 

@@ -1,7 +1,18 @@
 /**
- * Extra test setup, run after Redwood's own jest setup (see jest.config.js).
+ * Test setup for the web side (see `test` in vite.config.ts).
  */
-import React from 'react'
+import '@testing-library/jest-dom/vitest'
+
+import type React from 'react'
+
+import { cleanup } from '@testing-library/react'
+import { afterEach, vi } from 'vitest'
+
+afterEach(() => {
+  // Globals are on, but testing-library only auto-cleans when it sees them at
+  // import time, so clean up explicitly.
+  cleanup()
+})
 
 // jsdom has no matchMedia; responsive hooks (e.g. the sidebar's useIsMobile)
 // need it. Report a desktop-sized, non-matching viewport.
@@ -23,7 +34,7 @@ if (!window.matchMedia) {
 
 // Components call Clerk hooks directly, which throw outside <ClerkProvider>.
 // Provide a signed-in test user instead of a real Clerk instance.
-jest.mock('@clerk/clerk-react', () => {
+vi.mock('@clerk/clerk-react', async (importOriginal) => {
   const user = {
     id: 'user_test',
     firstName: 'Test',
@@ -34,14 +45,14 @@ jest.mock('@clerk/clerk-react', () => {
     emailAddresses: [{ emailAddress: 'test@example.com' }],
     publicMetadata: {},
     unsafeMetadata: {},
-    reload: jest.fn(() => Promise.resolve()),
-    update: jest.fn(() => Promise.resolve()),
+    reload: vi.fn(() => Promise.resolve()),
+    update: vi.fn(() => Promise.resolve()),
   }
   const Passthrough = ({ children }: { children?: React.ReactNode }) =>
     children ?? null
 
   return {
-    ...jest.requireActual('@clerk/clerk-react'),
+    ...(await importOriginal<typeof import('@clerk/clerk-react')>()),
     ClerkProvider: Passthrough,
     SignedIn: Passthrough,
     SignedOut: () => null,
@@ -52,30 +63,30 @@ jest.mock('@clerk/clerk-react', () => {
       isLoaded: true,
       isSignedIn: true,
       userId: user.id,
-      getToken: jest.fn(() => Promise.resolve('test-token')),
-      signOut: jest.fn(),
+      getToken: vi.fn(() => Promise.resolve('test-token')),
+      signOut: vi.fn(),
     }),
-    useClerk: () => ({ signOut: jest.fn(), openSignIn: jest.fn() }),
+    useClerk: () => ({ signOut: vi.fn(), openSignIn: vi.fn() }),
   }
 })
 
 // The Google Maps web components ship untranspiled ES modules that Jest
-// cannot load; tests don't exercise the map widgets.
-jest.mock('@googlemaps/extended-component-library/react', () => ({
+// cannot load in jsdom; tests don't exercise the map widgets.
+vi.mock('@googlemaps/extended-component-library/react', () => ({
   APILoader: () => null,
   PlacePicker: () => null,
 }))
 
 // pdfjs-dist is untranspiled ESM and its worker is imported with Vite's `?url`
-// suffix, neither of which Jest can load. ReceiptPreview is reachable from
+// suffix, which jsdom cannot run. ReceiptPreview is reachable from
 // Routes.tsx, so without a stub the whole route table (`routes.*`) fails to build.
-jest.mock('pdfjs-dist', () => ({
+vi.mock('pdfjs-dist', () => ({
   GlobalWorkerOptions: {},
-  getDocument: jest.fn(() => ({
+  getDocument: vi.fn(() => ({
     promise: new Promise(() => {}), // never resolves: preview stays in its loading state
-    destroy: jest.fn(),
+    destroy: vi.fn(),
   })),
 }))
-jest.mock('pdfjs-dist/build/pdf.worker.min.mjs?url', () => 'pdf.worker.min.mjs', {
-  virtual: true,
-})
+vi.mock('pdfjs-dist/build/pdf.worker.min.mjs?url', () => ({
+  default: 'pdf.worker.min.mjs',
+}))

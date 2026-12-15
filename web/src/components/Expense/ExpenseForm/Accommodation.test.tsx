@@ -5,21 +5,21 @@ import { render, screen, waitFor } from '@cedarjs/testing/web'
 import { Accommodation } from './Accommodation'
 
 // Mock the service function
-jest.mock('./service', () => ({
-  getCurrencyConversionRate: jest.fn().mockResolvedValue(1),
+vi.mock('./service', () => ({
+  getCurrencyConversionRate: vi.fn().mockResolvedValue(1),
 }))
 
 // Mock DOM APIs that might be missing in the test environment
 beforeAll(() => {
   // Mock hasPointerCapture if it doesn't exist
   if (!Element.prototype.hasPointerCapture) {
-    Element.prototype.hasPointerCapture = jest.fn(() => false)
+    Element.prototype.hasPointerCapture = vi.fn(() => false)
   }
   if (!Element.prototype.setPointerCapture) {
-    Element.prototype.setPointerCapture = jest.fn()
+    Element.prototype.setPointerCapture = vi.fn()
   }
   if (!Element.prototype.releasePointerCapture) {
-    Element.prototype.releasePointerCapture = jest.fn()
+    Element.prototype.releasePointerCapture = vi.fn()
   }
 })
 
@@ -31,13 +31,13 @@ describe('Accommodation', () => {
 
   const defaultProps = {
     trips: mockTrips,
-    onSave: jest.fn(),
+    onSave: vi.fn(),
     error: undefined,
     loading: false,
   }
 
   beforeEach(() => {
-    jest.clearAllMocks()
+    vi.clearAllMocks()
   })
 
   it('renders successfully', () => {
@@ -63,12 +63,12 @@ describe('Accommodation', () => {
 
   // Alternative approach - use React Testing Library's form submission
   it('submits form with direct form submission', async () => {
-    const onSave = jest.fn()
+    const onSave = vi.fn()
 
     // Mock the global fetch function if it's used in the component
-    global.fetch = jest.fn().mockResolvedValue({
+    global.fetch = vi.fn().mockResolvedValue({
       ok: true,
-      json: jest.fn().mockResolvedValue({ rate: 1 }),
+      json: vi.fn().mockResolvedValue({ rate: 1 }),
     })
 
     render(<Accommodation {...defaultProps} onSave={onSave} />)
