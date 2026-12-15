@@ -262,7 +262,7 @@ Sidebar.displayName = 'Sidebar'
 
 const SidebarTrigger = React.forwardRef<
   React.ElementRef<typeof Button>,
-  React.ComponentProps<typeof Button>
+  React.ComponentProps<typeof Button> & { buttonText?: React.ReactNode }
 >(({ className, onClick, buttonText = 'Menu', ...props }, ref) => {
   const { toggleSidebar } = useSidebar()
 

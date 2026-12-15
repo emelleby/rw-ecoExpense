@@ -38,6 +38,7 @@ import {
   FLIGHT_CLASSES,
   parseDecimal,
 } from '../constants'
+import type { BaseExpenseFormValues } from '../formValues'
 import SaveButton from '../SaveButton'
 import { FlightEmissionResult, getCurrencyConversionRate } from '../service'
 import UploadReciepts from '../UploadReciepts'
@@ -50,7 +51,6 @@ interface ExpenseFormProps {
   onSave: (data: CreateExpenseInput, id?: number) => void
   expense?: FormExpense
   trips: { id: number; name: string }[]
-  projects: { id: number; name: string }[]
   error: RWGqlError
   loading?: boolean
 }
@@ -110,6 +110,16 @@ const toLocalYMD = (d: Date) =>
 const ymdToIso = (day: string) =>
   parse(day, 'yyyy-MM-dd', new Date()).toISOString()
 
+// The fields this form reads and writes through formMethods
+interface FutureFlightFormValues extends BaseExpenseFormValues {
+  from: string
+  to: string
+  airline: string
+  flightNumber: string
+  flightClass: string
+  passengers: number
+}
+
 export const FutureFlights: FC<ExpenseFormProps> = (
   props: ExpenseFormProps
 ) => {
@@ -153,7 +163,7 @@ export const FutureFlights: FC<ExpenseFormProps> = (
     },
   })
 
-  const formMethods = useForm({
+  const formMethods = useForm<FutureFlightFormValues>({
     defaultValues: {
       currency: props.expense?.currency || 'NOK',
       exchangeRate: props.expense?.exchangeRate || 1,

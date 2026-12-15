@@ -5,6 +5,7 @@ import type {
   CellFailureProps,
   TypedDocumentNode,
 } from '@redwoodjs/web'
+
 import PageLoading from 'src/components/ui/PageLoading'
 
 export const QUERY: TypedDocumentNode<ProjectsQuery, ProjectsQueryVariables> =

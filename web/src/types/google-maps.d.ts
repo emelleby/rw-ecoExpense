@@ -1,3 +1,5 @@
+// Loose hand-written typings for the parts of the Maps API this app uses
+/* eslint-disable @typescript-eslint/no-explicit-any */
 // Type definitions for Google Maps JavaScript API
 declare namespace google.maps {
   interface Place {

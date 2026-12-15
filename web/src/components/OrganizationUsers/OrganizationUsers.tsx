@@ -2,8 +2,8 @@ interface User {
   id: number
   username: string
   email: string
-  firstName: string | null
-  lastName: string | null
+  firstName?: string | null
+  lastName?: string | null
 }
 
 interface OrganizationUsersProps {

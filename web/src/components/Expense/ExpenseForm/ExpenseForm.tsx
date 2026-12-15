@@ -2,7 +2,7 @@ import { useState } from 'react'
 
 import type { EditExpenseById, CreateExpenseInput } from 'types/graphql'
 
-import { Controller, RWGqlError } from '@redwoodjs/forms'
+import { RWGqlError } from '@redwoodjs/forms'
 
 import cn from 'src/lib/utils/cn'
 

@@ -100,7 +100,11 @@ export const manageUser: MutationResolvers['manageUser'] = async ({
   const target =
     memberships.find((m) => m.organizationId === organizationId) ??
     memberships[0]
-  const membership = { role, status, organizationId: organizationId ?? undefined }
+  const membership = {
+    role,
+    status,
+    organizationId: organizationId ?? undefined,
+  }
 
   const user = await db.user.update({
     where: { id },

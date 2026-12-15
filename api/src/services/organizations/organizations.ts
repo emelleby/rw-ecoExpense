@@ -1,12 +1,11 @@
 import { Prisma } from '@prisma/client'
-
-import { ForbiddenError, UserInputError } from '@redwoodjs/graphql-server'
-
 import type {
   QueryResolvers,
   MutationResolvers,
   OrganizationRelationResolvers,
 } from 'types/graphql'
+
+import { ForbiddenError, UserInputError } from '@redwoodjs/graphql-server'
 
 import { audit, isOrgAdmin, me, requireSuperuser } from 'src/lib/authz'
 import { db } from 'src/lib/db'
@@ -22,7 +21,7 @@ const uniqueConstraintMessage = (target: unknown): string => {
   return 'An organization with this registration number or name already exists.'
 }
 
-export const handleUniqueConstraintError =(error: unknown): never => {
+export const handleUniqueConstraintError = (error: unknown): never => {
   if (
     error instanceof Prisma.PrismaClientKnownRequestError &&
     error.code === 'P2002'
@@ -48,31 +47,28 @@ export const organization: QueryResolvers['organization'] = async ({ id }) => {
   return org
 }
 
-export const createOrganization: MutationResolvers['createOrganization'] = async ({
-  input,
-}) => {
-  requireSuperuser()
+export const createOrganization: MutationResolvers['createOrganization'] =
+  async ({ input }) => {
+    requireSuperuser()
 
-  return db.organization
-    .create({
-      data: input,
-    })
-    .catch(handleUniqueConstraintError)
-}
+    return db.organization
+      .create({
+        data: input,
+      })
+      .catch(handleUniqueConstraintError)
+  }
 
-export const updateOrganization: MutationResolvers['updateOrganization'] = async ({
-  id,
-  input,
-}) => {
-  requireSuperuser()
+export const updateOrganization: MutationResolvers['updateOrganization'] =
+  async ({ id, input }) => {
+    requireSuperuser()
 
-  return db.organization
-    .update({
-      data: input,
-      where: { id },
-    })
-    .catch(handleUniqueConstraintError)
-}
+    return db.organization
+      .update({
+        data: input,
+        where: { id },
+      })
+      .catch(handleUniqueConstraintError)
+  }
 
 /** The caller's active organization, if they are an active admin there. */
 const myOrganizationId = () => {
@@ -121,7 +117,9 @@ export const deleteOrganization: MutationResolvers['deleteOrganization'] =
     requireSuperuser()
 
     const deleted = await db.organization.delete({ where: { id } })
-    await audit('organization.delete', 'Organization', id, { name: deleted.name })
+    await audit('organization.delete', 'Organization', id, {
+      name: deleted.name,
+    })
     return deleted
   }
 
@@ -130,7 +128,9 @@ export const Organization: OrganizationRelationResolvers = {
   users: (_obj, { root }) => {
     const u = context.currentUser
     const isAdminHere =
-      u?.status === 'ACTIVE' && u.role === 'ADMIN' && u.organizationId === root?.id
+      u?.status === 'ACTIVE' &&
+      u.role === 'ADMIN' &&
+      u.organizationId === root?.id
     if (!u?.isSuperuser && !isAdminHere) {
       return []
     }

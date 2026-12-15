@@ -1,7 +1,4 @@
-import type {
-  QueryResolvers,
-  MutationResolvers,
-} from 'types/graphql'
+import type { QueryResolvers, MutationResolvers } from 'types/graphql'
 
 import { requireSuperuser } from 'src/lib/authz'
 import { db } from 'src/lib/db'
@@ -18,7 +15,7 @@ export const expenseCategory: QueryResolvers['expenseCategory'] = ({ id }) => {
 
 export const createExpenseCategory: MutationResolvers['createExpenseCategory'] =
   async ({ input }) => {
-      requireSuperuser()
+    requireSuperuser()
 
     return db.expenseCategory.create({
       data: input,
@@ -27,7 +24,7 @@ export const createExpenseCategory: MutationResolvers['createExpenseCategory'] =
 
 export const updateExpenseCategory: MutationResolvers['updateExpenseCategory'] =
   async ({ id, input }) => {
-      requireSuperuser()
+    requireSuperuser()
 
     return db.expenseCategory.update({
       data: input,
@@ -37,7 +34,7 @@ export const updateExpenseCategory: MutationResolvers['updateExpenseCategory'] =
 
 export const deleteExpenseCategory: MutationResolvers['deleteExpenseCategory'] =
   async ({ id }) => {
-      requireSuperuser()
+    requireSuperuser()
 
     return db.expenseCategory.delete({
       where: { id },

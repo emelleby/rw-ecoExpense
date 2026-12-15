@@ -1,9 +1,7 @@
-import { Check, ChevronsUpDown } from 'lucide-react'
 import type { EditTripById, UpdateTripInput } from 'types/graphql'
 
 import type { RWGqlError } from '@redwoodjs/forms'
 import {
-  Controller,
   SelectField,
   Form,
   FormError,
@@ -18,27 +16,7 @@ import {
 import DatetimeLocalField from 'src/components/Custom/DatePicker'
 import { CURRENCIES_OF_COUTRIES } from 'src/components/Expense/ExpenseForm/constants'
 
-import { Button } from '@/components/ui/Button'
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-} from '@/components/ui/Command'
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/Popover'
-import cn from '@/lib/utils/cn'
-
 type FormTrip = NonNullable<EditTripById['trip']>
-
-interface Project {
-  id: string
-  name: string
-}
 
 interface TripFormProps {
   trip?: EditTripById['trip']
