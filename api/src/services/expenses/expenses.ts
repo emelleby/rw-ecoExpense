@@ -96,10 +96,7 @@ export const expenses: QueryResolvers['expenses'] = () => {
   return asGqlExpenses(
     db.expense.findMany({
       where: writableByMe('expense'),
-      include: {
-        Receipt: true,
-        Trip: true, // Include the Trip relation
-      },
+      include: { Receipt: true, Trip: true, category: true },
     })
   )
 }
@@ -232,28 +229,36 @@ export const ExpenseResult = {
   },
 }
 
+// Use a relation the parent query already loaded (`include`); look it up only
+// when it was not. `in`, not `??`: an included optional relation can be null.
+const included = <T>(root: unknown, key: string, load: () => T): T => {
+  const row = root as Record<string, unknown> | undefined
+  return row && key in row ? (row[key] as T) : load()
+}
+
 export const Expense: ExpenseRelationResolvers = {
-  category: (_obj, { root }) => {
-    return db.expense.findUnique({ where: { id: root?.id } }).category()
-  },
+  category: (_obj, { root }) =>
+    included(root, 'category', () =>
+      db.expense.findUnique({ where: { id: root?.id } }).category()
+    ),
   Sector: (_obj, { root }) => {
     return db.expense.findUnique({ where: { id: root?.id } }).Sector()
   },
-  trip: (_obj, { root }) => {
-    return db.expense.findUnique({ where: { id: root?.id } }).Trip()
-  },
+  trip: (_obj, { root }) =>
+    included(root, 'Trip', () =>
+      db.expense.findUnique({ where: { id: root?.id } }).Trip()
+    ),
   project: (_obj, { root }) => {
     return db.expense.findUnique({ where: { id: root?.id } }).Project()
   },
   user: (_obj, { root }) => {
     return db.expense.findUnique({ where: { id: root?.id } }).User()
   },
-  receipt: (_obj, { root }) => {
-    return db.expense.findUnique({ where: { id: root?.id } }).Receipt()
-  },
-  // Add this resolver
+  receipt: (_obj, { root }) =>
+    included(root, 'Receipt', () =>
+      db.expense.findUnique({ where: { id: root?.id } }).Receipt()
+    ),
   totalCo2Emissions: (_obj, { root }) => {
-    console.log('Calculation of totalCo2Emissions')
     return (
       (root?.scope1Co2Emissions || 0) +
       (root?.scope2Co2Emissions || 0) +

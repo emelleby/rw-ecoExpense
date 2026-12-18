@@ -2,6 +2,7 @@
 
 import { AuthenticationError, ForbiddenError } from '@cedarjs/graphql-server'
 
+import { cachedLookup } from 'src/lib/currentUserCache'
 import { db } from 'src/lib/db'
 import { logger } from 'src/lib/logger'
 import {
@@ -52,23 +53,25 @@ export const getCurrentUser = async (
   // Here we are trying to get the user from the database.
   const { id: clerkId } = decoded
 
-  const dbUser = await db.user.findUnique({
-    where: { clerkId },
-    select: {
-      id: true,
-      isSuperuser: true,
-      activeOrganizationId: true,
-      Membership: {
-        select: {
-          organizationId: true,
-          role: true,
-          status: true,
-          Organization: { select: { status: true } },
+  const dbUser = await cachedLookup(clerkId, () =>
+    db.user.findUnique({
+      where: { clerkId },
+      select: {
+        id: true,
+        isSuperuser: true,
+        activeOrganizationId: true,
+        Membership: {
+          select: {
+            organizationId: true,
+            role: true,
+            status: true,
+            Organization: { select: { status: true } },
+          },
+          orderBy: OLDEST_FIRST,
         },
-        orderBy: OLDEST_FIRST,
       },
-    },
-  })
+    })
+  )
 
   // The active organization (docs/auth-hardening-plan.md §7b, rules 4 and 5). Nothing is written here.
   const memberships = dbUser?.Membership ?? []
