@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 
 import type { FindUserById } from 'types/graphql'
 
-import type { CellSuccessProps, CellFailureProps } from '@redwoodjs/web'
+import type { CellSuccessProps, CellFailureProps } from '@cedarjs/web'
 
 import Address from 'src/components/Profile/Address/Address'
 import BankDetails from 'src/components/Profile/BankDetails/BankDetails'

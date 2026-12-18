@@ -40,7 +40,7 @@ module.exports = {
           DEFAULT: 'hsl(var(--card))',
           foreground: 'hsl(var(--card-foreground))',
         },
-        "gradient-green": {
+        'gradient-green': {
           DEFAULT: 'hsl(var(--gradient-green))',
         },
         destructive: {

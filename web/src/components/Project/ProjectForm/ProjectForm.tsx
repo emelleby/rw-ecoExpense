@@ -1,6 +1,6 @@
 import type { EditProjectById, UpdateProjectInput } from 'types/graphql'
 
-import type { RWGqlError } from '@redwoodjs/forms'
+import type { RWGqlError } from '@cedarjs/forms'
 import {
   Controller,
   Form,
@@ -9,7 +9,7 @@ import {
   Label,
   TextField,
   Submit,
-} from '@redwoodjs/forms'
+} from '@cedarjs/forms'
 
 import { Switch } from '@/components/ui/Switch'
 

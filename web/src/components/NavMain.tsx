@@ -3,8 +3,8 @@ import gql from 'graphql-tag'
 import { ChevronRight, MapPin, type LucideIcon } from 'lucide-react'
 import { QuerytopTripsByUser } from 'types/graphql'
 
-import { Link, routes } from '@redwoodjs/router'
-import { TypedDocumentNode, useQuery } from '@redwoodjs/web'
+import { Link, routes } from '@cedarjs/router'
+import { TypedDocumentNode, useQuery } from '@cedarjs/web'
 
 import { useAuth } from 'src/auth'
 

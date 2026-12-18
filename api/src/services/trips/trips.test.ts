@@ -1,7 +1,6 @@
-import type { Trip } from '@prisma/client'
+import { ForbiddenError } from '@cedarjs/graphql-server'
 
-import { ForbiddenError } from '@redwoodjs/graphql-server'
-
+import type { Trip } from 'src/lib/db'
 import { db } from 'src/lib/db'
 
 import {

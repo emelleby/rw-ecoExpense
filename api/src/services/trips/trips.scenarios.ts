@@ -1,6 +1,6 @@
-import type { Prisma, Trip } from '@prisma/client'
+import type { ScenarioData } from '@cedarjs/testing/api'
 
-import type { ScenarioData } from '@redwoodjs/testing/api'
+import type { Prisma, Trip } from 'src/lib/db'
 
 export const standard = defineScenario<Prisma.TripCreateArgs>({
   trip: {

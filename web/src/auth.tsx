@@ -2,8 +2,8 @@ import React, { useEffect, useRef } from 'react'
 
 import { ClerkProvider, useUser } from '@clerk/clerk-react'
 
-import { createAuth } from '@redwoodjs/auth-clerk-web'
-import { navigate } from '@redwoodjs/router'
+import { createAuth } from '@cedarjs/auth-clerk-web'
+import { navigate } from '@cedarjs/router'
 
 export const { AuthProvider: ClerkRwAuthProvider, useAuth } = createAuth()
 
@@ -40,9 +40,7 @@ const ClerkStatusUpdater = () => {
   return null
 }
 
-type ClerkOptions =
-  | { publishableKey: string; frontendApi?: never }
-  | { publishableKey?: never; frontendApi: string }
+type ClerkOptions = { publishableKey: string }
 
 interface Props {
   children: React.ReactNode
@@ -57,7 +55,10 @@ const ClerkProviderWrapper = ({
   return (
     <ClerkProvider
       {...clerkOptions}
-      navigate={(to) => reauthenticate().then(() => navigate(to))}
+      routerPush={(to) => reauthenticate().then(() => navigate(to))}
+      routerReplace={(to) =>
+        reauthenticate().then(() => navigate(to, { replace: true }))
+      }
     >
       {children}
       <ClerkStatusUpdater />
@@ -67,12 +68,7 @@ const ClerkProviderWrapper = ({
 
 export const AuthProvider = ({ children }: Props) => {
   const publishableKey = process.env.CLERK_PUBLISHABLE_KEY
-  const frontendApi =
-    process.env.CLERK_FRONTEND_API_URL || process.env.CLERK_FRONTEND_API
-
-  const clerkOptions: ClerkOptions = publishableKey
-    ? { publishableKey }
-    : { frontendApi }
+  const clerkOptions: ClerkOptions = { publishableKey }
 
   return (
     <ClerkRwAuthProvider>

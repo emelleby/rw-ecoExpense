@@ -1,3 +1,4 @@
+import type { MutationHookOptions } from '@apollo/client'
 import type {
   ApproveJoinRequestMutation,
   ApproveJoinRequestMutationVariables,
@@ -11,9 +12,9 @@ import type {
   SetMemberRoleMutationVariables,
 } from 'types/graphql'
 
-import { useMutation } from '@redwoodjs/web'
-import type { TypedDocumentNode } from '@redwoodjs/web'
-import { toast } from '@redwoodjs/web/toast'
+import { useMutation } from '@cedarjs/web'
+import type { TypedDocumentNode } from '@cedarjs/web'
+import { toast } from '@cedarjs/web/toast'
 
 // Membership mutations act in the caller's active organization when
 // organizationId is omitted, which is what the web always does.
@@ -93,10 +94,7 @@ export interface MemberLike {
 export const memberName = (user: MemberLike) =>
   [user.firstName, user.lastName].filter(Boolean).join(' ') || user.email
 
-type RefetchQueries = GraphQLMutationHookOptions<
-  unknown,
-  unknown
->['refetchQueries']
+type RefetchQueries = MutationHookOptions<unknown, unknown>['refetchQueries']
 
 /**
  * Approve/reject join requests and manage members (role, deactivate,

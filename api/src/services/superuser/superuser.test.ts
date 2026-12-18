@@ -1,4 +1,4 @@
-import { ForbiddenError, UserInputError } from '@redwoodjs/graphql-server'
+import { ForbiddenError, UserInputError } from '@cedarjs/graphql-server'
 
 import { db } from 'src/lib/db'
 import { deleteReceiptObject } from 'src/services/receipts/receipts'

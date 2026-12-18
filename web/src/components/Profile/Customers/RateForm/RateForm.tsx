@@ -7,7 +7,7 @@ import {
   Submit,
   TextField,
   useForm,
-} from '@redwoodjs/forms'
+} from '@cedarjs/forms'
 
 import type {
   Rate,

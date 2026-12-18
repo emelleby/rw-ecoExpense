@@ -1,14 +1,22 @@
 // See https://www.prisma.io/docs/reference/tools-and-interfaces/prisma-client/constructor
 // for options.
 
-import { PrismaClient, Prisma } from '@prisma/client'
+import { PrismaPg } from '@prisma/adapter-pg'
+import { PrismaClient, Prisma } from 'api/db/generated/prisma/client.mts'
 
-import { emitLogLevels, handlePrismaLogging } from '@redwoodjs/api/logger'
+import { emitLogLevels, handlePrismaLogging } from '@cedarjs/api/logger'
 
 import { logger } from './logger'
 
+export * from 'api/db/generated/prisma/client.mts'
+
+const adapter = new PrismaPg({
+  connectionString: process.env.DATABASE_URL,
+})
+
 const prismaClient = new PrismaClient({
   log: emitLogLevels(['info', 'warn', 'error']),
+  adapter,
 })
 
 handlePrismaLogging({

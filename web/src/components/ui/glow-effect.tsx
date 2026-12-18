@@ -1,5 +1,5 @@
 'use client'
-import { motion, Transition } from 'motion/react'
+import { motion, MotionStyle, Transition } from 'motion/react'
 
 import { cn } from 'src/utils/cn'
 
@@ -8,12 +8,7 @@ export type GlowEffectProps = {
   style?: React.CSSProperties
   colors?: string[]
   mode?:
-    | 'rotate'
-    | 'pulse'
-    | 'breathe'
-    | 'colorShift'
-    | 'flowHorizontal'
-    | 'static'
+    'rotate' | 'pulse' | 'breathe' | 'colorShift' | 'flowHorizontal' | 'static'
   blur?:
     | number
     | 'softest'
@@ -132,13 +127,14 @@ export function GlowEffect({
 
   return (
     <motion.div
+      // CSS custom properties are not part of MotionStyle's types
       style={
         {
           ...style,
           '--scale': scale,
           willChange: 'transform',
           backfaceVisibility: 'hidden',
-        } as React.CSSProperties
+        } as unknown as MotionStyle
       }
       animate={animations[mode]}
       className={cn(

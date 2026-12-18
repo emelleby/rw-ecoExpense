@@ -4,7 +4,7 @@ import type {
   WorkEntryRelationResolvers,
 } from 'types/graphql'
 
-import { ForbiddenError } from '@redwoodjs/graphql-server'
+import { ForbiddenError } from '@cedarjs/graphql-server'
 
 import {
   assertRateInMyOrg,

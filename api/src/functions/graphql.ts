@@ -1,5 +1,5 @@
-import { clerkAuthDecoder as authDecoder } from '@redwoodjs/auth-clerk-api'
-import { createGraphQLHandler } from '@redwoodjs/graphql-server'
+import { clerkAuthDecoder as authDecoder } from '@cedarjs/auth-clerk-api'
+import { createGraphQLHandler } from '@cedarjs/graphql-server'
 
 import directives from 'src/directives/**/*.{js,ts}'
 import sdls from 'src/graphql/**/*.sdl.{js,ts}'

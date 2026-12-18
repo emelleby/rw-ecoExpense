@@ -1,5 +1,5 @@
 // Type definitions for page components with optional pageTitle
-import { RouteProps } from '@redwoodjs/router'
+import { RouteProps } from '@cedarjs/router'
 
 declare global {
   // Extend the RouteProps interface to include pageTitle

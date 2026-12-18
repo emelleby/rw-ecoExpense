@@ -11,7 +11,7 @@ import {
   RWGqlError,
   TextField,
   useForm,
-} from '@redwoodjs/forms'
+} from '@cedarjs/forms'
 
 import DatetimeLocalField from 'src/components/Custom/DatePicker'
 import { Combobox } from 'src/components/ui/combobox'
@@ -33,11 +33,27 @@ import {
   decimalField,
   parseDecimal,
 } from './constants'
+import { ExchangeRateField } from './ExchangeRateField'
 import SaveButton from './SaveButton'
 import { getCurrencyConversionRate } from './service'
 import UploadReciepts from './UploadReciepts'
 
 type FormExpense = NonNullable<EditExpenseById['expense']>
+
+interface AccommodationFormValues {
+  merchant: string
+  date: Date
+  amount: number
+  currency: string
+  exchangeRate: number
+  nokAmount: number
+  accommodationType: string
+  country: string
+  nights: number
+  numberOfPeople: number
+  tripId: number
+  description: string
+}
 
 interface AccommodationProps {
   trips: { id: number; name: string }[]
@@ -53,7 +69,7 @@ export const Accommodation = ({
   loading,
   onSave,
 }: AccommodationProps) => {
-  const formMethods = useForm({
+  const formMethods = useForm<AccommodationFormValues>({
     defaultValues: {
       merchant: expense?.merchant || '',
       date: expense?.date ? new Date(expense.date) : new Date(),
@@ -92,9 +108,10 @@ export const Accommodation = ({
         }
       }
     } catch (error) {
+      const message = error instanceof Error ? error.message : 'Unknown error'
       formMethods.setError('exchangeRate', {
         type: 'manual',
-        message: `Failed to fetch exchange rate: ${error.message}. Please enter manually.`,
+        message: `Failed to fetch exchange rate: ${message}. Please enter manually.`,
       })
     }
   }
@@ -113,7 +130,7 @@ export const Accommodation = ({
     }
   }
 
-  const onSubmit = async (data) => {
+  const onSubmit = async (data: AccommodationFormValues) => {
     const {
       date,
       tripId,
@@ -408,46 +425,11 @@ export const Accommodation = ({
           <FieldError name="currency" className="rw-field-error" />
         </div>
 
-        <div>
-          <Label
-            name="exchangeRate"
-            className="rw-label"
-            errorClassName="rw-label rw-label-error"
-          >
-            Exchange rate
-          </Label>
-          <NumberField
-            name="exchangeRate"
-            data-testid="exchange-rate-input"
-            placeholder="0"
-            defaultValue={expense?.exchangeRate || undefined}
-            className="rw-input"
-            step="0.0001"
-            onChange={(e) => {
-              const value = Number(e.target.value)
-              setExchangeRate(value)
-              formMethods.setValue('exchangeRate', value)
-              formMethods.clearErrors('exchangeRate')
-
-              const amount = formMethods.getValues('amount')
-              if (amount) {
-                const nokAmount = amount * value
-                formMethods.setValue(
-                  'nokAmount',
-                  parseFloat(nokAmount.toFixed(2))
-                )
-              }
-            }}
-            errorClassName="rw-input rw-input-error"
-            validation={{
-              valueAsNumber: true,
-              required: true,
-              validate: (value) =>
-                value > 0 || 'Exchange rate must be greater than 0',
-            }}
-          />
-          <FieldError name="exchangeRate" className="rw-field-error" />
-        </div>
+        <ExchangeRateField
+          formMethods={formMethods}
+          defaultValue={expense?.exchangeRate || undefined}
+          onRateChange={setExchangeRate}
+        />
 
         <div>
           <Label

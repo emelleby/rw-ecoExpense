@@ -4,7 +4,7 @@ import { Fragment } from 'react'
 // import type { TripsByUser, FindProjectsbyUser } from 'types/graphql'
 import { MapPin, FolderOpenDot, ChevronRight } from 'lucide-react'
 
-import { Link, routes } from '@redwoodjs/router'
+import { Link, routes } from '@cedarjs/router'
 
 import {
   Collapsible,

@@ -12,7 +12,7 @@ import {
   RWGqlError,
   useForm,
   Form,
-} from '@redwoodjs/forms'
+} from '@cedarjs/forms'
 
 import DatetimeLocalField from 'src/components/Custom/DatePicker'
 import {
@@ -38,7 +38,7 @@ interface ExpenseFormProps {
   expense?: FormExpense
   trips: { id: number; name: string }[]
 
-  error: RWGqlError
+  error?: RWGqlError
   loading?: boolean
 }
 
@@ -66,7 +66,7 @@ export const CarDistanceBased: FC<ExpenseFormProps> = ({
 
   const formMethods = useForm<CarDistanceFormValues>({
     defaultValues: {
-      kilometers: expense?.kilometers || 0,
+      kilometers: expense?.kilometers,
       fuelType: expense?.fuelType || FUEL_TYPE_LIST[0].value,
       fuelConsumption:
         expense?.fuelAmountLiters && expense?.kilometers
@@ -208,6 +208,7 @@ export const CarDistanceBased: FC<ExpenseFormProps> = ({
               name="kilometers"
               // defaultValue={expense?.kilometers || 0}
               className="rw-input flex-1 pr-16"
+              placeholder="0"
               validation={{
                 required: true,
                 min: 0,
