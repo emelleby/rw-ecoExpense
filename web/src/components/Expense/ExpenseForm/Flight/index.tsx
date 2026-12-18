@@ -23,7 +23,7 @@ interface ExpenseFormProps {
   onSave: (data: CreateExpenseInput, id?: number) => void // Accept CreateExpenseInput directly
   expense?: FormExpense
   trips: { id: number; name: string }[]
-  error: RWGqlError
+  error?: RWGqlError
   loading?: boolean
 }
 

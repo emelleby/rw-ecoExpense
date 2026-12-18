@@ -89,7 +89,7 @@ describe('UploadReciepts', () => {
       ([, init]) => init?.method === 'PUT'
     ) as unknown as [string, RequestInit]
     expect(putCall[0]).toEqual('https://signed.url/put')
-    expect(putCall[1].headers['Content-Type']).toEqual('image/png')
+    expect(putCall[1].headers).toEqual({ 'Content-Type': 'image/png' })
     expect(putCall[1].body).toEqual(file)
 
     global.fetch = realFetch

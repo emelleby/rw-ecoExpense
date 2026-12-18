@@ -30,6 +30,7 @@ import {
   FUEL_FACTORS_DATA,
   parseDecimal,
 } from './constants'
+import { ExchangeRateField } from './ExchangeRateField'
 import SaveButton from './SaveButton'
 import { getCurrencyConversionRate } from './service'
 import UploadReciepts from './UploadReciepts'
@@ -111,10 +112,7 @@ export const FuelExpense: FC<FuelExpenseProps> = ({
     fuelType: string
     fuelAmountLiters: number
   }) => {
-    console.log(data)
-
     const emissionFactor = FUEL_FACTORS_DATA[data.fuelType]
-    console.log(emissionFactor)
     const scope1Co2Emissions = emissionFactor.scope1 * data.fuelAmountLiters
     const scope3Co2Emissions = emissionFactor.scope3 * data.fuelAmountLiters
     const kwh = emissionFactor.kwh * data.fuelAmountLiters
@@ -166,7 +164,6 @@ export const FuelExpense: FC<FuelExpenseProps> = ({
       fuelAmountLiters,
       fuelType,
       kilometers: 0.0,
-      kwh: 0,
       description,
       merchant,
       scope3CategoryId: 6,
@@ -231,10 +228,6 @@ export const FuelExpense: FC<FuelExpenseProps> = ({
               inputMode="decimal"
               errorClassName="rw-input rw-input-error"
               validation={{ required: true, ...decimalField }}
-              onChange={(e) => {
-                const value = parseDecimal(e.target.value)
-                formMethods.setValue('fuelAmountLiters', value)
-              }}
             />
             <span className="absolute right-2 mt-1 text-sm text-muted-foreground">
               Liters
@@ -260,12 +253,8 @@ export const FuelExpense: FC<FuelExpenseProps> = ({
             className="rw-input"
             onChange={(e) => {
               const value = parseDecimal(e.target.value)
-              formMethods.setValue('amount', value)
-
-              if (value > 0) {
-                const nokAmount = (value * exchangeRate).toFixed(2)
-                formMethods.setValue('nokAmount', parseFloat(nokAmount))
-              }
+              const nokAmount = ((value ?? 0) * exchangeRate).toFixed(2)
+              formMethods.setValue('nokAmount', parseFloat(nokAmount))
             }}
             errorClassName="rw-input rw-input-error"
             validation={{ required: true, ...decimalField }}
@@ -302,55 +291,11 @@ export const FuelExpense: FC<FuelExpenseProps> = ({
           <FieldError name="currency" className="rw-field-error" />
         </div>
 
-        <div>
-          <Label
-            name="exchangeRate"
-            className="rw-label"
-            errorClassName="rw-label rw-label-error"
-          >
-            Exchange rate
-          </Label>
-          <TextField
-            name="exchangeRate"
-            defaultValue={expense?.exchangeRate}
-            validation={{
-              valueAsNumber: true,
-            }}
-            onChange={(event) => {
-              // First replace commas with periods for decimal handling
-              let value = event.target.value.replace(/,/g, '.')
-              // Then remove any non-numeric characters except the decimal point
-              value = value.replace(/[^0-9.]/g, '')
-
-              // Ensure we don't have multiple decimal points
-              const parts = value.split('.')
-              if (parts.length > 2) {
-                value = parts[0] + '.' + parts.slice(1).join('')
-              }
-
-              // Update the input field with the cleaned value
-              event.target.value = value
-
-              // Convert to number only if we have a valid value
-              const numericRate = value ? parseFloat(value) : 0
-
-              setExchangeRate(numericRate)
-              formMethods.setValue('exchangeRate', numericRate)
-
-              const amount = formMethods.getValues('amount')
-              if (amount && numericRate) {
-                const nokAmount = amount * numericRate
-                formMethods.setValue(
-                  'nokAmount',
-                  parseFloat(nokAmount.toFixed(2))
-                )
-              }
-            }}
-            className="rw-input"
-            errorClassName="rw-input rw-input-error"
-          />
-          <FieldError name="exchangeRate" className="rw-field-error" />
-        </div>
+        <ExchangeRateField
+          formMethods={formMethods}
+          defaultValue={expense?.exchangeRate}
+          onRateChange={setExchangeRate}
+        />
 
         <div>
           <Label

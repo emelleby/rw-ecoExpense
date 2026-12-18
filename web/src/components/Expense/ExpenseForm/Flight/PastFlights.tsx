@@ -39,6 +39,7 @@ import {
   FLIGHT_CLASSES,
   parseDecimal,
 } from '../constants'
+import { ExchangeRateField } from '../ExchangeRateField'
 import type { BaseExpenseFormValues } from '../formValues'
 import SaveButton from '../SaveButton'
 import { calculateEmissions, getCurrencyConversionRate } from '../service'
@@ -53,7 +54,7 @@ interface ExpenseFormProps {
   onSave: (data: CreateExpenseInput, id?: number) => void // Accept CreateExpenseInput directly
   expense?: FormExpense
   trips: { id: number; name: string }[]
-  error: RWGqlError
+  error?: RWGqlError
   loading?: boolean
 }
 
@@ -77,13 +78,16 @@ interface PastFlightFormValues extends BaseExpenseFormValues {
   flightClass: string
   passengers: number
   radiativeFactor: number
+  projectId?: number
 }
 
 export const PastFlights: FC<ExpenseFormProps> = (props: ExpenseFormProps) => {
   // Only restore when the expense was saved as a past flight; a future-flight
   // expense (or a legacy one with no flightDetails) starts blank here.
   const stored = props.expense?.flightDetails as
-    { mode?: string } | null | undefined
+    | { mode?: string }
+    | null
+    | undefined
   const saved: PastFlightDetails | undefined =
     stored?.mode === 'past' ? (stored as PastFlightDetails) : undefined
 
@@ -140,7 +144,7 @@ export const PastFlights: FC<ExpenseFormProps> = (props: ExpenseFormProps) => {
 
   const { getToken } = useAuth()
 
-  const getEmission = async (data) => {
+  const getEmission = async (data: PastFlightFormValues) => {
     const { from, via, to, flightClass, flightType, date, passengers } = data
 
     const d = new Date(date)
@@ -158,7 +162,12 @@ export const PastFlights: FC<ExpenseFormProps> = (props: ExpenseFormProps) => {
       travelers: passengers,
     }
 
-    const result = await calculateEmissions(payload, await getToken())
+    const token = await getToken()
+    if (!token) {
+      throw new Error('Not signed in')
+    }
+
+    const result = await calculateEmissions(payload, token)
     return {
       scope1Co2Emissions: 0,
       scope2Co2Emissions: 0,
@@ -166,7 +175,7 @@ export const PastFlights: FC<ExpenseFormProps> = (props: ExpenseFormProps) => {
     }
   }
 
-  const onSubmit = async (data) => {
+  const onSubmit = async (data: PastFlightFormValues) => {
     // Construct the receipt object
     //console.log('Receipt data submitted:', { receiptUrl, fileName, fileType }
 
@@ -193,13 +202,13 @@ export const PastFlights: FC<ExpenseFormProps> = (props: ExpenseFormProps) => {
     const emission = await getEmission(data)
 
     const dataWithReceipt = {
-      date,
+      date: date instanceof Date ? date.toISOString() : date,
       projectId,
       tripId,
       amount,
       currency,
       nokAmount,
-      exchangeRate,
+      exchangeRate: Number(exchangeRate),
       categoryId: 4,
       fuelAmountLiters: 0.0,
       fuelType: '',
@@ -231,16 +240,16 @@ export const PastFlights: FC<ExpenseFormProps> = (props: ExpenseFormProps) => {
   }
 
   useEffect(() => {
-    async function fetchExchangeRate() {
+    async function fetchExchangeRate(currency: string) {
       const exchangeRate = await getCurrencyConversionRate(
-        props.expense?.currency,
+        currency,
         selectedDate
       )
       formMethods.setValue('exchangeRate', exchangeRate)
       setExchangeRate(exchangeRate)
     }
     if (props.expense?.currency) {
-      fetchExchangeRate()
+      fetchExchangeRate(props.expense?.currency)
     } else {
       // ponytail: no expense = new form, defaults to NOK which is 1:1 to NOK
       formMethods.setValue('exchangeRate', 1)
@@ -503,7 +512,7 @@ export const PastFlights: FC<ExpenseFormProps> = (props: ExpenseFormProps) => {
             inputMode="decimal"
             className="rw-input"
             onChange={(e) => {
-              const value = parseDecimal(e.target.value)
+              const value = parseDecimal(e.target.value) ?? 0
               if (value > 0) {
                 const nokAmount = (value * exchangeRate).toFixed(2)
                 formMethods.setValue('nokAmount', parseFloat(nokAmount))
@@ -545,39 +554,11 @@ export const PastFlights: FC<ExpenseFormProps> = (props: ExpenseFormProps) => {
           <FieldError name="currency" className="rw-field-error" />
         </div>
 
-        <div>
-          <Label
-            name="exchangeRate"
-            className="rw-label"
-            errorClassName="rw-label rw-label-error"
-          >
-            Exchange rate
-          </Label>
-          <TextField
-            name="exchangeRate"
-            defaultValue={props.expense?.exchangeRate}
-            validation={{
-              valueAsNumber: true,
-            }}
-            onChange={(event) => {
-              const newExchangeRate = event.target.value
-                .replace(/,/g, '.')
-                .replace(/[^0-9.]/g, '')
-              // if (isNaN(newExchangeRate)) return
-              setExchangeRate(Number(newExchangeRate))
-              formMethods.setValue('exchangeRate', newExchangeRate)
-
-              const amount = formMethods.getValues('amount')
-              if (amount) {
-                const nokAmount = amount * Number(newExchangeRate)
-                formMethods.setValue('nokAmount', nokAmount)
-              }
-            }}
-            className="rw-input"
-            errorClassName="rw-input rw-input-error"
-          />
-          <FieldError name="exchangeRate" className="rw-field-error" />
-        </div>
+        <ExchangeRateField
+          formMethods={formMethods}
+          defaultValue={props.expense?.exchangeRate}
+          onRateChange={setExchangeRate}
+        />
 
         <div>
           <Label

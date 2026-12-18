@@ -1,5 +1,7 @@
 import React from 'react'
 
+import type { FieldValues } from 'react-hook-form'
+
 import {
   Controller,
   FieldError,
@@ -17,14 +19,14 @@ import {
 } from 'src/components/ui/Select'
 
 // Generic type parameter for form values
-interface CommonFieldsProps<T = Record<string, unknown>> {
+interface CommonFieldsProps<T extends FieldValues = Record<string, unknown>> {
   trips: { id: number; name: string }[]
   tripId?: number
   description?: string | null
   formMethods?: UseFormReturn<T, unknown>
 }
 
-export const CommonFields = <T = Record<string, unknown>,>(
+export const CommonFields = <T extends FieldValues = Record<string, unknown>>(
   props: CommonFieldsProps<T>
 ) => {
   const { trips, tripId, description, formMethods } = props
@@ -42,7 +44,7 @@ export const CommonFields = <T = Record<string, unknown>,>(
 
         <TextField
           name="description"
-          defaultValue={description}
+          defaultValue={description ?? undefined}
           className="rw-input"
           errorClassName="rw-input rw-input-error"
         />

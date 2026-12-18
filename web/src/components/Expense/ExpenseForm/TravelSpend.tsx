@@ -22,6 +22,7 @@ import {
   parseDecimal,
   TRAVEL_SPEND_FACTORS,
 } from './constants'
+import { ExchangeRateField } from './ExchangeRateField'
 import type { BaseExpenseFormValues } from './formValues'
 import SaveButton from './SaveButton'
 import { getCurrencyConversionRate } from './service'
@@ -33,7 +34,7 @@ interface ExpenseFormProps {
   onSave: (data: CreateExpenseInput, id?: number) => void
   expense?: FormExpense
   trips: { id: number; name: string }[]
-  error: RWGqlError
+  error?: RWGqlError
   loading?: boolean
   categoryId: number
   name: string
@@ -93,7 +94,7 @@ export const TravelSpend: FC<ExpenseFormProps> = (props: ExpenseFormProps) => {
     }
   }
 
-  const getEmission = async (data) => {
+  const getEmission = async (data: TravelSpendFormValues) => {
     const { nokAmount } = data
     const factor = TRAVEL_SPEND_FACTORS[props.name] || 0
     const emission = factor * Number(nokAmount)
@@ -105,7 +106,7 @@ export const TravelSpend: FC<ExpenseFormProps> = (props: ExpenseFormProps) => {
     }
   }
 
-  const onSubmit = async (data) => {
+  const onSubmit = async (data: TravelSpendFormValues) => {
     const {
       date,
       tripId,
@@ -124,12 +125,12 @@ export const TravelSpend: FC<ExpenseFormProps> = (props: ExpenseFormProps) => {
     const emission = await getEmission(data)
 
     const dataWithReceipt = {
-      date,
+      date: date instanceof Date ? date.toISOString() : date,
       tripId: Number(tripId),
       amount,
       currency,
       nokAmount,
-      exchangeRate,
+      exchangeRate: Number(exchangeRate),
       categoryId: props.categoryId,
       fuelAmountLiters: 0.0,
       fuelType: '',
@@ -146,16 +147,16 @@ export const TravelSpend: FC<ExpenseFormProps> = (props: ExpenseFormProps) => {
   }
 
   useEffect(() => {
-    async function fetchExchangeRate() {
+    async function fetchExchangeRate(currency: string) {
       const exchangeRate = await getCurrencyConversionRate(
-        props.expense?.currency,
+        currency,
         selectedDate
       )
       formMethods.setValue('exchangeRate', exchangeRate)
       setExchangeRate(exchangeRate)
     }
     if (props.expense?.currency) {
-      fetchExchangeRate()
+      fetchExchangeRate(props.expense?.currency)
     } else {
       // ponytail: no expense = new form, defaults to NOK which is 1:1 to NOK
       formMethods.setValue('exchangeRate', 1)
@@ -242,36 +243,11 @@ export const TravelSpend: FC<ExpenseFormProps> = (props: ExpenseFormProps) => {
           <FieldError name="currency" className="rw-field-error" />
         </div>
 
-        <div>
-          <Label
-            name="exchangeRate"
-            className="rw-label"
-            errorClassName="rw-label rw-label-error"
-          >
-            Exchange rate
-          </Label>
-          <TextField
-            name="exchangeRate"
-            defaultValue={props.expense?.exchangeRate}
-            validation={{ valueAsNumber: true }}
-            onChange={(event) => {
-              const newExchangeRate = event.target.value
-                .replace(/,/g, '.')
-                .replace(/[^0-9.]/g, '')
-              setExchangeRate(Number(newExchangeRate))
-              formMethods.setValue('exchangeRate', newExchangeRate)
-
-              const amount = formMethods.getValues('amount')
-              if (amount) {
-                const nokAmount = amount * Number(newExchangeRate)
-                formMethods.setValue('nokAmount', nokAmount)
-              }
-            }}
-            className="rw-input"
-            errorClassName="rw-input rw-input-error"
-          />
-          <FieldError name="exchangeRate" className="rw-field-error" />
-        </div>
+        <ExchangeRateField
+          formMethods={formMethods}
+          defaultValue={props.expense?.exchangeRate}
+          onRateChange={setExchangeRate}
+        />
 
         <div>
           <Label

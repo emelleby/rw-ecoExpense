@@ -37,7 +37,7 @@ type FormExpense = NonNullable<EditExpenseById['expense']> & {
 interface ExpenseFormProps {
   onSave: (data: CreateExpenseInput, id?: number) => void
   expense?: FormExpense
-  error: RWGqlError
+  error?: RWGqlError
   loading: boolean
   trips: { id: number; name: string }[]
   categories: {
@@ -81,7 +81,7 @@ const Fields = ({ type, ...props }: { type: string } & ExpenseFormProps) => {
         <TravelSpend categoryId={category.id} name={category.name} {...props} />
       )
     default:
-      return <Accommodation trips={props.trips} {...props} />
+      return <Accommodation {...props} />
   }
 }
 

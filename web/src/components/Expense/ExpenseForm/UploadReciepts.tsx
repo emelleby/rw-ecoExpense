@@ -44,7 +44,7 @@ interface UploadRecieptsProps {
   receiptUrl: string
   fileName: string
   fileType: string
-  id: number
+  id?: number | undefined
   setReceiptUrl: (url: string) => void
   setFileName: (fileName: string) => void
   setFileType: (fileType: string) => void

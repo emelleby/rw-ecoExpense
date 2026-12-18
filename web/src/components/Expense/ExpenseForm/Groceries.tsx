@@ -5,7 +5,6 @@ import type { EditExpenseById, CreateExpenseInput } from 'types/graphql'
 import {
   Controller,
   FieldError,
-  NumberField,
   Form,
   Label,
   RWGqlError,
@@ -30,6 +29,7 @@ import {
   decimalField,
   parseDecimal,
 } from './constants'
+import { ExchangeRateField } from './ExchangeRateField'
 import type { BaseExpenseFormValues } from './formValues'
 import SaveButton from './SaveButton'
 import { getCurrencyConversionRate } from './service'
@@ -41,7 +41,7 @@ interface ExpenseFormProps {
   onSave: (data: CreateExpenseInput, id?: number) => void // Accept CreateExpenseInput directly
   expense?: FormExpense
   trips: { id: number; name: string }[]
-  error: RWGqlError
+  error?: RWGqlError
   loading?: boolean
 }
 
@@ -102,14 +102,15 @@ export const Groceries: FC<ExpenseFormProps> = (props: ExpenseFormProps) => {
         }
       }
     } catch (error) {
+      const message = error instanceof Error ? error.message : 'Unknown error'
       formMethods.setError('exchangeRate', {
         type: 'manual',
-        message: `Failed to fetch exchange rate: ${error.message}. Please enter manually.`,
+        message: `Failed to fetch exchange rate: ${message}. Please enter manually.`,
       })
     }
   }
 
-  const getEmission = async (data) => {
+  const getEmission = async (data: GroceriesFormValues) => {
     const { nokAmount, bucketFactor } = data
 
     const emission = Number(bucketFactor) * (nokAmount / 1000)
@@ -121,7 +122,7 @@ export const Groceries: FC<ExpenseFormProps> = (props: ExpenseFormProps) => {
     }
   }
 
-  const onSubmit = async (data) => {
+  const onSubmit = async (data: GroceriesFormValues) => {
     // Construct the receipt object
     //console.log('Receipt data submitted:', { receiptUrl, fileName, fileType }
 
@@ -147,12 +148,12 @@ export const Groceries: FC<ExpenseFormProps> = (props: ExpenseFormProps) => {
     const emission = await getEmission(data)
 
     const dataWithReceipt = {
-      date,
+      date: date instanceof Date ? date.toISOString() : date,
       tripId: Number(tripId),
       amount,
       currency,
       nokAmount,
-      exchangeRate,
+      exchangeRate: Number(exchangeRate),
       categoryId: 5,
       fuelAmountLiters: 0.0,
       fuelType: '',
@@ -307,45 +308,11 @@ export const Groceries: FC<ExpenseFormProps> = (props: ExpenseFormProps) => {
           <FieldError name="currency" className="rw-field-error" />
         </div>
 
-        <div>
-          <Label
-            name="exchangeRate"
-            className="rw-label"
-            errorClassName="rw-label rw-label-error"
-          >
-            Exchange rate
-          </Label>
-          <NumberField
-            name="exchangeRate"
-            placeholder="0"
-            defaultValue={props.expense?.exchangeRate || undefined}
-            className="rw-input"
-            step="0.0001"
-            onChange={(e) => {
-              const value = Number(e.target.value)
-              setExchangeRate(value)
-              formMethods.setValue('exchangeRate', value)
-              formMethods.clearErrors('exchangeRate')
-
-              const amount = formMethods.getValues('amount')
-              if (amount) {
-                const nokAmount = amount * value
-                formMethods.setValue(
-                  'nokAmount',
-                  parseFloat(nokAmount.toFixed(2))
-                )
-              }
-            }}
-            errorClassName="rw-input rw-input-error"
-            validation={{
-              valueAsNumber: true,
-              required: true,
-              validate: (value) =>
-                value > 0 || 'Exchange rate must be greater than 0',
-            }}
-          />
-          <FieldError name="exchangeRate" className="rw-field-error" />
-        </div>
+        <ExchangeRateField
+          formMethods={formMethods}
+          defaultValue={props.expense?.exchangeRate || undefined}
+          onRateChange={setExchangeRate}
+        />
 
         <div>
           <Label

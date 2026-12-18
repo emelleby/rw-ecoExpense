@@ -48,7 +48,7 @@ describe('ExpenseForm travel categories', () => {
   it('groups the new travel categories under a "Travel" optgroup', async () => {
     render(<ExpenseForm {...defaultProps} />)
 
-    await userEvent.click(screen.getByText('Accommodation').closest('button'))
+    await userEvent.click(screen.getByText('Accommodation').closest('button')!)
 
     expect(screen.getByText('Travel')).toBeInTheDocument()
     for (const name of [
@@ -66,7 +66,7 @@ describe('ExpenseForm travel categories', () => {
   it('renders a distance field for Bus (distance-based emissions)', async () => {
     render(<ExpenseForm {...defaultProps} />)
 
-    await userEvent.click(screen.getByText('Accommodation').closest('button'))
+    await userEvent.click(screen.getByText('Accommodation').closest('button')!)
     await userEvent.click(screen.getByText('Bus'))
 
     expect(await screen.findByText('Distance')).toBeInTheDocument()
@@ -75,7 +75,7 @@ describe('ExpenseForm travel categories', () => {
   it('renders no distance field for Road toll (spend-based emissions)', async () => {
     render(<ExpenseForm {...defaultProps} />)
 
-    await userEvent.click(screen.getByText('Accommodation').closest('button'))
+    await userEvent.click(screen.getByText('Accommodation').closest('button')!)
     await userEvent.click(screen.getByText('Road toll'))
 
     expect(await screen.findByText('Amount')).toBeInTheDocument()
