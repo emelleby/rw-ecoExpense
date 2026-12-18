@@ -15,8 +15,8 @@ import {
   RWGqlError,
   TextField,
   useForm,
-} from '@redwoodjs/forms'
-import { TypedDocumentNode, useQuery } from '@redwoodjs/web'
+} from '@cedarjs/forms'
+import { TypedDocumentNode, useQuery } from '@cedarjs/web'
 
 import DatetimeLocalField from 'src/components/Custom/DatePicker'
 import { Combobox } from 'src/components/ui/combobox'
@@ -32,6 +32,7 @@ import { Loading } from '../EditExpenseCell'
 
 import { CommonFields } from './CommonFields'
 import { CURRENCIES_OF_COUTRIES, decimalField, parseDecimal } from './constants'
+import { ExchangeRateField } from './ExchangeRateField'
 import type { BaseExpenseFormValues } from './formValues'
 import SaveButton from './SaveButton'
 import { getCurrencyConversionRate } from './service'
@@ -43,7 +44,7 @@ interface ExpenseFormProps {
   onSave: (data: CreateExpenseInput, id?: number) => void // Accept CreateExpenseInput directly
   expense?: FormExpense
   trips: { id: number; name: string }[]
-  error: RWGqlError
+  error?: RWGqlError
   loading?: boolean
 }
 
@@ -63,6 +64,7 @@ interface MiscellaneousFormValues extends BaseExpenseFormValues {
   purchaceType: string
   economy: string
   sectorId: number
+  projectId?: number
 }
 
 export const Miscellaneous: FC<ExpenseFormProps> = (
@@ -126,14 +128,14 @@ export const Miscellaneous: FC<ExpenseFormProps> = (
     }
   }
 
-  const getSectorFactor = (sectorId: string): number => {
+  const getSectorFactor = (sectorId: number | string): number => {
     const sector = Sectors?.sectors.find(
       (sector) => sector.id === Number(sectorId)
     )
     return sector?.factor || 0
   }
 
-  const getEmission = async (data) => {
+  const getEmission = async (data: MiscellaneousFormValues) => {
     const { amount, currency, nokAmount, sectorId } = data
 
     if (currency === 'EUR') {
@@ -158,7 +160,7 @@ export const Miscellaneous: FC<ExpenseFormProps> = (
     }
   }
 
-  const onSubmit = async (data) => {
+  const onSubmit = async (data: MiscellaneousFormValues) => {
     // Construct the receipt object
     //console.log('Receipt data submitted:', { receiptUrl, fileName, fileType }
 
@@ -185,13 +187,13 @@ export const Miscellaneous: FC<ExpenseFormProps> = (
     const emission = await getEmission(data)
 
     const dataWithReceipt = {
-      date,
+      date: date instanceof Date ? date.toISOString() : date,
       projectId,
       tripId,
       amount,
       currency,
       nokAmount,
-      exchangeRate,
+      exchangeRate: Number(exchangeRate),
       categoryId: 6,
       fuelAmountLiters: 0.0,
       fuelType: '',
@@ -213,16 +215,16 @@ export const Miscellaneous: FC<ExpenseFormProps> = (
   }
 
   useEffect(() => {
-    async function fetchExchangeRate() {
+    async function fetchExchangeRate(currency: string) {
       const exchangeRate = await getCurrencyConversionRate(
-        props.expense?.currency,
+        currency,
         selectedDate
       )
       formMethods.setValue('exchangeRate', exchangeRate)
       setExchangeRate(exchangeRate)
     }
     if (props.expense?.currency) {
-      fetchExchangeRate()
+      fetchExchangeRate(props.expense?.currency)
     } else {
       // ponytail: no expense = new form, defaults to NOK which is 1:1 to NOK
       formMethods.setValue('exchangeRate', 1)
@@ -245,7 +247,7 @@ export const Miscellaneous: FC<ExpenseFormProps> = (
 
           <Controller
             name="sectorId"
-            defaultValue={Sectors.sectors[0].id}
+            defaultValue={Sectors?.sectors[0]?.id}
             rules={{ required: true }}
             render={({ field }) => (
               <Select
@@ -254,13 +256,13 @@ export const Miscellaneous: FC<ExpenseFormProps> = (
                   // formMethods.setValue('economy', VEHICLE_ECONOMY[value])
                 }}
                 value={field.value?.toString()}
-                defaultValue={Sectors.sectors[0].id.toString()}
+                defaultValue={Sectors?.sectors[0]?.id.toString()}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="Select fuel type ..." />
                 </SelectTrigger>
                 <SelectContent>
-                  {Sectors.sectors.map((sector) => (
+                  {Sectors?.sectors.map((sector) => (
                     <SelectItem key={sector.id} value={sector.id.toString()}>
                       {sector.name}
                     </SelectItem>
@@ -371,39 +373,11 @@ export const Miscellaneous: FC<ExpenseFormProps> = (
           <FieldError name="currency" className="rw-field-error" />
         </div>
 
-        <div>
-          <Label
-            name="exchangeRate"
-            className="rw-label"
-            errorClassName="rw-label rw-label-error"
-          >
-            Exchange rate
-          </Label>
-          <TextField
-            name="exchangeRate"
-            defaultValue={props.expense?.exchangeRate}
-            validation={{
-              valueAsNumber: true,
-            }}
-            onChange={(event) => {
-              const newExchangeRate = event.target.value
-                .replace(/,/g, '.')
-                .replace(/[^0-9.]/g, '')
-              // if (isNaN(newExchangeRate)) return
-              setExchangeRate(Number(newExchangeRate))
-              formMethods.setValue('exchangeRate', newExchangeRate)
-
-              const amount = formMethods.getValues('amount')
-              if (amount) {
-                const nokAmount = amount * Number(newExchangeRate)
-                formMethods.setValue('nokAmount', nokAmount)
-              }
-            }}
-            className="rw-input"
-            errorClassName="rw-input rw-input-error"
-          />
-          <FieldError name="exchangeRate" className="rw-field-error" />
-        </div>
+        <ExchangeRateField
+          formMethods={formMethods}
+          defaultValue={props.expense?.exchangeRate}
+          onRateChange={setExchangeRate}
+        />
 
         <div>
           <Label

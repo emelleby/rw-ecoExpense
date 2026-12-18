@@ -1,6 +1,6 @@
 // The only way to create a superuser. See docs/auth-hardening-plan.md §6 (1.3).
 //
-//   yarn rw exec makeSuperuser --email someone@example.com
+//   yarn cedar exec makeSuperuser --email someone@example.com
 import { db } from 'api/src/lib/db'
 import { OLDEST_FIRST } from 'api/src/lib/memberships'
 

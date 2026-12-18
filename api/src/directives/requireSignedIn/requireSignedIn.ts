@@ -1,10 +1,10 @@
 import gql from 'graphql-tag'
 
-import type { ValidatorDirectiveFunc } from '@redwoodjs/graphql-server'
+import type { ValidatorDirectiveFunc } from '@cedarjs/graphql-server'
 import {
   AuthenticationError,
   createValidatorDirective,
-} from '@redwoodjs/graphql-server'
+} from '@cedarjs/graphql-server'
 
 import { isAuthenticated } from 'src/lib/auth'
 

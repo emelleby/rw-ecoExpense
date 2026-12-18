@@ -1,7 +1,7 @@
 // Type definitions for extending RedwoodJS Route component
-import '@redwoodjs/router'
+import '@cedarjs/router'
 
-declare module '@redwoodjs/router' {
+declare module '@cedarjs/router' {
   interface RouteProps {
     title?: string
   }

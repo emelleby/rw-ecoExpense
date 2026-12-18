@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@redwoodjs/testing/web'
+import { render, screen, waitFor } from '@cedarjs/testing/web'
 
 import { Loading, Empty, Failure, Success } from './TasksCell'
 import { standard } from './TasksCell.mock'

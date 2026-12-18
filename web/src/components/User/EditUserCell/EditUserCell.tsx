@@ -1,11 +1,11 @@
 import type { EditUserById, EditUserByIdVariables } from 'types/graphql'
 
-import { navigate, routes } from '@redwoodjs/router'
+import { navigate, routes } from '@cedarjs/router'
 import type {
   CellSuccessProps,
   CellFailureProps,
   TypedDocumentNode,
-} from '@redwoodjs/web'
+} from '@cedarjs/web'
 
 import { useAuth } from 'src/auth'
 import PageLoading from 'src/components/ui/PageLoading'

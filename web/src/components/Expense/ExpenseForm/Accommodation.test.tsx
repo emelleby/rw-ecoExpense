@@ -1,6 +1,6 @@
 import userEvent from '@testing-library/user-event'
 
-import { render, screen, waitFor } from '@redwoodjs/testing/web'
+import { render, screen, waitFor } from '@cedarjs/testing/web'
 
 import { Accommodation } from './Accommodation'
 

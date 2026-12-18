@@ -1,4 +1,4 @@
-import { mockRedwoodDirective, getDirectiveName } from '@redwoodjs/testing/api'
+import { mockRedwoodDirective, getDirectiveName } from '@cedarjs/testing/api'
 
 import type { CurrentUser } from 'src/lib/auth'
 

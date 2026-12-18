@@ -9,7 +9,7 @@ jest.mock('src/lib/storage', () => ({
   bucketName: 'ecoexpense-receipts',
 }))
 
-import { ForbiddenError, SyntaxError } from '@redwoodjs/graphql-server'
+import { ForbiddenError, SyntaxError } from '@cedarjs/graphql-server'
 
 import type { CurrentUser } from 'src/lib/auth'
 import { db } from 'src/lib/db'

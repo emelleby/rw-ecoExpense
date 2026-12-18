@@ -1,8 +1,8 @@
 import { UserButton } from '@clerk/clerk-react'
 import { Moon, Sun } from 'lucide-react'
 
-import { Link, routes } from '@redwoodjs/router'
-import { Toaster } from '@redwoodjs/web/toast'
+import { Link, routes } from '@cedarjs/router'
+import { Toaster } from '@cedarjs/web/toast'
 
 import { Button } from '@/components/ui/Button'
 import { useTheme } from '@/hooks/useTheme'

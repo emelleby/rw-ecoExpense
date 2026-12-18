@@ -3,7 +3,39 @@
 Researched 2026-12-07/08 against primary sources: the npm registry (versions,
 `engines`, peer dependencies), `cedarjs/cedar` release notes and source,
 cedarjs.com docs, and the Redwood release notes. Section 3 was measured on this
-machine (Node 24.1.0). Nothing in section 4 has been executed yet.
+machine (Node 24.1.0).
+
+**Status 2026-12-15:** phases 0 to 2 are done on branch
+`claude/project-thread-lf20sf` (Cedar 2.8.1, Node 24, Prisma 6.19, Clerk
+React 5, Storybook 8.6). Baseline then: type-check 0 errors, lint 7 errors and
+5 warnings, 113 web tests and 325 api tests passing; all unchanged after phase
+2. Prisma 6.19 refuses `db push --force-reset` (run by `cedar test api`) from
+AI agents unless `PRISMA_USER_CONSENT_FOR_DANGEROUS_AI_ACTION` carries the
+user's consent. Phase 3 (Cedar 3.1.1, Prisma 7.5 with `@prisma/adapter-pg`)
+followed on 2026-12-15 with the same results; besides the codemod it needed
+`export * from 'api/db/generated/prisma/client.mts'` in `api/src/lib/db.ts`
+and `"module": "node20"` in the api and scripts tsconfigs, as in the Cedar
+template. On Netlify the functions then failed with `ERR_REQUIRE_ESM` (the
+runtime's Node is too old to `require()` the `.mts` client, and
+`AWS_LAMBDA_JS_RUNTIME` did not change that); `netlify.toml` now bundles
+functions with esbuild (`external_node_modules = ["@cedarjs/api"]`). Phase 4
+(Cedar 4.2.0, Vite 7.3, `cedar.toml`, `.cedar/`, shadcn CLI 2.10 instead of
+`rw-shad`, `web/components.json`) followed the same day with unchanged gates.
+Phase 5 (Cedar 5.0.8: `web/index.html`, mount id `cedar-app`) followed with
+unchanged gates. Phase 6 (Cedar 6.0.2: flat `eslint.config.mjs`, `CedarProvider`,
+`CedarApolloProvider` from `@cedarjs/web/apollo/CedarApolloProvider`) made
+`@cedarjs/api` an ES module, so the Netlify esbuild bundle now includes it too
+(`included_files` ships its `package.json` and `dist/index.js` for its
+self-lookup). Phase 7 is Cedar 7.2.1 only: correction to section 2.3, v7 does
+not require React 19 (`@cedarjs/web` 7.2.1 peers `react` 18.3.1 and the v7
+guide lists React 19 under v8), so React 19 moves to the v8 work. Phase 8
+(cleanup): `yarn rw`/`yarn redwood` became `yarn cedar` in agent docs, docs,
+scripts and `.vscode/launch.json`; `.claude/settings.json` allows the `yarn
+cedar` commands; Netlify builds with `yarn cedar deploy netlify`; the inline
+`wrap` closures in `Routes.tsx` are typed with `WrapperProps`. Kept on purpose:
+`[dev] framework = "redwoodjs"` (Cedar's own Netlify template still writes it),
+`REDWOOD_SEED_ARGS` (only our seed script reads it), and the historical
+`scripts/prd.txt` and `tasks/`.
 
 ## 1. Summary
 

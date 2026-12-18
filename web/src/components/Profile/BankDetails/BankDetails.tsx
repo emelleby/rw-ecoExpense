@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
-import { useMutation } from '@redwoodjs/web'
-import { toast } from '@redwoodjs/web/toast'
+import { useMutation } from '@cedarjs/web'
+import { toast } from '@cedarjs/web/toast'
 
 import { Button } from 'src/components/ui/Button'
 import { Input } from 'src/components/ui/Input'

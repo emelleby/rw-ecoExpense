@@ -1,15 +1,31 @@
 [build]
-  command = "yarn rw deploy netlify"
+  command = "yarn cedar deploy netlify"
   publish = "web/dist"
   functions = "api/dist/functions"
 
   [build.environment]
-    NODE_VERSION = "20"
+    NODE_VERSION = "24"
     # These three GCP values are identifiers, not credentials (the private key
     # is the real secret and is still scanned). Their values legitimately
     # appear in docs, tests, and package.json scripts, which would otherwise
     # fail the build's secrets scanning.
     SECRETS_SCAN_OMIT_KEYS = "GOOGLE_CLOUD_PROJECT_ID,GOOGLE_CLOUD_BUCKET_NAME,GOOGLE_CLOUD_CLIENT_EMAIL"
+
+[functions]
+  # Bundle each function with esbuild. The Prisma 7 client is generated as
+  # TypeScript ES modules (api/db/generated/prisma/*.mts) that api/dist/lib/db.js
+  # require()s. The default bundler ships those files as-is, which only loads on
+  # Node 22.18+ (require(esm) and type stripping); esbuild compiles them into the
+  # CommonJS function bundle, so the functions work on any Lambda Node runtime.
+  node_bundler = "esbuild"
+  # Everything is bundled, @cedarjs/api included: since Cedar 6 it is an ES
+  # module, which the runtime cannot require() either. It also finds its own
+  # package.json with require.resolve at load time, so those two files ship
+  # next to the bundle.
+  included_files = [
+    "node_modules/@cedarjs/api/package.json",
+    "node_modules/@cedarjs/api/dist/index.js",
+  ]
 
 [[redirects]]
   from = "/*"
@@ -25,7 +41,7 @@
 # - `netlify link` https://docs.netlify.com/cli/get-started/#link-and-unlink-sites
 [dev]
   framework = "redwoodjs"
-  # Make sure `targetPort` matches `web.port` in the `redwood.toml`:
+  # Make sure `targetPort` matches `web.port` in the `cedar.toml`:
   targetPort = 8910
   # Point your browser to this port to access your app:
   port = 8888

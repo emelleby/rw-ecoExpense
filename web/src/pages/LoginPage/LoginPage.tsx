@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 
 import { SignInButton, SignedIn, SignedOut, useUser } from '@clerk/clerk-react'
 
-import { Redirect, routes } from '@redwoodjs/router'
-import { Metadata } from '@redwoodjs/web'
+import { Redirect, routes } from '@cedarjs/router'
+import { Metadata } from '@cedarjs/web'
 
 import { useAuth } from 'src/auth'
 
@@ -77,13 +77,13 @@ const LoginPage = () => {
             Welcome to EcoExpense
           </h1>
           <div className="mt-4 flex flex-row items-center justify-center gap-4">
-            <SignInButton mode="modal" afterSignInUrl={routes.homey()}>
+            <SignInButton mode="modal" fallbackRedirectUrl={routes.homey()}>
               <Button>Sign in</Button>
             </SignInButton>
             <Button
               onClick={(e) => {
                 e.preventDefault()
-                signUp({ afterSignUpUrl: routes.onboarding() })
+                signUp({ fallbackRedirectUrl: routes.onboarding() })
               }}
             >
               sign up

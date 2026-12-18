@@ -6,12 +6,12 @@ import {
   render,
   screen,
   waitFor,
-} from '@redwoodjs/testing/web'
-import { toast } from '@redwoodjs/web/toast'
+} from '@cedarjs/testing/web'
+import { toast } from '@cedarjs/web/toast'
 
 import UploadReciepts from './UploadReciepts'
 
-jest.mock('@redwoodjs/web/toast', () => {
+jest.mock('@cedarjs/web/toast', () => {
   return {
     toast: { success: jest.fn(), error: jest.fn() },
     Toaster: () => null,
@@ -89,7 +89,7 @@ describe('UploadReciepts', () => {
       ([, init]) => init?.method === 'PUT'
     ) as unknown as [string, RequestInit]
     expect(putCall[0]).toEqual('https://signed.url/put')
-    expect(putCall[1].headers['Content-Type']).toEqual('image/png')
+    expect(putCall[1].headers).toEqual({ 'Content-Type': 'image/png' })
     expect(putCall[1].body).toEqual(file)
 
     global.fetch = realFetch

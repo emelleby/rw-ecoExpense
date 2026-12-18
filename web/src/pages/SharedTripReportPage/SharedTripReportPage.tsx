@@ -1,4 +1,4 @@
-import { Metadata } from '@redwoodjs/web'
+import { Metadata } from '@cedarjs/web'
 
 import SharedTripReportCell from 'src/components/SharedTripReportCell'
 import { useReportPrintTheme } from 'src/hooks/useReportPrintTheme'

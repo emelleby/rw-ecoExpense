@@ -3,7 +3,7 @@ import React, { FC } from 'react'
 import { AlertCircle } from 'lucide-react'
 import { CreateExpenseInput, EditExpenseById } from 'types/graphql'
 
-import { RWGqlError } from '@redwoodjs/forms'
+import { RWGqlError } from '@cedarjs/forms'
 
 import {
   Tabs,
@@ -23,7 +23,7 @@ interface ExpenseFormProps {
   onSave: (data: CreateExpenseInput, id?: number) => void // Accept CreateExpenseInput directly
   expense?: FormExpense
   trips: { id: number; name: string }[]
-  error: RWGqlError
+  error?: RWGqlError
   loading?: boolean
 }
 

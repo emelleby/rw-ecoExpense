@@ -8,8 +8,8 @@ import {
   DeleteReceiptMutationVariables,
 } from 'types/graphql'
 
-import { TypedDocumentNode, useMutation } from '@redwoodjs/web'
-import { toast } from '@redwoodjs/web/toast'
+import { TypedDocumentNode, useMutation } from '@cedarjs/web'
+import { toast } from '@cedarjs/web/toast'
 
 import ReceiptPreview from 'src/components/ReceiptPreview/ReceiptPreview'
 import { Button } from 'src/components/ui/Button'
@@ -44,7 +44,7 @@ interface UploadRecieptsProps {
   receiptUrl: string
   fileName: string
   fileType: string
-  id: number
+  id?: number | undefined
   setReceiptUrl: (url: string) => void
   setFileName: (fileName: string) => void
   setFileType: (fileType: string) => void

@@ -1,4 +1,11 @@
-// Accept both "12.5" and "12,5" as decimal input
+/**
+ * Accept both "12.5" and "12,5" as decimal input.
+ * Use as `setValueAs` (via `decimalField`) and never `setValue()` the parsed
+ * number back from an onChange: that rewrites the input text and eats the
+ * separator while the user is still typing.
+ * @param {unknown} value
+ * @returns {number | null}
+ */
 export const parseDecimal = (value) => {
   const normalized = String(value ?? '')
     .trim()
@@ -206,6 +213,7 @@ export const CURRENCIES_OF_COUTRIES = [
   { label: 'Vietnamese Dong', value: 'VND' },
 ]
 
+/** @type {Record<string, number>} */
 export const COUNTRY_EMISSIONS = {
   Argentina: 15.3,
   Australia: 35,
@@ -509,6 +517,7 @@ export const AIRLINES = [
   { label: 'ZH', value: 'ZH' },
 ]
 
+/** @type {Record<string, { name: string, unit: string, scope1: number, scope2?: number, scope3: number, kwh: number }>} */
 export const FUEL_FACTORS_DATA = {
   Butane: {
     name: 'Butane',
@@ -745,6 +754,7 @@ export const BUCKET_TYPES = [
 // ponytail: placeholder CO2e factors, not sourced — replace with real figures per mode.
 // kg CO2e per NOK spent. Nonzero for both: a toll funds road infrastructure build/maintenance,
 // and a rental car carries embodied manufacturing emissions on top of the fuel it burns.
+/** @type {Record<string, number>} */
 export const TRAVEL_SPEND_FACTORS = {
   'Road toll': 0.015,
   'Rental car': 0.05,
@@ -753,6 +763,7 @@ export const TRAVEL_SPEND_FACTORS = {
 
 // ponytail: placeholder CO2e factors, not sourced — replace with real figures per mode.
 // kg CO2e per km travelled.
+/** @type {Record<string, number>} */
 export const TRAVEL_DISTANCE_FACTORS = {
   Bus: 0.09,
   Train: 0.025,

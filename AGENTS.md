@@ -4,11 +4,11 @@ This file provides guidance to coding agents when working with code in this repo
 
 ## Project Overview
 
-**EcoExpense**: A RedwoodJS-based web application for tracking expenses and their associated emissions. Uses PostgreSQL for data storage, Clerk for authentication, and Tailwind CSS for styling.
+**EcoExpense**: A CedarJS-based (formerly RedwoodJS) web application for tracking expenses and their associated emissions. Uses PostgreSQL for data storage, Clerk for authentication, and Tailwind CSS for styling.
 
 ## Architecture
 
-- **RedwoodJS full-stack framework** with GraphQL API
+- **CedarJS full-stack framework** (the maintained fork of RedwoodJS) with GraphQL API
 - **PostgreSQL database** with Prisma ORM
 - **Clerk authentication** (Clerk React + Clerk API)
 - **Frontend**: React + Vite with TypeScript
@@ -24,9 +24,9 @@ This file provides guidance to coding agents when working with code in this repo
   - `/src/graphql/` - GraphQL schema definitions (SDL)
 - `/web` - React frontend
   - `/src/components/` - Reusable React components
-  - `/src/pages/` - Page components (Redwood's routing)
+  - `/src/pages/` - Page components (Cedar's routing)
   - `/src/layouts/` - Layout components
-  - `/ui/` - shadcn/ui components
+  - `/ui/` - shadcn/ui components (add more from `web/` with `npx shadcn@2.10.0 add <component>`; config in `web/components.json`)
 
 ## Key Models
 
@@ -46,50 +46,50 @@ This file provides guidance to coding agents when working with code in this repo
 yarn install
 
 # Setup database
-yarn rw prisma migrate dev
-yarn rw exec seed  # Seed database with sample data
+yarn cedar prisma migrate dev
+yarn cedar exec seed  # Seed database with sample data
 ```
 
 **Development:**
 ```bash
 # Start both API and web
-yarn rw dev
+yarn cedar dev
 
 # Start services individually
-yarn rw dev --forward=\"--api\"
-yarn rw dev --forward=\"--web\"
+yarn cedar dev --forward=\"--api\"
+yarn cedar dev --forward=\"--web\"
 
 # Database management
-yarn rw prisma generate          # Generate Prisma client
-yarn rw prisma studio           # Database GUI
-yarn rw prisma migrate dev      # Create and apply migrations
+yarn cedar prisma generate          # Generate Prisma client
+yarn cedar prisma studio           # Database GUI
+yarn cedar prisma migrate dev      # Create and apply migrations
 ```
 
 **Testing:**
 ```bash
 # Run all tests
-yarn rw test
+yarn cedar test
 
 # Run specific test types
-yarn rw test api                # API tests only
-yarn rw test web                # Web tests only
+yarn cedar test api                # API tests only
+yarn cedar test web                # Web tests only
 
 # Run specific test files
-yarn rw test --testPathPattern="expenses"
+yarn cedar test --testPathPattern="expenses"
 ```
 
 **Production/Deployment:**
 ```bash
 # Build for production
-yarn rw build
+yarn cedar build
 
 # Deploy to Netlify (configured via netlify.toml)
-yarn rw deploy netlify
+yarn cedar deploy netlify
 ```
 
 ## Environment Variables
 
-Required variables (see redwood.toml):
+Required variables (see cedar.toml):
 - `DATABASE_URL` - PostgreSQL connection string
 - `CLERK_PUBLISHABLE_KEY` - Clerk authentication key
 - `CLERK_SECRET_KEY` - Clerk server-side key
@@ -100,10 +100,10 @@ Required variables (see redwood.toml):
 
 **Adding new database models:**
 1. Add to `/api/db/schema.prisma`
-2. Run `yarn rw prisma migrate dev --name <migration_name>`
+2. Run `yarn cedar prisma migrate dev --name <migration_name>`
 3. Create GraphQL SDL in `/api/src/graphql/`
 4. Create corresponding service in `/api/src/services/`
-5. Scaffold web components if needed: `yarn rw g sdl <model_name>`
+5. Scaffold web components if needed: `yarn cedar g sdl <model_name>`
 
 **Accessing authentication:**
 - Web side: `import { useAuth } from 'src/auth'`

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 
+import { zipSync } from 'fflate'
 import {
   Calendar,
   Globe,
@@ -14,9 +15,13 @@ import {
   CreditCard,
   Landmark,
   Mail,
+  Download,
 } from 'lucide-react'
 
+import { toast } from '@cedarjs/web/toast'
+
 import ReceiptPreview from 'src/components/ReceiptPreview/ReceiptPreview'
+import { Button } from 'src/components/ui/Button'
 import {
   Card,
   CardContent,
@@ -90,6 +95,45 @@ const TripReport = ({ trip }: TripReportProps) => {
     url: string
     merchant?: string
   } | null>(null)
+
+  const receiptExpenses = trip.expenses.filter((e) => e.receipt?.url)
+  const [zipping, setZipping] = useState(false)
+
+  // Fetched client-side: the bucket is public-read with GET CORS
+  // (infra/gcs-cors.json). ponytail: buffers all receipts in memory,
+  // move to a server-side stream if trips get hundreds of receipts.
+  const downloadReceipts = async () => {
+    setZipping(true)
+    try {
+      const files: Record<string, Uint8Array> = {}
+      await Promise.all(
+        receiptExpenses.map(async (expense, i) => {
+          const url = expense.receipt!.url
+          const res = await fetch(url)
+          if (!res.ok) throw new Error(`HTTP ${res.status}`)
+          const ext = url.split('?')[0].split('.').pop() || 'bin'
+          const merchant = (expense.merchant || 'receipt')
+            .replace(/[^\w-]+/g, '_')
+            .slice(0, 40)
+          const name = `${String(i + 1).padStart(2, '0')}_${expense.date.slice(0, 10)}_${merchant}.${ext}`
+          files[name] = new Uint8Array(await res.arrayBuffer())
+        })
+      )
+      // Receipts are already compressed images/PDFs
+      const blob = new Blob([zipSync(files, { level: 0 })], {
+        type: 'application/zip',
+      })
+      const a = document.createElement('a')
+      a.href = URL.createObjectURL(blob)
+      a.download = `${trip.name.replace(/[^\w-]+/g, '_')}_receipts.zip`
+      a.click()
+      URL.revokeObjectURL(a.href)
+    } catch (error) {
+      toast.error(`Could not download receipts: ${(error as Error).message}`)
+    } finally {
+      setZipping(false)
+    }
+  }
 
   // Calculate total expenses
   const totalExpenses = trip.expenses.reduce(
@@ -347,6 +391,20 @@ const TripReport = ({ trip }: TripReportProps) => {
               <p className="text-base text-slate-600">
                 {formatCurrency(totalSecondary)} {trip.secondaryCurrency}
               </p>
+            )}
+            {receiptExpenses.length > 0 && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="mt-3 print:hidden"
+                disabled={zipping}
+                onClick={downloadReceipts}
+              >
+                <Download />
+                {zipping
+                  ? 'Preparing…'
+                  : `Download receipts (${receiptExpenses.length})`}
+              </Button>
             )}
           </div>
         </CardContent>

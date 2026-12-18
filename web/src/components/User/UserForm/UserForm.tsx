@@ -1,7 +1,7 @@
 import { Loader2 } from 'lucide-react'
 import type { EditUserById } from 'types/graphql'
 
-import { Form, Label, SelectField, Submit } from '@redwoodjs/forms'
+import { Form, Label, SelectField, Submit } from '@cedarjs/forms'
 
 import type { MemberRole } from 'src/hooks/useMembershipActions'
 

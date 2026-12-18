@@ -1,6 +1,6 @@
-import { Link, routes } from '@redwoodjs/router'
-import { TypedDocumentNode, useMutation } from '@redwoodjs/web'
-import { toast } from '@redwoodjs/web/toast'
+import { Link, routes } from '@cedarjs/router'
+import { TypedDocumentNode, useMutation } from '@cedarjs/web'
+import { toast } from '@cedarjs/web/toast'
 
 import { QUERY } from 'src/components/Trip/TripCell/TripCell'
 import { Button } from 'src/components/ui/Button'

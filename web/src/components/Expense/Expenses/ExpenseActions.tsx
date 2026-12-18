@@ -3,9 +3,9 @@ import { useState } from 'react'
 import { MoreHorizontal } from 'lucide-react'
 import type { DeleteExpenseMutationVariables } from 'types/graphql'
 
-import { navigate, routes } from '@redwoodjs/router'
-import { useMutation } from '@redwoodjs/web'
-import { toast } from '@redwoodjs/web/toast'
+import { navigate, routes } from '@cedarjs/router'
+import { useMutation } from '@cedarjs/web'
+import { toast } from '@cedarjs/web/toast'
 
 import { QUERY } from 'src/components/Expense/ExpensesCell'
 import { Button } from 'src/components/ui/Button'

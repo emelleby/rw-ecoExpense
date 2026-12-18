@@ -1,6 +1,6 @@
-// import { Link, routes } from '@redwoodjs/router'
+// import { Link, routes } from '@cedarjs/router'
 
-import { Metadata } from '@redwoodjs/web'
+import { Metadata } from '@cedarjs/web'
 
 import HomeCell from 'src/components/HomeCell'
 

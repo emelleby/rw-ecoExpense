@@ -1,6 +1,6 @@
-import { Prisma, Sector } from '@prisma/client'
+import { ForbiddenError } from '@cedarjs/graphql-server'
 
-import { ForbiddenError } from '@redwoodjs/graphql-server'
+import { Prisma, Sector } from 'src/lib/db'
 
 import { signInAs } from '../../lib/authz.testHelpers'
 

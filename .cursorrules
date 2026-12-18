@@ -1,7 +1,7 @@
 # EcoExpense Project Intelligence
 
 ## EcoExpense Overview
-- EcoExpense is a RedwoodJS application for tracking both financial expenses and environmental impact
+- EcoExpense is a CedarJS application for tracking both financial expenses and environmental impact
 - Core features include expense tracking, emissions calculation, and reporting
 - Multi-tenant architecture with organizations, projects, trips, and expenses
 - Data models include currency conversion to NOK and emissions tracking
@@ -35,7 +35,7 @@
 - Expenses track financial and emissions data
 - Categories have both English and Norwegian names
 
-# RedwoodJS Project Context
+# CedarJS Project Context
 
 ## Technologies & Versions
 - **RedwoodJS** v8.5.0
@@ -44,7 +44,7 @@
 - **Storybook** 7.x
 - **Jest** 29.x
 - **Clerk** for auth (using @clerk/express)
-- **rw-shad** v2.x for shadcn/ui integration
+- **shadcn CLI** v2.10 (run from `web/`) for shadcn/ui integration
 - **React** 18.x
 - **Tailwind CSS** 3.x
 - **Node** 20.x
@@ -78,12 +78,12 @@
 ## Key Conventions
 
 ### 1. Version & Tooling
-- RedwoodJS 8.5.0 is used throughout the project with Yarn 4.
-- Run `yarn rw prisma migrate dev` to apply schema changes.
+- CedarJS 7.2.1 is used throughout the project with Yarn 4.
+- Run `yarn cedar prisma migrate dev` to apply schema changes.
 - Use Redwood's dev commands:
-  - `yarn rw dev` (local dev)
-  - `yarn rw test` (tests)
-  - `yarn rw storybook` (Storybook dev)
+  - `yarn cedar dev` (local dev)
+  - `yarn cedar test` (tests)
+  - `yarn cedar storybook` (Storybook dev)
 
 ### 2. TypeScript
 - Strict mode is enabled.
@@ -102,7 +102,7 @@
 - Roles come from Clerk's session or metadata, verified in Redwood's `getCurrentUser` or services.
 
 ### 5. shadcn/ui
-- Components installed via rw-shad or shadcn CLI.
+- Components installed via the shadcn CLI (`cd web && npx shadcn@2.10.0 add <component>`).
 - Placed in `web/src/components/ui`.
 - Import pattern:
   ```tsx
@@ -114,7 +114,7 @@
 - Files named `*.test.ts` or `*.test.tsx`.
 - Use Redwood's helpers:
   ```ts
-  import { render, screen, waitFor } from '@redwoodjs/testing/web'
+  import { render, screen, waitFor } from '@cedarjs/testing/web'
   ```
 - Colocate test files with their corresponding services, pages, or components.
 
@@ -150,7 +150,7 @@
   ```
 - **Scaffolding** usage:
   ```bash
-  yarn rw g scaffold expense
+  yarn cedar g scaffold expense
   ```
 - Redwood's built-in components like `<Form>` used with shadcn UI parts.
 
@@ -159,7 +159,7 @@
 - Foreign keys often in `camelCase` (e.g. `organizationId`, `userId`).
 - Use Redwood's recommended approach for migrations:
   ```bash
-  yarn rw prisma migrate dev
+  yarn cedar prisma migrate dev
   ```
 - Keep enum usage consistent with the existing models (ex. `USER_STATUS`).
 
@@ -173,6 +173,6 @@
 - Validate user input in service functions.
 - Redwood's `requireAuth` or role-based checks in GraphQL SDL or services.
 - For multi-tenant or org-level logic, pass `organizationId` to service queries.
-- After updates, run `yarn rw type-check` to ensure consistent types.
+- After updates, run `yarn cedar type-check` to ensure consistent types.
 - Keep test coverage for cells, components, and services.
 - Use Redwood's recommended directory structure for maintainability.

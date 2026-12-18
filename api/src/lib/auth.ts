@@ -1,6 +1,6 @@
 // import { useUser } from '@clerk/clerk-react'
 
-import { AuthenticationError, ForbiddenError } from '@redwoodjs/graphql-server'
+import { AuthenticationError, ForbiddenError } from '@cedarjs/graphql-server'
 
 import { db } from 'src/lib/db'
 import { logger } from 'src/lib/logger'
@@ -101,7 +101,7 @@ export const isAuthenticated = () => {
 
 /**
  * When checking role membership, roles can be a single value, a list, or none.
- * You can use Prisma enums too (if you're using them for roles), just import your enum type from `@prisma/client`
+ * You can use Prisma enums too (if you're using them for roles), just import your enum type from `src/lib/db`
  */
 type AllowedRoles = 'admin' | 'member' | 'superuser' | string | string[]
 

@@ -136,6 +136,7 @@ interface EmissionsPerClass {
   business: number
   premiumEconomy: number
   economy: number
+  [flightClass: string]: number | undefined
 }
 
 export interface FlightEmissionResult {

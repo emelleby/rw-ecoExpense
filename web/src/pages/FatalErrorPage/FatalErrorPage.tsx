@@ -10,7 +10,7 @@
 import { useEffect, useState } from 'react'
 
 // This import will be automatically removed when building for production
-import { DevFatalErrorPage } from '@redwoodjs/web/dist/components/DevFatalErrorPage'
+import { DevFatalErrorPage } from '@cedarjs/web/dist/components/DevFatalErrorPage'
 
 import {
   hasAutoReloadBudget,

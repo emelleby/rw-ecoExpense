@@ -1,6 +1,6 @@
 import type { EditTripById, UpdateTripInput } from 'types/graphql'
 
-import type { RWGqlError } from '@redwoodjs/forms'
+import type { RWGqlError } from '@cedarjs/forms'
 import {
   SelectField,
   Form,
@@ -11,7 +11,7 @@ import {
   TextAreaField,
   // DatetimeLocalField,
   Submit,
-} from '@redwoodjs/forms'
+} from '@cedarjs/forms'
 
 import DatetimeLocalField from 'src/components/Custom/DatePicker'
 import { CURRENCIES_OF_COUTRIES } from 'src/components/Expense/ExpenseForm/constants'

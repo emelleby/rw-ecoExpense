@@ -1,4 +1,4 @@
-import { Metadata } from '@redwoodjs/web'
+import { Metadata } from '@cedarjs/web'
 
 import { useAuth } from 'src/auth'
 import MyOrganizationCell from 'src/components/MyOrganizationCell'
