@@ -6,6 +6,7 @@ import { PrismaClient, Prisma } from 'api/db/generated/prisma/client.mts'
 
 import { emitLogLevels, handlePrismaLogging } from '@cedarjs/api/logger'
 
+import { clearCurrentUserCache } from './currentUserCache'
 import { logger } from './logger'
 
 export * from 'api/db/generated/prisma/client.mts'
@@ -49,7 +50,30 @@ const expenseExtension = Prisma.defineExtension((client) => {
   })
 })
 
-export const db = prismaClient.$extends(expenseExtension)
+// Any write to what getCurrentUser reads drops its cache, in this process.
+const READS = ['find', 'count', 'aggregate', 'groupBy']
+const dropUserCacheOnWrite = Prisma.defineExtension((client) =>
+  client.$extends({
+    query: {
+      $allModels: {
+        async $allOperations({ model, operation, args, query }) {
+          const result = await query(args)
+          if (
+            ['User', 'Membership', 'Organization'].includes(model) &&
+            !READS.some((r) => operation.startsWith(r))
+          ) {
+            clearCurrentUserCache()
+          }
+          return result
+        },
+      },
+    },
+  })
+)
+
+export const db = prismaClient
+  .$extends(expenseExtension)
+  .$extends(dropUserCacheOnWrite)
 
 /**
  * Global Prisma client extensions should be added here, as $extend

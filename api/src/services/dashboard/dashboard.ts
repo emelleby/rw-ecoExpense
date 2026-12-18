@@ -21,22 +21,6 @@ export const dashboard: QueryResolvers['dashboard'] = async () => {
   const startOfYear = new Date(new Date().getFullYear(), 0, 1)
   const today = new Date()
 
-  // Get total expenses and emissions for current user and current year
-  const currentYearExpenses = await db.expense.aggregate({
-    _sum: {
-      nokAmount: true,
-      scope1Co2Emissions: true,
-      scope2Co2Emissions: true,
-      scope3Co2Emissions: true,
-    },
-    where: {
-      date: {
-        gte: startOfYear,
-      },
-      userId: context.currentUser.dbUserId,
-    },
-  })
-
   // Set dates for last year
   const lastYearStart = new Date(new Date().getFullYear() - 1, 0, 1)
   const lastYearToday = new Date(
@@ -45,20 +29,98 @@ export const dashboard: QueryResolvers['dashboard'] = async () => {
     today.getDate()
   )
 
-  // Get total expenses for current user and last year
-  const lastYearExpenses = await db.expense.aggregate({
-    _sum: {
-      nokAmount: true,
-    },
-    where: {
-      date: {
-        gte: lastYearStart,
-        lte: lastYearToday,
+  // Independent reads run in parallel: one Neon round trip instead of six
+  const [
+    currentYearExpenses,
+    lastYearExpenses,
+    lastYearEmissions,
+    expensesByCategory,
+    pendingTrips,
+    recentTrips,
+  ] = await Promise.all([
+    db.expense.aggregate({
+      _sum: {
+        nokAmount: true,
+        scope1Co2Emissions: true,
+        scope2Co2Emissions: true,
+        scope3Co2Emissions: true,
       },
-      userId: context.currentUser.dbUserId,
-    },
-  })
+      where: {
+        date: {
+          gte: startOfYear,
+        },
+        userId: context.currentUser.dbUserId,
+      },
+    }),
+    db.expense.aggregate({
+      _sum: {
+        nokAmount: true,
+      },
+      where: {
+        date: {
+          gte: lastYearStart,
+          lte: lastYearToday,
+        },
+        userId: context.currentUser.dbUserId,
+      },
+    }),
+    db.expense.aggregate({
+      where: {
+        userId: context.currentUser.dbUserId,
+        date: {
+          gte: lastYearStart,
+          lte: lastYearToday,
+        },
+      },
+      _sum: {
+        scope1Co2Emissions: true,
+        scope2Co2Emissions: true,
+        scope3Co2Emissions: true,
+      },
+    }),
+    db.expense.findMany({
+      where: {
+        userId: context.currentUser.dbUserId,
+      },
+      include: {
+        category: true,
+      },
+    }),
+    db.trip.findMany({
+      where: {
+        reimbursementStatus: 'PENDING',
+        userId: context.currentUser.dbUserId,
+      },
+      include: {
+        Expense: {
+          select: {
+            nokAmount: true,
+          },
+        },
+      },
+    }),
+    db.trip.findMany({
+      take: 5,
+      orderBy: { startDate: 'desc' },
+      where: {
+        userId: context.currentUser.dbUserId,
+      },
+      include: {
+        Project: true,
+        Expense: {
+          select: {
+            nokAmount: true,
+            scope1Co2Emissions: true,
+            scope2Co2Emissions: true,
+            scope3Co2Emissions: true,
+          },
+        },
+      },
+    }),
+  ])
 
+  // Get total expenses and emissions for current user and current year
+  // Get total expenses for current user and last year
   // Calculate percentage change from same period last year
   const total = Number(currentYearExpenses._sum.nokAmount || 0)
   const lastYearTotal = Number(lastYearExpenses._sum.nokAmount || 0)
@@ -97,21 +159,6 @@ export const dashboard: QueryResolvers['dashboard'] = async () => {
   })
 
   // Calculate percentage change from same period last year
-  const lastYearEmissions = await db.expense.aggregate({
-    where: {
-      userId: context.currentUser.dbUserId,
-      date: {
-        gte: lastYearStart,
-        lte: lastYearToday,
-      },
-    },
-    _sum: {
-      scope1Co2Emissions: true,
-      scope2Co2Emissions: true,
-      scope3Co2Emissions: true,
-    },
-  })
-
   // Calculate carbon emissions
   const currentYearCarbonTotal =
     (currentYearExpenses._sum.scope1Co2Emissions || 0) +
@@ -186,15 +233,6 @@ export const dashboard: QueryResolvers['dashboard'] = async () => {
   })
 
   // Get all expenses for the user grouped by category with their emissions
-  const expensesByCategory = await db.expense.findMany({
-    where: {
-      userId: context.currentUser.dbUserId,
-    },
-    include: {
-      category: true,
-    },
-  })
-
   // Group expenses by category and calculate total emissions
   const categoryEmissions = expensesByCategory.reduce(
     (acc, expense) => {
@@ -221,20 +259,6 @@ export const dashboard: QueryResolvers['dashboard'] = async () => {
   )
 
   // Get pending trips
-  const pendingTrips = await db.trip.findMany({
-    where: {
-      reimbursementStatus: 'PENDING',
-      userId: context.currentUser.dbUserId,
-    },
-    include: {
-      Expense: {
-        select: {
-          nokAmount: true,
-        },
-      },
-    },
-  })
-
   const pendingTotal = pendingTrips.reduce(
     (sum, trip) =>
       sum +
@@ -243,25 +267,6 @@ export const dashboard: QueryResolvers['dashboard'] = async () => {
   )
 
   // Get recent trips for current user
-  const recentTrips = await db.trip.findMany({
-    take: 5,
-    orderBy: { startDate: 'desc' },
-    where: {
-      userId: context.currentUser.dbUserId,
-    },
-    include: {
-      Project: true,
-      Expense: {
-        select: {
-          nokAmount: true,
-          scope1Co2Emissions: true,
-          scope2Co2Emissions: true,
-          scope3Co2Emissions: true,
-        },
-      },
-    },
-  })
-
   // console.log(
   //   'Recent Trips Query Result:',
   //   JSON.stringify(recentTrips, null, 2)
