@@ -27,6 +27,14 @@
     "node_modules/@cedarjs/api/dist/index.js",
   ]
 
+# Vite puts only content-hashed files in /assets (a change gives a new name),
+# so browsers and Cloudflare may keep them for good. Netlify's default
+# (max-age=0, must-revalidate) made every page change refetch its chunk.
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
 [[redirects]]
   from = "/*"
   to = "/200.html"
