@@ -1,6 +1,6 @@
 // Used by onboarding (creates the organization with you as its admin) and by the
 // superuser page /admin/organizations/new (creates the organization only).
-import { useApolloClient } from '@apollo/client'
+import { useApolloClient } from '@apollo/client/react'
 import type { CreateOrganizationInput } from 'types/graphql'
 
 import { navigate, routes } from '@cedarjs/router'

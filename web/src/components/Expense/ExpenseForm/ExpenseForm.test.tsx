@@ -4,21 +4,21 @@ import { render, screen } from '@cedarjs/testing/web'
 
 import ExpenseForm from './ExpenseForm'
 
-jest.mock('./service', () => ({
-  getCurrencyConversionRate: jest.fn().mockResolvedValue(1),
+vi.mock('./service', () => ({
+  getCurrencyConversionRate: vi.fn().mockResolvedValue(1),
 }))
 
 beforeAll(() => {
   if (!Element.prototype.hasPointerCapture) {
-    Element.prototype.hasPointerCapture = jest.fn(() => false)
+    Element.prototype.hasPointerCapture = vi.fn(() => false)
   }
   if (!Element.prototype.setPointerCapture) {
-    Element.prototype.setPointerCapture = jest.fn()
+    Element.prototype.setPointerCapture = vi.fn()
   }
   if (!Element.prototype.releasePointerCapture) {
-    Element.prototype.releasePointerCapture = jest.fn()
+    Element.prototype.releasePointerCapture = vi.fn()
   }
-  Element.prototype.scrollIntoView = jest.fn()
+  Element.prototype.scrollIntoView = vi.fn()
 })
 
 describe('ExpenseForm travel categories', () => {
@@ -40,7 +40,7 @@ describe('ExpenseForm travel categories', () => {
   const defaultProps = {
     trips: [{ id: 1, name: 'Business Trip 1' }],
     categories,
-    onSave: jest.fn(),
+    onSave: vi.fn(),
     error: undefined,
     loading: false,
   }

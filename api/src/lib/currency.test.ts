@@ -7,7 +7,7 @@ import { getConversionRate } from './currency'
 describe('getConversionRate', () => {
   const realFetch = global.fetch
   const mockFetch = (impl) => {
-    global.fetch = jest.fn(impl) as unknown as typeof fetch
+    global.fetch = vi.fn(impl) as unknown as typeof fetch
   }
 
   afterEach(() => {

@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
 
-import type { FindUserById } from 'types/graphql'
+import type {
+  FindUserByIdForProfile,
+  FindUserByIdForProfileVariables,
+} from 'types/graphql'
 
 import type { CellSuccessProps, CellFailureProps } from '@cedarjs/web'
 
@@ -39,11 +42,13 @@ export const Loading = PageLoading
 
 export const Empty = () => <div>Empty</div>
 
-export const Failure = ({ error }: CellFailureProps) => (
+export const Failure = ({
+  error,
+}: CellFailureProps<FindUserByIdForProfileVariables>) => (
   <div style={{ color: 'red' }}>Error: {error?.message}</div>
 )
 
-export const Success = ({ user }: CellSuccessProps<FindUserById>) => {
+export const Success = ({ user }: CellSuccessProps<FindUserByIdForProfile>) => {
   const [isLoaded, setIsLoaded] = useState(false)
   const [mapError, setMapError] = useState<string | null>(null)
 

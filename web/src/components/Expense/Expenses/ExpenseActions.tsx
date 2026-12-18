@@ -1,7 +1,10 @@
 import { useState } from 'react'
 
 import { MoreHorizontal } from 'lucide-react'
-import type { DeleteExpenseMutationVariables } from 'types/graphql'
+import type {
+  DeleteExpenseMutation,
+  DeleteExpenseMutationVariables,
+} from 'types/graphql'
 
 import { navigate, routes } from '@cedarjs/router'
 import { useMutation } from '@cedarjs/web'
@@ -51,7 +54,10 @@ export function ExpenseActions({
   isOwner = true,
 }: ExpenseActionsProps) {
   const [open, setOpen] = useState(false)
-  const [deleteExpense] = useMutation(DELETE_EXPENSE_MUTATION, {
+  const [deleteExpense] = useMutation<
+    DeleteExpenseMutation,
+    DeleteExpenseMutationVariables
+  >(DELETE_EXPENSE_MUTATION, {
     onCompleted: (data) => {
       if ('message' in data.deleteExpense) {
         // This is a validation error

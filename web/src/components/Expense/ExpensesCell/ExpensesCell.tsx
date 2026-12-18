@@ -42,9 +42,11 @@ export const QUERY: TypedDocumentNode<FindExpenses, FindExpensesVariables> =
         kwh
         scope3CategoryId
         receipt {
+          id
           url
         }
         category {
+          id
           name
         }
       }

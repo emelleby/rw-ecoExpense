@@ -26,9 +26,11 @@ export const QUERY: TypedDocumentNode<
       fuelType
       fuelAmountLiters
       category {
+        id
         name
       }
       Sector {
+        id
         name
       }
       trip {
@@ -37,6 +39,7 @@ export const QUERY: TypedDocumentNode<
         reimbursementStatus
       }
       project {
+        id
         name
       }
       user {

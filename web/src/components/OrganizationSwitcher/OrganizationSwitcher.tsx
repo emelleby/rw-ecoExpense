@@ -1,5 +1,6 @@
-import { useApolloClient } from '@apollo/client'
+import { useApolloClient } from '@apollo/client/react'
 import { Building2, Check, ChevronsUpDown, Plus, Search, X } from 'lucide-react'
+import type { MyMembershipsQuery } from 'types/graphql'
 
 import { navigate, routes } from '@cedarjs/router'
 import { useMutation, useQuery } from '@cedarjs/web'
@@ -46,7 +47,7 @@ const OrganizationSwitcher = () => {
   const { currentUser, reauthenticate } = useAuth()
   const { isMobile } = useSidebar()
   const client = useApolloClient()
-  const { data } = useQuery(MY_MEMBERSHIPS)
+  const { data } = useQuery<MyMembershipsQuery>(MY_MEMBERSHIPS)
   const [switchOrganization] = useMutation(SWITCH_ORGANIZATION)
   const [cancelJoinRequest] = useMutation(CANCEL_JOIN_REQUEST, {
     refetchQueries: ['MyMembershipsQuery'],

@@ -1,4 +1,3 @@
-// import { Link, routes } from '@cedarjs/router'
 import { useUser } from '@clerk/clerk-react'
 
 import { Metadata } from '@cedarjs/web'

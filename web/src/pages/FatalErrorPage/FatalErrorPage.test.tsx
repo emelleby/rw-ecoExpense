@@ -1,3 +1,5 @@
+import type { MockInstance } from 'vitest'
+
 import { act, fireEvent, render, screen } from '@cedarjs/testing/web'
 
 import * as networkResilience from 'src/lib/networkResilience'
@@ -9,22 +11,22 @@ const chunkError = new TypeError(
 )
 
 describe('ProdFatalErrorPage', () => {
-  let reloadPage: jest.SpyInstance
+  let reloadPage: MockInstance
 
   beforeEach(() => {
     window.sessionStorage.clear()
-    jest.useFakeTimers()
-    reloadPage = jest
+    vi.useFakeTimers()
+    reloadPage = vi
       .spyOn(networkResilience, 'reloadPage')
       .mockImplementation(() => {})
   })
   afterEach(() => {
-    jest.useRealTimers()
-    jest.restoreAllMocks()
+    vi.useRealTimers()
+    vi.restoreAllMocks()
   })
 
   it('reloads by itself once the connection is back after a network error', async () => {
-    global.fetch = jest
+    global.fetch = vi
       .fn()
       .mockRejectedValueOnce(new TypeError('Failed to fetch'))
       .mockResolvedValue({ ok: true }) as unknown as typeof fetch
@@ -32,9 +34,9 @@ describe('ProdFatalErrorPage', () => {
     render(<ProdFatalErrorPage error={chunkError} />)
 
     expect(screen.getByText('Reconnecting…')).toBeInTheDocument()
-    await act(() => jest.advanceTimersByTimeAsync(1000))
+    await act(() => vi.advanceTimersByTimeAsync(1000))
     expect(reloadPage).not.toHaveBeenCalled()
-    await act(() => jest.advanceTimersByTimeAsync(2000))
+    await act(() => vi.advanceTimersByTimeAsync(2000))
     expect(reloadPage).toHaveBeenCalledTimes(1)
   })
 
@@ -48,14 +50,14 @@ describe('ProdFatalErrorPage', () => {
 
   it('falls back to the generic page once the reload budget is spent', async () => {
     for (let i = 0; i < 3; i++) networkResilience.recordAutoReload()
-    global.fetch = jest
+    global.fetch = vi
       .fn()
       .mockResolvedValue({ ok: true }) as unknown as typeof fetch
 
     render(<ProdFatalErrorPage error={chunkError} />)
 
     expect(screen.getByText('Something went wrong')).toBeInTheDocument()
-    await act(() => jest.advanceTimersByTimeAsync(60000))
+    await act(() => vi.advanceTimersByTimeAsync(60000))
     expect(reloadPage).not.toHaveBeenCalled()
   })
 
@@ -67,7 +69,7 @@ describe('ProdFatalErrorPage', () => {
     )
 
     expect(screen.getByText('Something went wrong')).toBeInTheDocument()
-    await act(() => jest.advanceTimersByTimeAsync(60000))
+    await act(() => vi.advanceTimersByTimeAsync(60000))
     expect(reloadPage).not.toHaveBeenCalled()
 
     fireEvent.click(screen.getByRole('button', { name: 'Reload page' }))

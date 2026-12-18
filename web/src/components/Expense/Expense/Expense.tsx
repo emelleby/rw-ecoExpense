@@ -1,4 +1,6 @@
 import type {
+  DeleteSingleExpenseMutation,
+  DeleteSingleExpenseMutationVariables,
   DeleteExpenseMutationVariables,
   FindExpenseById,
 } from 'types/graphql'
@@ -32,7 +34,10 @@ interface Props {
 const Expense = ({ expense }: Props) => {
   const { currentUser } = useAuth()
   const isOwner = expense.user.id === currentUser?.dbUserId
-  const [deleteExpense] = useMutation(DELETE_SINGLE_EXPENSE_MUTATION, {
+  const [deleteExpense] = useMutation<
+    DeleteSingleExpenseMutation,
+    DeleteSingleExpenseMutationVariables
+  >(DELETE_SINGLE_EXPENSE_MUTATION, {
     onCompleted: (data) => {
       if ('message' in data.deleteExpense) {
         // This is a validation error

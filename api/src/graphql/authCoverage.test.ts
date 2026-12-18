@@ -1,14 +1,23 @@
 import fs from 'fs'
-import path from 'path'
+
+import type { DocumentNode } from 'graphql'
+
+// Loaded through Vitest (not require) so the SDL files get their `gql` import
+let sdls: DocumentNode[] = []
+beforeAll(async () => {
+  const files = fs.readdirSync(__dirname).filter((f) => f.endsWith('.sdl.ts'))
+  sdls = await Promise.all(
+    files.map(async (f) => (await import(`./${f}`)).schema as DocumentNode)
+  )
+})
+
+const allDefinitions = () =>
+  sdls.flatMap((schema) => schema.definitions as any[])
 
 const definitions = () =>
-  fs
-    .readdirSync(__dirname)
-    .filter((f) => f.endsWith('.sdl.ts'))
-    .flatMap((f) => require(path.join(__dirname, f)).schema.definitions)
-    .filter((def) =>
-      ['ObjectTypeDefinition', 'ObjectTypeExtension'].includes(def.kind)
-    )
+  allDefinitions().filter((def) =>
+    ['ObjectTypeDefinition', 'ObjectTypeExtension'].includes(def.kind)
+  )
 
 const fields = () =>
   definitions().flatMap((def) =>
@@ -97,10 +106,7 @@ describe('schema access', () => {
   })
 
   test('no mutation can make anyone a superuser', () => {
-    const inputs = fs
-      .readdirSync(__dirname)
-      .filter((f) => f.endsWith('.sdl.ts'))
-      .flatMap((f) => require(path.join(__dirname, f)).schema.definitions)
+    const inputs = allDefinitions()
       .filter((def) => def.kind === 'InputObjectTypeDefinition')
       .flatMap((def) =>
         def.fields.map((f) => `${def.name.value}.${f.name.value}`)
@@ -118,10 +124,7 @@ describe('schema access', () => {
   })
 
   test('updateMyProfile cannot change bank details, membership or identity', () => {
-    const profileFields = fs
-      .readdirSync(__dirname)
-      .filter((f) => f.endsWith('.sdl.ts'))
-      .flatMap((f) => require(path.join(__dirname, f)).schema.definitions)
+    const profileFields = allDefinitions()
       .find((def) => def.name?.value === 'UpdateMyProfileInput')
       .fields.map((f) => f.name.value)
       .sort()

@@ -1,3 +1,5 @@
+import type { Mock } from 'vitest'
+
 import { ForbiddenError, UserInputError } from '@cedarjs/graphql-server'
 
 import { db } from 'src/lib/db'
@@ -14,14 +16,14 @@ import {
   purgeUser,
 } from './superuser'
 
-jest.mock('src/services/receipts/receipts', () => ({
-  deleteReceiptObject: jest.fn(),
+vi.mock('src/services/receipts/receipts', () => ({
+  deleteReceiptObject: vi.fn(),
 }))
 
 const deletedFiles = () =>
-  (deleteReceiptObject as jest.Mock).mock.calls.map(([url]) => url)
+  (deleteReceiptObject as Mock).mock.calls.map(([url]) => url)
 
-beforeEach(() => (deleteReceiptObject as jest.Mock).mockClear())
+beforeEach(() => (deleteReceiptObject as Mock).mockClear())
 
 const receiptA1 =
   'https://storage.googleapis.com/ecoexpense-receipts/receipts/a1.pdf'
@@ -299,9 +301,9 @@ describe('superuser user management', () => {
     'receipt files are kept when the delete fails',
     async (s) => {
       signInAs(s.user.superuser)
-      jest
-        .spyOn(db, '$transaction')
-        .mockRejectedValueOnce(new Error('database down'))
+      vi.spyOn(db, '$transaction').mockRejectedValueOnce(
+        new Error('database down')
+      )
 
       await expect(purgeUser({ id: s.user.memberA1.id })).rejects.toThrow(
         'database down'

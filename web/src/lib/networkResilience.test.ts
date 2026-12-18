@@ -58,10 +58,10 @@ describe('installClerkRefreshGuard', () => {
     return event
   }
 
-  afterEach(() => jest.restoreAllMocks())
+  afterEach(() => vi.restoreAllMocks())
 
   it('marks only Clerk network refresh rejections as handled, once', () => {
-    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     installClerkRefreshGuard()
     installClerkRefreshGuard()
 
@@ -75,44 +75,44 @@ describe('installClerkRefreshGuard', () => {
 })
 
 describe('waitForConnection', () => {
-  beforeEach(() => jest.useFakeTimers())
+  beforeEach(() => vi.useFakeTimers())
   afterEach(() => {
-    jest.useRealTimers()
-    jest.restoreAllMocks()
+    vi.useRealTimers()
+    vi.restoreAllMocks()
   })
 
   it('probes the origin with HEAD, backing off until it answers', async () => {
-    const fetchMock = jest
+    const fetchMock = vi
       .fn()
       .mockRejectedValueOnce(new TypeError('Failed to fetch'))
       .mockResolvedValueOnce({ ok: false })
       .mockResolvedValueOnce({ ok: true })
     global.fetch = fetchMock as unknown as typeof fetch
-    const done = jest.fn()
+    const done = vi.fn()
     waitForConnection(new AbortController().signal).then(done)
 
-    await jest.advanceTimersByTimeAsync(1000)
+    await vi.advanceTimersByTimeAsync(1000)
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(fetchMock).toHaveBeenCalledWith(
       window.location.origin + '/',
       expect.objectContaining({ method: 'HEAD', cache: 'no-store' })
     )
-    await jest.advanceTimersByTimeAsync(2000)
+    await vi.advanceTimersByTimeAsync(2000)
     expect(fetchMock).toHaveBeenCalledTimes(2)
     expect(done).not.toHaveBeenCalled()
-    await jest.advanceTimersByTimeAsync(4000)
+    await vi.advanceTimersByTimeAsync(4000)
     expect(fetchMock).toHaveBeenCalledTimes(3)
     expect(done).toHaveBeenCalled()
   })
 
   it('stops when aborted', async () => {
-    const fetchMock = jest.fn().mockResolvedValue({ ok: false })
+    const fetchMock = vi.fn().mockResolvedValue({ ok: false })
     global.fetch = fetchMock as unknown as typeof fetch
     const controller = new AbortController()
     waitForConnection(controller.signal)
-    await jest.advanceTimersByTimeAsync(1000)
+    await vi.advanceTimersByTimeAsync(1000)
     controller.abort()
-    await jest.advanceTimersByTimeAsync(60000)
+    await vi.advanceTimersByTimeAsync(60000)
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 })
@@ -120,11 +120,11 @@ describe('waitForConnection', () => {
 describe('auto reload budget', () => {
   beforeEach(() => {
     window.sessionStorage.clear()
-    jest.useFakeTimers({ now: 0 })
+    vi.useFakeTimers({ now: 0 })
   })
   afterEach(() => {
-    jest.useRealTimers()
-    jest.restoreAllMocks()
+    vi.useRealTimers()
+    vi.restoreAllMocks()
   })
 
   it('reading the budget does not spend it', () => {
@@ -135,15 +135,15 @@ describe('auto reload budget', () => {
     for (let i = 0; i < 3; i++) {
       expect(hasAutoReloadBudget()).toBe(true)
       expect(recordAutoReload()).toBe(true)
-      jest.advanceTimersByTime(1000)
+      vi.advanceTimersByTime(1000)
     }
     expect(hasAutoReloadBudget()).toBe(false)
-    jest.advanceTimersByTime(2 * 60 * 1000)
+    vi.advanceTimersByTime(2 * 60 * 1000)
     expect(hasAutoReloadBudget()).toBe(true)
   })
 
   it('refuses to reload when the attempt cannot be recorded', () => {
-    jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('QuotaExceededError')
     })
     expect(recordAutoReload()).toBe(false)

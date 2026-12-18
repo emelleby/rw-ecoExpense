@@ -1,5 +1,6 @@
 import { fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { Mock } from 'vitest'
 
 import {
   mockGraphQLMutation,
@@ -11,9 +12,9 @@ import { toast } from '@cedarjs/web/toast'
 
 import UploadReciepts from './UploadReciepts'
 
-jest.mock('@cedarjs/web/toast', () => {
+vi.mock('@cedarjs/web/toast', () => {
   return {
-    toast: { success: jest.fn(), error: jest.fn() },
+    toast: { success: vi.fn(), error: vi.fn() },
     Toaster: () => null,
   }
 })
@@ -27,14 +28,14 @@ const defaultProps = {
   fileName: '',
   fileType: '',
   id: 0,
-  setReceiptUrl: jest.fn(),
-  setFileName: jest.fn(),
-  setFileType: jest.fn(),
+  setReceiptUrl: vi.fn(),
+  setFileName: vi.fn(),
+  setFileType: vi.fn(),
 }
 
 describe('UploadReciepts', () => {
   beforeEach(() => {
-    jest.clearAllMocks()
+    vi.clearAllMocks()
   })
 
   it('renders successfully', () => {
@@ -61,12 +62,12 @@ describe('UploadReciepts', () => {
     // Only intercept the PUT to the signed URL; let GraphQL requests
     // through to the MSW-mocked Apollo link
     const realFetch = global.fetch
-    global.fetch = jest.fn(((input: RequestInfo, init?: RequestInit) => {
+    global.fetch = vi.fn(((input: RequestInfo, init?: RequestInit) => {
       if (init?.method === 'PUT') {
         return Promise.resolve({ ok: true })
       }
       return realFetch(input, init)
-    }) as typeof fetch) as jest.Mock
+    }) as typeof fetch) as Mock
 
     render(<UploadReciepts {...defaultProps} />)
 
@@ -85,7 +86,7 @@ describe('UploadReciepts', () => {
       'https://signed.url/put',
       expect.objectContaining({ method: 'PUT' })
     )
-    const putCall = (global.fetch as jest.Mock).mock.calls.find(
+    const putCall = (global.fetch as Mock).mock.calls.find(
       ([, init]) => init?.method === 'PUT'
     ) as unknown as [string, RequestInit]
     expect(putCall[0]).toEqual('https://signed.url/put')

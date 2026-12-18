@@ -1,5 +1,5 @@
-// import { Link, routes } from '@cedarjs/router'
 import { useUser, UserButton } from '@clerk/clerk-react'
+import type { MyMembershipsQuery } from 'types/graphql'
 
 import { Redirect, routes } from '@cedarjs/router'
 import { Metadata, useMutation, useQuery } from '@cedarjs/web'
@@ -30,7 +30,9 @@ const CANCEL_JOIN_REQUEST = gql`
 
 const OnboardingPage = () => {
   const { isAuthenticated, hasRole, reauthenticate } = useAuth()
-  const { data, loading } = useQuery(MY_MEMBERSHIPS, { skip: !isAuthenticated })
+  const { data, loading } = useQuery<MyMembershipsQuery>(MY_MEMBERSHIPS, {
+    skip: !isAuthenticated,
+  })
   const [cancelJoinRequest, { loading: cancelling }] = useMutation(
     CANCEL_JOIN_REQUEST,
     { refetchQueries: ['MyMembershipsQuery'], awaitRefetchQueries: true }

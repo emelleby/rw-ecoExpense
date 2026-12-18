@@ -20,10 +20,10 @@ import {
   switchOrganization,
 } from './onboarding'
 
-jest.mock('@clerk/express', () => ({
+vi.mock('@clerk/express', () => ({
   clerkClient: {
     users: {
-      getUser: jest.fn(async (id: string) => ({
+      getUser: vi.fn(async (id: string) => ({
         id,
         username: null,
         firstName: 'Nora',
@@ -194,7 +194,7 @@ describe('access', () => {
     async (s) => {
       signInNew()
       // The Clerk email is already used by another user row
-      jest.mocked(clerkClient.users.getUser).mockResolvedValueOnce({
+      vi.mocked(clerkClient.users.getUser).mockResolvedValueOnce({
         username: null,
         primaryEmailAddressId: 'e',
         emailAddresses: [{ id: 'e', emailAddress: 'adminA@example.com' }],

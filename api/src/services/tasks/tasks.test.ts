@@ -1,14 +1,16 @@
 import { readFile } from 'fs/promises'
 
+import type { Mock } from 'vitest'
+
 import { tasks } from './tasks'
 
 // Mock fs/promises readFile
-jest.mock('fs/promises')
+vi.mock('fs/promises')
 
 describe('tasks', () => {
   beforeEach(() => {
     // Reset all mocks before each test
-    jest.resetAllMocks()
+    vi.resetAllMocks()
   })
 
   it('returns tasks from tasks.json when file exists and is valid', async () => {
@@ -26,7 +28,7 @@ describe('tasks', () => {
       },
     ]
 
-    ;(readFile as jest.Mock).mockResolvedValue(JSON.stringify(mockTasks))
+    ;(readFile as Mock).mockResolvedValue(JSON.stringify(mockTasks))
 
     const result = await tasks()
 
@@ -36,7 +38,7 @@ describe('tasks', () => {
   })
 
   it('returns fallback task when tasks.json does not contain an array', async () => {
-    ;(readFile as jest.Mock).mockResolvedValue('{"notAnArray": true}')
+    ;(readFile as Mock).mockResolvedValue('{"notAnArray": true}')
 
     const result = await tasks()
 
@@ -50,7 +52,7 @@ describe('tasks', () => {
   })
 
   it('returns fallback task when tasks.json cannot be read', async () => {
-    ;(readFile as jest.Mock).mockRejectedValue(new Error('File not found'))
+    ;(readFile as Mock).mockRejectedValue(new Error('File not found'))
 
     const result = await tasks()
 

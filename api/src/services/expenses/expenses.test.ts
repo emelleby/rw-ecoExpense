@@ -1,7 +1,7 @@
-jest.mock('src/lib/storage', () => {
+vi.mock('src/lib/storage', () => {
   const file = {
-    copy: jest.fn(async () => [{}]),
-    delete: jest.fn(async () => [{}]),
+    copy: vi.fn(async () => [{}]),
+    delete: vi.fn(async () => [{}]),
   }
   return {
     storage: { bucket: () => ({ file: () => file }) },
