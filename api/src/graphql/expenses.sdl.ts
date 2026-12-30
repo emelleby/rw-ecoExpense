@@ -35,6 +35,7 @@ export const schema = gql`
     receipt: Receipt
     merchant: String
     flightDetails: JSON
+    carSize: String
     # Server-computed from the Trip's secondaryCurrency; deliberately absent
     # from the input types so the client cannot set them.
     secondaryCurrency: String
@@ -69,6 +70,7 @@ export const schema = gql`
     receipt: ReceiptInput
     merchant: String
     flightDetails: JSON
+    carSize: String
   }
 
   input UpdateExpenseInput {
@@ -93,6 +95,7 @@ export const schema = gql`
     receipt: ReceiptInput
     merchant: String
     flightDetails: JSON
+    carSize: String
   }
 
   type Mutation {

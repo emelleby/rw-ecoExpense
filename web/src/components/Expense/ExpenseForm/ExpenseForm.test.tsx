@@ -2,6 +2,7 @@ import userEvent from '@testing-library/user-event'
 
 import { render, screen } from '@cedarjs/testing/web'
 
+import { taxiEmission, travelDistanceEmission } from './constants'
 import ExpenseForm from './ExpenseForm'
 
 jest.mock('./service', () => ({
@@ -35,6 +36,7 @@ describe('ExpenseForm travel categories', () => {
     { id: 28, name: 'Road toll', group: 'Travel' },
     { id: 29, name: 'Rental car', group: 'Travel' },
     { id: 30, name: 'Parking', group: 'Travel' },
+    { id: 31, name: 'Taxi', group: 'Travel' },
   ]
 
   const defaultProps = {
@@ -58,6 +60,7 @@ describe('ExpenseForm travel categories', () => {
       'Road toll',
       'Rental car',
       'Parking',
+      'Taxi',
     ]) {
       expect(screen.getByText(name)).toBeInTheDocument()
     }
@@ -70,6 +73,18 @@ describe('ExpenseForm travel categories', () => {
     await userEvent.click(screen.getByText('Bus'))
 
     expect(await screen.findByText('Distance')).toBeInTheDocument()
+    expect(screen.getByLabelText('Type')).toHaveTextContent('Local bus')
+  })
+
+  it('defaults Ferry to foot passenger', async () => {
+    render(<ExpenseForm {...defaultProps} />)
+
+    await userEvent.click(screen.getByText('Accommodation').closest('button')!)
+    await userEvent.click(screen.getByText('Ferry'))
+
+    expect(await screen.findByLabelText('Type')).toHaveTextContent(
+      'Foot passenger'
+    )
   })
 
   it('renders no distance field for Road toll (spend-based emissions)', async () => {
@@ -80,5 +95,45 @@ describe('ExpenseForm travel categories', () => {
 
     expect(await screen.findByText('Amount')).toBeInTheDocument()
     expect(screen.queryByText('Distance')).not.toBeInTheDocument()
+  })
+
+  it('renders distance, car size and drivetrain for Taxi, defaulting to Average and Unknown', async () => {
+    render(<ExpenseForm {...defaultProps} />)
+
+    await userEvent.click(screen.getByText('Accommodation').closest('button')!)
+    await userEvent.click(screen.getByText('Taxi'))
+
+    expect(await screen.findByText('Distance')).toBeInTheDocument()
+    expect(screen.getByLabelText('Car size')).toHaveTextContent(
+      'Average (unknown size)'
+    )
+    expect(screen.getByLabelText('Drivetrain')).toHaveTextContent('Unknown')
+  })
+})
+
+describe('taxiEmission', () => {
+  it('uses the DESNZ 2026 factor for the size and drivetrain', () => {
+    expect(taxiEmission(100, 'Large', 'Petrol')).toBe(26.61)
+    expect(taxiEmission(100, 'Small', 'BEV')).toBe(2.71)
+  })
+
+  it('falls back to Average and Unknown, never to zero', () => {
+    expect(taxiEmission(100, 'Average', 'Unknown')).toBe(16.59)
+    expect(taxiEmission(100, undefined, undefined)).toBe(16.59)
+    expect(taxiEmission(100, 'Huge', 'Steam')).toBe(16.59)
+  })
+})
+
+describe('travelDistanceEmission', () => {
+  it('uses the DESNZ 2026 factor for the option', () => {
+    expect(travelDistanceEmission('Bus', 'Coach', 100)).toBe(3.95)
+    expect(travelDistanceEmission('Train', 'InternationalRail', 100)).toBe(1.14)
+    expect(travelDistanceEmission('Ferry', 'CarPassenger', 100)).toBe(12.93)
+  })
+
+  it('falls back to the default option for the mode', () => {
+    expect(travelDistanceEmission('Bus', '', 100)).toBe(10.15)
+    expect(travelDistanceEmission('Train', undefined, 100)).toBe(3.09)
+    expect(travelDistanceEmission('Ferry', 'Coach', 100)).toBe(1.87)
   })
 })
