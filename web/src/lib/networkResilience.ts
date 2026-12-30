@@ -14,7 +14,6 @@ const TRANSIENT_PATTERNS = [
   /failed to fetch/i, // Chrome fetch, and Vite lazy page chunks
   /networkerror/i, // Firefox fetch
   /load failed/i, // Safari fetch
-  /network error/i, // ClerkJS wraps fetch errors this way
   /dynamically imported module/i, // Vite lazy page chunk
   /importing a module script failed/i, // Safari lazy page chunk
 ]
@@ -22,27 +21,6 @@ const TRANSIENT_PATTERNS = [
 export const isTransientNetworkError = (error: unknown): boolean => {
   const message = messageOf(error)
   return TRANSIENT_PATTERNS.some((pattern) => pattern.test(message))
-}
-
-// ClerkJS v4 refreshes the session token on a 5 s poller and on tab focus.
-// When that fetch fails it rethrows inside its own timer, so the rejection is
-// uncaught and logged as an error, although the next poll retries by itself.
-export const isClerkTokenRefreshNetworkError = (reason: unknown): boolean =>
-  messageOf(reason).includes('ClerkJS: Token refresh failed') &&
-  isTransientNetworkError(reason)
-
-let guardInstalled = false
-
-// Mark those Clerk rejections handled; every other rejection is left alone.
-export const installClerkRefreshGuard = () => {
-  if (guardInstalled || typeof window === 'undefined') return
-  guardInstalled = true
-  window.addEventListener('unhandledrejection', (event) => {
-    if (isClerkTokenRefreshNetworkError(event.reason)) {
-      event.preventDefault()
-      console.warn('Clerk token refresh failed (offline?); it will retry.')
-    }
-  })
 }
 
 const FIRST_PROBE_MS = 1000

@@ -3,7 +3,8 @@ import type { ReactNode } from 'react'
 import { FatalErrorBoundary, CedarProvider } from '@cedarjs/web'
 import { CedarApolloProvider } from '@cedarjs/web/apollo/CedarApolloProvider'
 
-import { installClerkRefreshGuard } from 'src/lib/networkResilience'
+import OfflineBanner from 'src/components/OfflineBanner/OfflineBanner'
+import { installDeployWatcher } from 'src/lib/deployWatcher'
 import FatalErrorPage from 'src/pages/FatalErrorPage'
 
 import { AuthProvider, useAuth } from './auth'
@@ -11,7 +12,7 @@ import { AuthProvider, useAuth } from './auth'
 import './index.css'
 import './scaffold.css'
 
-installClerkRefreshGuard()
+installDeployWatcher()
 
 interface AppProps {
   children?: ReactNode
@@ -20,6 +21,7 @@ interface AppProps {
 const App = ({ children }: AppProps) => (
   <FatalErrorBoundary page={FatalErrorPage}>
     <CedarProvider titleTemplate="%PageTitle | %AppTitle">
+      <OfflineBanner />
       <AuthProvider>
         <CedarApolloProvider useAuth={useAuth}>{children}</CedarApolloProvider>
       </AuthProvider>

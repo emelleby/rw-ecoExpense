@@ -131,6 +131,7 @@ export function ExpenseDetails({
         showReimburseButton={showReimburseButton}
         tripId={tripId}
         tripStatus={reimbursementStatus}
+        isOwner={isOwner}
       />
     </div>
   )

@@ -11,4 +11,5 @@ export const categories = [
   { name: 'Road toll', norName: 'Bompenger', group: 'Travel' },
   { name: 'Rental car', norName: 'Leiebil', group: 'Travel' },
   { name: 'Parking', norName: 'Parkering', group: 'Travel' },
+  { name: 'Taxi', norName: 'Taxi', group: 'Travel' },
 ]
