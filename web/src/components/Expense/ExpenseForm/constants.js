@@ -19,6 +19,26 @@ export const decimalField = {
   setValueAs: parseDecimal,
 }
 
+export const DISTANCE_UNITS = [
+  { value: 'km', label: 'Km' },
+  { value: 'miles', label: 'Miles' },
+]
+
+export const KM_PER_MILE = 1.609344
+
+/**
+ * A distance in km, from km or miles. Kilometers are what we store and
+ * compute emissions from.
+ * @param {number | null | undefined} distance
+ * @param {string} unit
+ * @returns {number}
+ */
+export const toKilometers = (distance, unit) => {
+  const value = Number(distance || 0)
+  const km = unit === 'miles' ? value * KM_PER_MILE : value
+  return Number(km.toFixed(3))
+}
+
 export const ACCOMODATIONTYPES = ['Hotel', 'Luxury Hotel', 'Standard']
 export const CURRENCIES = [
   {

@@ -7,7 +7,6 @@ import {
   FieldError,
   Form,
   Label,
-  NumberField,
   RWGqlError,
   TextField,
   useForm,
@@ -27,12 +26,14 @@ import { CommonFields } from './CommonFields'
 import {
   CURRENCIES_OF_COUTRIES,
   decimalField,
+  DISTANCE_UNITS,
   parseDecimal,
   TAXI_CAR_SIZES,
   TAXI_DEFAULT_DRIVETRAIN,
   TAXI_DEFAULT_SIZE,
   TAXI_DRIVETRAINS,
   taxiEmission,
+  toKilometers,
   TRAVEL_DISTANCE_OPTIONS,
   travelDistanceEmission,
   travelDistanceOption,
@@ -57,7 +58,9 @@ interface ExpenseFormProps {
 
 // The fields this form reads and writes through formMethods
 interface PublicTransportFormValues extends BaseExpenseFormValues {
-  kilometers: number
+  // In distanceUnit; converted to km before saving and computing emissions
+  distance: number
+  distanceUnit: 'km' | 'miles'
   // Taxi only
   carSize: string
   drivetrain: string
@@ -93,6 +96,7 @@ export const PublicTransport: FC<ExpenseFormProps> = (
     defaultValues: {
       currency: props.expense?.currency || 'NOK',
       exchangeRate: props.expense?.exchangeRate || 1,
+      distanceUnit: 'km',
       carSize: props.expense?.carSize || TAXI_DEFAULT_SIZE,
       drivetrain: props.expense?.fuelType || TAXI_DEFAULT_DRIVETRAIN,
       travelOption: travelDistanceOption(props.name, props.expense?.fuelType)
@@ -141,8 +145,11 @@ export const PublicTransport: FC<ExpenseFormProps> = (
     }
   }
 
-  const getEmission = async (data: PublicTransportFormValues) => {
-    const { kilometers, carSize, drivetrain, travelOption } = data
+  const getEmission = async (
+    data: PublicTransportFormValues,
+    kilometers: number
+  ) => {
+    const { carSize, drivetrain, travelOption } = data
     const emission = isTaxi
       ? taxiEmission(kilometers, carSize, drivetrain)
       : travelDistanceEmission(props.name, travelOption, kilometers)
@@ -164,17 +171,19 @@ export const PublicTransport: FC<ExpenseFormProps> = (
       exchangeRate,
       description,
       merchant,
-      kilometers,
+      distance,
+      distanceUnit,
       carSize,
       drivetrain,
       travelOption,
     } = data
+    const kilometers = toKilometers(distance, distanceUnit)
 
     const receipt = receiptUrl
       ? { url: receiptUrl, fileName: fileName!, fileType: fileType! }
       : undefined
 
-    const emission = await getEmission(data)
+    const emission = await getEmission(data, kilometers)
 
     const dataWithReceipt = {
       date: date instanceof Date ? date.toISOString() : date,
@@ -187,7 +196,7 @@ export const PublicTransport: FC<ExpenseFormProps> = (
       fuelAmountLiters: 0.0,
       fuelType: isTaxi ? drivetrain : travelOption,
       carSize: isTaxi ? carSize : null,
-      kilometers: Number(kilometers || 0),
+      kilometers,
       kwh: 0,
       description,
       merchant,
@@ -242,25 +251,44 @@ export const PublicTransport: FC<ExpenseFormProps> = (
 
         <div>
           <Label
-            name="kilometers"
+            name="distance"
             className="rw-label"
             errorClassName="rw-label rw-label-error"
           >
             Distance
           </Label>
-          <div className="relative flex items-center">
-            <NumberField
-              name="kilometers"
+          <div className="flex items-center gap-x-2">
+            <TextField
+              name="distance"
+              inputMode="decimal"
               defaultValue={props.expense?.kilometers || undefined}
               placeholder="0"
-              className="rw-input flex-1 pr-16"
-              validation={{ required: true, min: 0 }}
+              className="rw-input flex-1"
+              errorClassName="rw-input rw-input-error flex-1"
+              validation={{ required: true, min: 0, ...decimalField }}
             />
-            <span className="absolute right-2 mt-1 text-sm text-muted-foreground">
-              Km
-            </span>
+            <Controller
+              name="distanceUnit"
+              render={({ field }) => (
+                <Select onValueChange={field.onChange} value={field.value}>
+                  <SelectTrigger
+                    aria-label="Distance unit"
+                    className="mt-2 w-24"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {DISTANCE_UNITS.map((unit) => (
+                      <SelectItem key={unit.value} value={unit.value}>
+                        {unit.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            />
           </div>
-          <FieldError name="kilometers" className="rw-field-error" />
+          <FieldError name="distance" className="rw-field-error" />
         </div>
       </div>
 
