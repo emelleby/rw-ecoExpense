@@ -1,15 +1,9 @@
 import {
   hasAutoReloadBudget,
-  installClerkRefreshGuard,
-  isClerkTokenRefreshNetworkError,
   isTransientNetworkError,
   recordAutoReload,
   waitForConnection,
 } from './networkResilience'
-
-const clerkError = new Error(
-  `ClerkJS: Token refresh failed (error='ClerkJS: Network error at "https://x.clerk.accounts.dev/v1/client/sessions/sess_1/tokens" - TypeError: NetworkError when attempting to fetch resource.. Please try again.')`
-)
 
 describe('isTransientNetworkError', () => {
   it.each([
@@ -30,47 +24,6 @@ describe('isTransientNetworkError', () => {
     ).toBe(false)
     expect(isTransientNetworkError(undefined)).toBe(false)
     expect(isTransientNetworkError(null)).toBe(false)
-  })
-})
-
-describe('isClerkTokenRefreshNetworkError', () => {
-  it('matches the Clerk refresh failure caused by the network', () => {
-    expect(isClerkTokenRefreshNetworkError(clerkError)).toBe(true)
-  })
-
-  it('leaves other Clerk failures and plain network errors alone', () => {
-    expect(
-      isClerkTokenRefreshNetworkError(
-        new Error("ClerkJS: Token refresh failed (error='Unauthorized')")
-      )
-    ).toBe(false)
-    expect(isClerkTokenRefreshNetworkError(new Error('Failed to fetch'))).toBe(
-      false
-    )
-  })
-})
-
-describe('installClerkRefreshGuard', () => {
-  const rejection = (reason: unknown) => {
-    const event = new Event('unhandledrejection', { cancelable: true })
-    Object.assign(event, { reason })
-    window.dispatchEvent(event)
-    return event
-  }
-
-  afterEach(() => jest.restoreAllMocks())
-
-  it('marks only Clerk network refresh rejections as handled, once', () => {
-    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
-    installClerkRefreshGuard()
-    installClerkRefreshGuard()
-
-    expect(rejection(clerkError).defaultPrevented).toBe(true)
-    expect(warn).toHaveBeenCalledTimes(1)
-
-    expect(rejection(new Error('boom')).defaultPrevented).toBe(false)
-    expect(rejection(new Error('Failed to fetch')).defaultPrevented).toBe(false)
-    expect(warn).toHaveBeenCalledTimes(1)
   })
 })
 
