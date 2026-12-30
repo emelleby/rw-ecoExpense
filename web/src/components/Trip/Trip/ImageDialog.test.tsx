@@ -43,13 +43,15 @@ describe('ImageDialog', () => {
     render(<ImageDialog imageUrl={GCS_URL} expense={expense} canUpload />)
 
     expect(screen.getByRole('button', { name: 'View' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /upload/i })).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: /upload/i })
+    ).not.toBeInTheDocument()
   })
 
   it('shows a dash when there is no receipt and it cannot be uploaded', () => {
     render(<ImageDialog expense={expense} canUpload={false} />)
 
-    expect(screen.queryByRole('button')).toBeNull()
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
     expect(screen.getByText('—')).toBeInTheDocument()
   })
 
@@ -94,7 +96,11 @@ describe('ImageDialog', () => {
     expect(attachVariables).toEqual({
       id: 42,
       input: {
-        receipt: { url: GCS_URL, fileName: 'receipt.png', fileType: 'image/png' },
+        receipt: {
+          url: GCS_URL,
+          fileName: 'receipt.png',
+          fileType: 'image/png',
+        },
       },
     })
 
