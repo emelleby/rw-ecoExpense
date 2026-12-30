@@ -33,7 +33,9 @@ import {
   TAXI_DEFAULT_SIZE,
   TAXI_DRIVETRAINS,
   taxiEmission,
-  TRAVEL_DISTANCE_FACTORS,
+  TRAVEL_DISTANCE_OPTIONS,
+  travelDistanceEmission,
+  travelDistanceOption,
 } from './constants'
 import { ExchangeRateField } from './ExchangeRateField'
 import type { BaseExpenseFormValues } from './formValues'
@@ -59,14 +61,33 @@ interface PublicTransportFormValues extends BaseExpenseFormValues {
   // Taxi only
   carSize: string
   drivetrain: string
+  // Bus, train and ferry: which factor applies (e.g. coach, foot passenger)
+  travelOption: string
 }
 
 export const PublicTransport: FC<ExpenseFormProps> = (
   props: ExpenseFormProps
 ) => {
   const date = new Date()
-  // Taxi also takes car size and drivetrain; the others use one factor per km
   const isTaxi = props.name === 'Taxi'
+
+  // Taxi picks car size and drivetrain; bus, train and ferry pick one option
+  const optionSelects: {
+    name: 'carSize' | 'drivetrain' | 'travelOption'
+    label: string
+    options: readonly { value: string; label: string }[]
+  }[] = isTaxi
+    ? [
+        { name: 'carSize', label: 'Car size', options: TAXI_CAR_SIZES },
+        { name: 'drivetrain', label: 'Drivetrain', options: TAXI_DRIVETRAINS },
+      ]
+    : [
+        {
+          name: 'travelOption',
+          label: 'Type',
+          options: TRAVEL_DISTANCE_OPTIONS[props.name] || [],
+        },
+      ]
 
   const formMethods = useForm<PublicTransportFormValues>({
     defaultValues: {
@@ -74,6 +95,8 @@ export const PublicTransport: FC<ExpenseFormProps> = (
       exchangeRate: props.expense?.exchangeRate || 1,
       carSize: props.expense?.carSize || TAXI_DEFAULT_SIZE,
       drivetrain: props.expense?.fuelType || TAXI_DEFAULT_DRIVETRAIN,
+      travelOption: travelDistanceOption(props.name, props.expense?.fuelType)
+        ?.value,
     },
   })
 
@@ -119,10 +142,10 @@ export const PublicTransport: FC<ExpenseFormProps> = (
   }
 
   const getEmission = async (data: PublicTransportFormValues) => {
-    const { kilometers, carSize, drivetrain } = data
+    const { kilometers, carSize, drivetrain, travelOption } = data
     const emission = isTaxi
       ? taxiEmission(kilometers, carSize, drivetrain)
-      : (TRAVEL_DISTANCE_FACTORS[props.name] || 0) * Number(kilometers || 0)
+      : travelDistanceEmission(props.name, travelOption, kilometers)
 
     return {
       scope1Co2Emissions: 0,
@@ -144,6 +167,7 @@ export const PublicTransport: FC<ExpenseFormProps> = (
       kilometers,
       carSize,
       drivetrain,
+      travelOption,
     } = data
 
     const receipt = receiptUrl
@@ -161,7 +185,7 @@ export const PublicTransport: FC<ExpenseFormProps> = (
       exchangeRate: Number(exchangeRate),
       categoryId: props.categoryId,
       fuelAmountLiters: 0.0,
-      fuelType: isTaxi ? drivetrain : '',
+      fuelType: isTaxi ? drivetrain : travelOption,
       carSize: isTaxi ? carSize : null,
       kilometers: Number(kilometers || 0),
       kwh: 0,
@@ -240,40 +264,33 @@ export const PublicTransport: FC<ExpenseFormProps> = (
         </div>
       </div>
 
-      {isTaxi && (
-        <div className="grid grid-cols-2 gap-x-4">
-          {(
-            [
-              ['carSize', 'Car size', TAXI_CAR_SIZES],
-              ['drivetrain', 'Drivetrain', TAXI_DRIVETRAINS],
-            ] as const
-          ).map(([name, label, options]) => (
-            <div key={name}>
-              <Label name={name} className="rw-label mb-2">
-                {label}
-              </Label>
-              <Controller
-                name={name}
-                rules={{ required: true }}
-                render={({ field }) => (
-                  <Select onValueChange={field.onChange} value={field.value}>
-                    <SelectTrigger aria-label={label}>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {options.map((option) => (
-                        <SelectItem key={option.value} value={option.value}>
-                          {option.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-              />
-            </div>
-          ))}
-        </div>
-      )}
+      <div className="grid grid-cols-2 gap-x-4">
+        {optionSelects.map(({ name, label, options }) => (
+          <div key={name}>
+            <Label name={name} className="rw-label mb-2">
+              {label}
+            </Label>
+            <Controller
+              name={name}
+              rules={{ required: true }}
+              render={({ field }) => (
+                <Select onValueChange={field.onChange} value={field.value}>
+                  <SelectTrigger aria-label={label}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {options.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            />
+          </div>
+        ))}
+      </div>
 
       <div className="grid grid-cols-2 gap-x-4 lg:grid-cols-4">
         <div>

@@ -2,7 +2,7 @@ import userEvent from '@testing-library/user-event'
 
 import { render, screen } from '@cedarjs/testing/web'
 
-import { taxiEmission } from './constants'
+import { taxiEmission, travelDistanceEmission } from './constants'
 import ExpenseForm from './ExpenseForm'
 
 jest.mock('./service', () => ({
@@ -73,6 +73,18 @@ describe('ExpenseForm travel categories', () => {
     await userEvent.click(screen.getByText('Bus'))
 
     expect(await screen.findByText('Distance')).toBeInTheDocument()
+    expect(screen.getByLabelText('Type')).toHaveTextContent('Local bus')
+  })
+
+  it('defaults Ferry to foot passenger', async () => {
+    render(<ExpenseForm {...defaultProps} />)
+
+    await userEvent.click(screen.getByText('Accommodation').closest('button')!)
+    await userEvent.click(screen.getByText('Ferry'))
+
+    expect(await screen.findByLabelText('Type')).toHaveTextContent(
+      'Foot passenger'
+    )
   })
 
   it('renders no distance field for Road toll (spend-based emissions)', async () => {
@@ -109,5 +121,19 @@ describe('taxiEmission', () => {
     expect(taxiEmission(100, 'Average', 'Unknown')).toBe(16.59)
     expect(taxiEmission(100, undefined, undefined)).toBe(16.59)
     expect(taxiEmission(100, 'Huge', 'Steam')).toBe(16.59)
+  })
+})
+
+describe('travelDistanceEmission', () => {
+  it('uses the DESNZ 2026 factor for the option', () => {
+    expect(travelDistanceEmission('Bus', 'Coach', 100)).toBe(3.95)
+    expect(travelDistanceEmission('Train', 'InternationalRail', 100)).toBe(1.14)
+    expect(travelDistanceEmission('Ferry', 'CarPassenger', 100)).toBe(12.93)
+  })
+
+  it('falls back to the default option for the mode', () => {
+    expect(travelDistanceEmission('Bus', '', 100)).toBe(10.15)
+    expect(travelDistanceEmission('Train', undefined, 100)).toBe(3.09)
+    expect(travelDistanceEmission('Ferry', 'Coach', 100)).toBe(1.87)
   })
 })

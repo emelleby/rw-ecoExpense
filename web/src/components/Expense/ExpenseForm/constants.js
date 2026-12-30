@@ -761,13 +761,50 @@ export const TRAVEL_SPEND_FACTORS = {
   Parking: 0.01,
 }
 
-// ponytail: placeholder CO2e factors, not sourced — replace with real figures per mode.
-// kg CO2e per km travelled.
-/** @type {Record<string, number>} */
-export const TRAVEL_DISTANCE_FACTORS = {
-  Bus: 0.09,
-  Train: 0.025,
-  Ferry: 0.17,
+// Bus, train and ferry: kg CO2e per passenger-km, by option. Source: UK DESNZ
+// GHG conversion factors 2026, "Business travel- land" (Bus, Rail) and
+// "Business travel- sea" (Ferry), scope 3. The first option is the default.
+// The chosen option is stored in Expense.fuelType.
+export const TRAVEL_DISTANCE_OPTIONS = {
+  Bus: [
+    { value: 'LocalBus', label: 'Local bus', factor: 0.10151 },
+    { value: 'Coach', label: 'Coach', factor: 0.03948 },
+  ],
+  Train: [
+    { value: 'NationalRail', label: 'National rail', factor: 0.03092 },
+    {
+      value: 'InternationalRail',
+      label: 'International rail',
+      factor: 0.01135,
+    },
+  ],
+  Ferry: [
+    { value: 'FootPassenger', label: 'Foot passenger', factor: 0.01871 },
+    { value: 'CarPassenger', label: 'With car', factor: 0.12933 },
+  ],
+}
+
+/**
+ * The stored option if it belongs to this mode, else the mode's default.
+ * @param {string} mode
+ * @param {string | null | undefined} option
+ */
+export const travelDistanceOption = (mode, option) => {
+  const options = TRAVEL_DISTANCE_OPTIONS[mode] || []
+  return options.find((o) => o.value === option) || options[0]
+}
+
+/**
+ * kg CO2e for a bus, train or ferry trip. An unknown option falls back to the
+ * mode's default; an unknown mode gives zero.
+ * @param {string} mode
+ * @param {string | null | undefined} option
+ * @param {number} kilometers
+ * @returns {number}
+ */
+export const travelDistanceEmission = (mode, option, kilometers) => {
+  const factor = travelDistanceOption(mode, option)?.factor || 0
+  return Number((factor * Number(kilometers || 0)).toFixed(2))
 }
 
 // Taxi: kg CO2e per vehicle-km, by car size and drivetrain. Source: UK DESNZ
