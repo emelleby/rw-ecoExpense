@@ -1,8 +1,8 @@
 import userEvent from '@testing-library/user-event'
 
-import { render, screen } from '@cedarjs/testing/web'
+import { render, screen, waitFor } from '@cedarjs/testing/web'
 
-import { taxiEmission, travelDistanceEmission } from './constants'
+import { taxiEmission, toKilometers, travelDistanceEmission } from './constants'
 import ExpenseForm from './ExpenseForm'
 
 jest.mock('./service', () => ({
@@ -87,6 +87,29 @@ describe('ExpenseForm travel categories', () => {
     )
   })
 
+  it('saves a decimal taxi distance in miles as km', async () => {
+    const onSave = jest.fn()
+    render(<ExpenseForm {...defaultProps} onSave={onSave} />)
+
+    await userEvent.click(screen.getByText('Accommodation').closest('button')!)
+    await userEvent.click(screen.getByText('Taxi'))
+
+    await userEvent.type(await screen.findByLabelText('Distance'), '2,5')
+    await userEvent.click(screen.getByLabelText('Distance unit'))
+    await userEvent.click(screen.getByRole('option', { name: 'Miles' }))
+    await userEvent.type(screen.getByLabelText('Amount'), '300')
+    await userEvent.click(screen.getByRole('button', { name: /save/i }))
+
+    await waitFor(() => expect(onSave).toHaveBeenCalled())
+    // 2.5 miles = 4.023 km, x 0.16591 (Average, Unknown)
+    expect(onSave.mock.calls[0][0]).toEqual(
+      expect.objectContaining({
+        kilometers: 4.023,
+        scope3Co2Emissions: 0.67,
+      })
+    )
+  })
+
   it('renders no distance field for Road toll (spend-based emissions)', async () => {
     render(<ExpenseForm {...defaultProps} />)
 
@@ -135,5 +158,12 @@ describe('travelDistanceEmission', () => {
     expect(travelDistanceEmission('Bus', '', 100)).toBe(10.15)
     expect(travelDistanceEmission('Train', undefined, 100)).toBe(3.09)
     expect(travelDistanceEmission('Ferry', 'Coach', 100)).toBe(1.87)
+  })
+})
+
+describe('toKilometers', () => {
+  it('converts miles and keeps km', () => {
+    expect(toKilometers(10, 'miles')).toBe(16.093)
+    expect(toKilometers(12.5, 'km')).toBe(12.5)
   })
 })
