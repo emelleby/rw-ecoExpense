@@ -42,7 +42,7 @@ interface Expense {
   emissions: number
   date: string
   description: string
-  imageUrl: string
+  imageUrl?: string | null
   tripStatus?: string // Add trip status to each expense
 }
 
@@ -171,7 +171,8 @@ export function ExpenseTable({
                   <TableCell className="text-right">
                     <ImageDialog
                       imageUrl={expense.imageUrl}
-                      title="Example Image"
+                      expense={expense}
+                      canUpload={!isModificationDisabled}
                     />
                   </TableCell>
                 </TableRow>

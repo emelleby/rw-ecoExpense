@@ -7,7 +7,8 @@ import { navigate, routes } from '@cedarjs/router'
 import { useMutation } from '@cedarjs/web'
 import { toast } from '@cedarjs/web/toast'
 
-import { QUERY } from 'src/components/Expense/ExpensesCell'
+import { QUERY as EXPENSES_QUERY } from 'src/components/Expense/ExpensesCell'
+import { QUERY as TRIP_QUERY } from 'src/components/Trip/TripCell/TripCell'
 import { Button } from 'src/components/ui/Button'
 import {
   DropdownMenu,
@@ -63,10 +64,17 @@ export function ExpenseActions({
     onError: (error) => {
       toast.error(error.message)
     },
-    // This refetches the query on the list page. Read more about other ways to
-    // update the cache over here:
-    // https://www.apollographql.com/docs/react/data/mutations/#making-all-other-cache-updates
-    refetchQueries: [{ query: QUERY }],
+    // Drop the deleted expense from the cache right away, so every table that
+    // lists it (the trip page, the expenses list) loses the row
+    update: (cache, { data }) => {
+      if (!data || 'message' in data.deleteExpense) return
+      cache.evict({ id: cache.identify({ __typename: 'Expense', id }) })
+      cache.gc()
+    },
+    // Then refetch whichever of those pages is open, so trip totals and
+    // charts are recalculated. Documents (not { query }) refetch only active
+    // queries, each with its own variables, such as the trip's $id.
+    refetchQueries: [TRIP_QUERY, EXPENSES_QUERY],
     awaitRefetchQueries: true,
   })
 
