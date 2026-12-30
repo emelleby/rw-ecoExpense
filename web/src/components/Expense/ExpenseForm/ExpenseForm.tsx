@@ -67,6 +67,7 @@ const Fields = ({ type, ...props }: { type: string } & ExpenseFormProps) => {
     case 'Bus':
     case 'Train':
     case 'Ferry':
+    case 'Taxi':
       return (
         <PublicTransport
           categoryId={category.id}

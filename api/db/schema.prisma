@@ -322,6 +322,8 @@ model Expense {
   passengers      Int?
   trailer         Boolean?
   fuelConsumption Float?
+  // Taxi: Small | Medium | Large | Average (drivetrain goes in fuelType)
+  carSize         String? @db.VarChar(20)
 
   // Amount converted to the Trip's optional secondary (reimbursement) currency.
   // Computed server-side on create/update; null when the trip has none.

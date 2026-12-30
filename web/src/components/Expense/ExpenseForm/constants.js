@@ -769,3 +769,77 @@ export const TRAVEL_DISTANCE_FACTORS = {
   Train: 0.025,
   Ferry: 0.17,
 }
+
+// Taxi: kg CO2e per vehicle-km, by car size and drivetrain. Source: UK DESNZ
+// GHG conversion factors 2026, "Business travel- land" > "Cars (by size)"
+// (scope 3). The whole car is counted per km, since the expense pays for the
+// whole ride. No correction for the local electricity mix: trips can be
+// anywhere in the world.
+export const TAXI_CAR_SIZES = [
+  { value: 'Average', label: 'Average (unknown size)' },
+  { value: 'Small', label: 'Small' },
+  { value: 'Medium', label: 'Medium' },
+  { value: 'Large', label: 'Large' },
+]
+
+export const TAXI_DRIVETRAINS = [
+  { value: 'Unknown', label: 'Unknown' },
+  { value: 'BEV', label: 'Electric' },
+  { value: 'PHEV', label: 'Plug-in hybrid' },
+  { value: 'Hybrid', label: 'Hybrid' },
+  { value: 'Petrol', label: 'Petrol' },
+  { value: 'Diesel', label: 'Diesel' },
+]
+
+export const TAXI_DEFAULT_SIZE = 'Average'
+export const TAXI_DEFAULT_DRIVETRAIN = 'Unknown'
+
+/** @type {Record<string, Record<string, number>>} */
+export const TAXI_FACTORS = {
+  Small: {
+    BEV: 0.02712,
+    PHEV: 0.04969,
+    Hybrid: 0.1138,
+    Petrol: 0.14257,
+    Diesel: 0.14327,
+    Unknown: 0.14282,
+  },
+  Medium: {
+    BEV: 0.02816,
+    PHEV: 0.08109,
+    Hybrid: 0.11678,
+    Petrol: 0.17411,
+    Diesel: 0.17209,
+    Unknown: 0.17322,
+  },
+  Large: {
+    BEV: 0.03065,
+    PHEV: 0.10877,
+    Hybrid: 0.15846,
+    Petrol: 0.26606,
+    Diesel: 0.20905,
+    Unknown: 0.2277,
+  },
+  Average: {
+    BEV: 0.02951,
+    PHEV: 0.09918,
+    Hybrid: 0.12961,
+    Petrol: 0.16152,
+    Diesel: 0.17265,
+    Unknown: 0.16591,
+  },
+}
+
+/**
+ * kg CO2e for a taxi ride. An unknown size or drivetrain falls back to the
+ * defaults (Average, Unknown), never to zero.
+ * @param {number} kilometers
+ * @param {string | null | undefined} carSize
+ * @param {string | null | undefined} drivetrain
+ * @returns {number}
+ */
+export const taxiEmission = (kilometers, carSize, drivetrain) => {
+  const bySize = TAXI_FACTORS[carSize] || TAXI_FACTORS[TAXI_DEFAULT_SIZE]
+  const factor = bySize[drivetrain] ?? bySize[TAXI_DEFAULT_DRIVETRAIN]
+  return Number((factor * Number(kilometers || 0)).toFixed(2))
+}

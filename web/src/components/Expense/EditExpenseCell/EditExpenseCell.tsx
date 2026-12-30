@@ -49,6 +49,7 @@ export const QUERY: TypedDocumentNode<EditExpenseById> = gql`
       }
       merchant
       flightDetails
+      carSize
     }
     expenseCategories {
       id
