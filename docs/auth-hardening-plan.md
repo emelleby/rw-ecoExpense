@@ -292,7 +292,9 @@ This table is the spec. Tests are written from it, one behaviour at a time.
 | Create / revoke share link | ✗ | ✗ | own | own | ✗ |
 | `sharedTripReport(token)` | ✓ (closed type, see 3.5) | ✓ | ✓ | ✓ | ✓ |
 | Projects, customers, rates: read | ✗ | ✗ | org | org | ✗ |
-| Projects, customers, rates: create/update/delete | ✗ | ✗ | org (current behaviour, see §11) | org | ✗ |
+| Projects: create | ✗ | ✗ | org | org | ✗ |
+| Projects: update/delete | ✗ | ✗ | ✗ | org | ✗ |
+| Customers, rates: create/update/delete | ✗ | ✗ | org (current behaviour, see §11) | org | ✗ |
 | Own profile (address, bank details) | ✗ | ✗ | own | own | own |
 | Another user's profile fields (name, email) | ✗ | ✗ | ✗ | org | ✓ |
 | Another user's bank fields (IBAN etc.) | ✗ | ✗ | ✗ | org (needed to pay out) | ✗ |
@@ -743,7 +745,7 @@ Phase 0 tests already cover some of these; do not duplicate them, just keep them
 | `workEntries` | `workEntries`, `workEntriesByUser`, `workEntry(id)` | `readableByMe()` | 1, 2, 3, 4 (read) |
 | | `create/update/deleteWorkEntry` | `writableByMe()`; `userId` from `me()` | 2, 4 (write refused), 6 |
 | `projects` | `projects`, `project(id)`, `projectsByUser` | `organizationId: me().organizationId`. `Project.organizationId` is nullable: before you start, run `select count(*) from "Project" where "organizationId" is null` on `dev` and `main`. Those projects disappear after this; fix them in the data, not in the rule | 1, 3 |
-| | `create/update/deleteProject` | create: `organizationId` from `me()`; update/delete: `findFirst` in own org | 1, 6 |
+| | `create/update/deleteProject` | create: `organizationId` from `me()`; update/delete: admin only, `assertProjectWritable` | 1, 6 |
 | `customers` | all | `organizationId: me().organizationId` (use existing `ownOrg()` in `customer(id)`, `updateCustomer`, `deleteCustomer` too) | 1, 3, 6 |
 | `rates` | all | A `Rate` has three optional owners. Org scope: `OR: [{ organizationId: o }, { customer: { organizationId: o } }, { user: { organizationId: o } }]` with `o = me().organizationId`. `ratesByCustomer` checks the customer is in own org | 1, 3 |
 | `dashboard` | `dashboard` | `me()` | 3 |
@@ -1298,8 +1300,9 @@ in the diff has a matching test.
   authorized resolver.
 - **Self-approval:** an admin can approve their own reimbursement request. Allowed for now (small orgs
   may have one admin) and recorded in `AuditLog`. Revisit if needed.
-- **Who may create/edit projects, customers and rates** inside an org: kept as today (any active member),
-  only scoped to the org. Decide later whether to restrict writes to admins.
+- **Who may create/edit customers and rates** inside an org: kept as today (any active member),
+  only scoped to the org. Decide later whether to restrict writes to admins. Decided for projects
+  (2026-12-31): any active member creates, only an admin updates or deletes.
 - **CI:** there is none (`docs/database-workflow.md`). The tests only protect the app if someone runs them.
   Adding a GitHub Actions workflow with `TEST_DATABASE_URL` pointing at the Neon `test` branch is
   strongly recommended, ideally before Phase 2.

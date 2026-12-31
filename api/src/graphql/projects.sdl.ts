@@ -34,7 +34,8 @@ export const schema = gql`
 
   type Mutation {
     createProject(input: CreateProjectInput!): Project! @requireAuth
-    updateProject(id: Int!, input: UpdateProjectInput!): Project! @requireAuth
-    deleteProject(id: Int!): Project! @requireAuth
+    updateProject(id: Int!, input: UpdateProjectInput!): Project!
+      @requireAuth(roles: ["admin"])
+    deleteProject(id: Int!): Project! @requireAuth(roles: ["admin"])
   }
 `

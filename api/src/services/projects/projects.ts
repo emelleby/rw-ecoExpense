@@ -4,7 +4,12 @@ import type {
   ProjectRelationResolvers,
 } from 'types/graphql'
 
-import { assertProjectInMyOrg, me, readableByMe } from 'src/lib/authz'
+import {
+  assertProjectInMyOrg,
+  assertProjectWritable,
+  me,
+  readableByMe,
+} from 'src/lib/authz'
 import { db } from 'src/lib/db'
 import { asGqlExpenses } from 'src/lib/gqlExpense'
 
@@ -46,7 +51,7 @@ export const updateProject: MutationResolvers['updateProject'] = async ({
   id,
   input,
 }) => {
-  const { organizationId } = await assertProjectInMyOrg(id)
+  const { organizationId } = await assertProjectWritable(id)
 
   return db.project.update({
     data: { ...input, organizationId },
@@ -57,7 +62,7 @@ export const updateProject: MutationResolvers['updateProject'] = async ({
 export const deleteProject: MutationResolvers['deleteProject'] = async ({
   id,
 }) => {
-  await assertProjectInMyOrg(id)
+  await assertProjectWritable(id)
 
   return db.project.delete({ where: { id } })
 }

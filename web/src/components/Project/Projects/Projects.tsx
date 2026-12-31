@@ -9,6 +9,7 @@ import { useMutation } from '@cedarjs/web'
 import type { TypedDocumentNode } from '@cedarjs/web'
 import { toast } from '@cedarjs/web/toast'
 
+import { useAuth } from 'src/auth'
 import { QUERY } from 'src/components/Project/ProjectsCell'
 import { truncate } from 'src/lib/formatters'
 
@@ -33,6 +34,8 @@ const DELETE_PROJECT_MUTATION: TypedDocumentNode<
 `
 
 const ProjectsList = ({ projects }: FindProjects) => {
+  const { hasRole } = useAuth()
+  const isAdmin = hasRole('admin')
   const [deleteProject] = useMutation(DELETE_PROJECT_MUTATION, {
     onCompleted: () => {
       toast.success('Project deleted')
@@ -86,21 +89,25 @@ const ProjectsList = ({ projects }: FindProjects) => {
                     >
                       Show
                     </Link>
-                    <Link
-                      to={routes.editProject({ id: project.id })}
-                      title={'Edit project ' + project.id}
-                      className="rw-button rw-button-small rw-button-blue"
-                    >
-                      Edit
-                    </Link>
-                    <button
-                      type="button"
-                      title={'Delete project ' + project.id}
-                      className="rw-button rw-button-small rw-button-red"
-                      onClick={() => onDeleteClick(project.id)}
-                    >
-                      Delete
-                    </button>
+                    {isAdmin && (
+                      <>
+                        <Link
+                          to={routes.editProject({ id: project.id })}
+                          title={'Edit project ' + project.id}
+                          className="rw-button rw-button-small rw-button-blue"
+                        >
+                          Edit
+                        </Link>
+                        <button
+                          type="button"
+                          title={'Delete project ' + project.id}
+                          className="rw-button rw-button-small rw-button-red"
+                          onClick={() => onDeleteClick(project.id)}
+                        >
+                          Delete
+                        </button>
+                      </>
+                    )}
                   </nav>
                 </TableCell>
               </TableRow>

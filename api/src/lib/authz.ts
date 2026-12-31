@@ -74,6 +74,15 @@ export const assertProjectInMyOrg = async (id: number) => {
   return project
 }
 
+/** The project is in the active organization and the caller is an admin there. */
+export const assertProjectWritable = async (id: number) => {
+  const project = await assertProjectInMyOrg(id)
+  if (!isOrgAdmin(project.organizationId)) {
+    throw new ForbiddenError('Only an admin can do that')
+  }
+  return project
+}
+
 /** Prisma `where` for rates in the active organization. */
 export const ratesInMyOrg = () => rateInOrg(me().organizationId)
 
