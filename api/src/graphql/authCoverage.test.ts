@@ -59,6 +59,8 @@ describe('schema access', () => {
     ['Mutation.deleteOrganization', ['superuser']],
     ['Mutation.updateMyOrganization', ['admin']],
     ['Mutation.deactivateMyOrganization', ['admin']],
+    ['Mutation.updateProject', ['admin']],
+    ['Mutation.deleteProject', ['admin']],
     ['Mutation.createSector', ['superuser']],
     ['Mutation.updateSector', ['superuser']],
     ['Mutation.deleteSector', ['superuser']],

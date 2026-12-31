@@ -42,7 +42,7 @@ describe('projects', () => {
   })
 
   scenario('authz', 'updates a project', async (s) => {
-    signInAs(s.user.memberA1)
+    signInAs(s.user.adminA)
 
     const result = await updateProject({
       id: s.project.A.id,
@@ -109,6 +109,27 @@ describe('access', () => {
 
   scenario(
     'authz',
+    'a member cannot change or delete a project, not even their own',
+    async (s) => {
+      signInAs(s.user.memberA1)
+      const own = await createProject({
+        input: { name: 'My project', active: true },
+      })
+
+      for (const id of [s.project.A.id, own.id]) {
+        await expect(
+          updateProject({ id, input: { name: 'Changed', active: false } })
+        ).rejects.toThrow('Only an admin can do that')
+        await expect(deleteProject({ id })).rejects.toThrow(
+          'Only an admin can do that'
+        )
+      }
+      expect((await project({ id: own.id })).name).toEqual('My project')
+    }
+  )
+
+  scenario(
+    'authz',
     'a new project always belongs to my organization',
     async (s) => {
       signInAs(s.user.memberA1)
@@ -125,7 +146,7 @@ describe('access', () => {
     'authz',
     'a project cannot be moved to another organization',
     async (s) => {
-      signInAs(s.user.memberA1)
+      signInAs(s.user.adminA)
 
       const result = await updateProject({
         id: s.project.A.id,

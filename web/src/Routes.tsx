@@ -36,7 +36,6 @@ const Routes = () => {
             <Route path="/add-expense" page={AddExpensePage} name="addExpense" />
             <Route path="/projects" page={ProjectProjectsPage} name="projects" />
             <Route path="/projects/new" page={ProjectNewProjectPage} name="newProject" />
-            <Route path="/projects/{id:Int}/edit" page={ProjectEditProjectPage} name="editProject" />
             <Route path="/projects/{id:Int}" page={ProjectProjectPage} name="project" />
             <Route path="/expenses/new" page={ExpenseNewExpensePage} name="newExpense" />
             <Route path="/expenses/{id:Int}/edit" page={ExpenseEditExpensePage} name="editExpense" />
@@ -57,6 +56,9 @@ const Routes = () => {
             <Route path="/users" page={UserUsersPage} name="users" />
           </Set>
           <PrivateSet unauthenticated="homey" roles={['admin']}>
+            <Set whileLoadingPage={PageLoading} wrap={(props: WrapperProps) => <AppshellLayout {...props} title="EcoExpense" />}>
+              <Route path="/projects/{id:Int}/edit" page={ProjectEditProjectPage} name="editProject" />
+            </Set>
             <Set whileLoadingPage={PageLoading} wrap={(props: WrapperProps) => <AppshellLayout {...props} title="Reimbursement requests" />}>
               <Route path="/reimbursements" page={ReimbursementReviewPage} name="reimbursementReview" />
             </Set>

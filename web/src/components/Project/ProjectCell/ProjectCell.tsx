@@ -9,6 +9,8 @@ import type {
 import Project from 'src/components/Project/Project'
 import PageLoading from 'src/components/ui/PageLoading'
 
+// The API decides which trips come back: all of them for an admin, only the
+// caller's own for a member (readableByMe in api/src/lib/authz.ts).
 export const QUERY: TypedDocumentNode<
   FindProjectById,
   FindProjectByIdVariables
@@ -28,6 +30,28 @@ export const QUERY: TypedDocumentNode<
         lastName
       }
       createdAt
+      trips {
+        id
+        name
+        startDate
+        endDate
+        reimbursementStatus
+        user {
+          id
+          email
+          firstName
+          lastName
+        }
+        expenses {
+          id
+          nokAmount
+          totalCo2Emissions
+          category {
+            id
+            name
+          }
+        }
+      }
     }
   }
 `
@@ -45,5 +69,6 @@ export const Failure = ({
 export const Success = ({
   project,
 }: CellSuccessProps<FindProjectById, FindProjectByIdVariables>) => {
-  return <Project project={project} />
+  // key: start with a cleared member filter when moving to another project
+  return <Project key={project.id} project={project} />
 }
